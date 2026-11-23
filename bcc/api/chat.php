@@ -104,7 +104,7 @@ $req = [
 ];
 // Основная модель часто отвечает 503 «high demand» или дольше 4 с — тогда сразу пробуем запасную.
 // Общий бюджет времени: приманка — до 12 с, чат — до 14 с.
-$models = array_values(array_unique([$model, 'gemini-3.5-flash']));
+$models = [$model, 'gemini-3.5-flash', $model];
 $budget = microtime(true) + ($mode === 'decoy' ? 12 : 14);
 $res = false; $code = 0;
 foreach ($models as $mi => $tryModel) {
@@ -118,7 +118,7 @@ foreach ($models as $mi => $tryModel) {
     CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . $key, 'Api-Revision: 2026-05-20'],
     CURLOPT_POSTFIELDS => json_encode($req, JSON_UNESCAPED_UNICODE),
     CURLOPT_CONNECTTIMEOUT => 3,
-    CURLOPT_TIMEOUT => min($left, $mi === 0 ? 8 : 10),
+    CURLOPT_TIMEOUT => min($left, $mi === 0 ? 5 : 8),
   ]);
   $res = curl_exec($ch);
   $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -130,7 +130,7 @@ if ($res === false) out(['error' => 'timeout', 'message' => 'LLM не ответ
 $j = json_decode($res, true);
 if ($code < 200 || $code >= 300 || !is_array($j)) {
   error_log('[nexus-chat.php] upstream ' . $code . ' ' . substr((string)$res, 0, 300));
-  out(['error' => $code === 429 ? 'rate_limited' : 'upstream', 'message' => 'LLM недоступен — работает встроенный движок'], 502);
+  out(['error' => $code === 429 ? 'rate_limited' : 'upstream', 'upstream_code' => $code, 'tried' => $req['model'], 'message' => 'LLM недоступен — работает встроенный движок'], 502);
 }
 // текст: последний шаг model_output → content[].text (или output_text, если сервис его вернул)
 $reply = '';

@@ -480,6 +480,14 @@
   function offlineReply(text, found) { return DE.reply(DC, text, found); }
   async function llmReply() {
     if (!DC.llm) return null;
+    const t0 = Date.now();
+    const first = await llmTry();
+    if (first) return first;
+    // сервер ответил ошибкой быстро (перегрузка у Google) — одна повторная попытка, пока «бабушка думает»
+    if (DC.llm && Date.now() - t0 < 6000) { const again = await llmTry(); if (again) return again; }
+    return null;
+  }
+  async function llmTry() {
     let ctrl = null;
     try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
     // сервер сам пробует запасную модель (до 12 с) — ждём чуть дольше
