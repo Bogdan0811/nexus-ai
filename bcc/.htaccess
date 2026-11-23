@@ -1,0 +1,55 @@
+# NEXUS Банк · демо — Apache (Plesk)
+# Запрет листинга, принудительный HTTPS, закрытые файлы и папки, заголовки безопасности.
+
+Options -Indexes
+DirectoryIndex index.html
+ErrorDocument 404 /404.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # HTTPS (за nginx-прокси Plesk смотрим и на X-Forwarded-Proto)
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # служебные папки и файлы — 403 (relay-data: файлы комнат живого демо и лимиты api/chat.php)
+  RewriteRule ^(inc|includes)(/|$) - [F,L]
+  RewriteRule ^api/relay-data(/|$) - [F,L]
+  # скрытые файлы (.git, .env …), кроме .well-known (нужен Let's Encrypt)
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
+  RewriteRule ^(config.*\.php|.*\.sql|.*\.lock|README\.md|api/gemini-key.*\.php)$ - [F,L,NC]
+
+  # LLM основного сайта: core.js сначала спрашивает api/chat, затем api/chat.php
+  RewriteRule ^api/chat$ api/chat.php [L]
+</IfModule>
+
+# то же без mod_rewrite (Apache 2.4)
+<FilesMatch "^(config.*\.php|.*\.sql|.*\.lock|README\.md|gemini-key.*\.php|\.ht.*)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  # SAMEORIGIN, а не DENY: stage.html показывает client.html и bank.html во фреймах (тот же сайт)
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # микрофон нужен «Защите звонка» и VoiceGuard (только этот сайт); камера и геолокация не используются
+  Header always set Permissions-Policy "camera=(), microphone=(self), geolocation=()"
+  Header always set Strict-Transport-Security "max-age=31536000"
+  # Скрипты — только свои файлы (inline-скриптов и обработчиков on…= на страницах нет) + две CDN, с которых
+  # кабинет по требованию грузит распознавание QR (jsQR), генератор QR и OCR скриншотов (tesseract.js: воркер blob:, wasm).
+  # connect-src: свой API, ntfy.sh (резервный канал живого демо relay.js), языковые данные tesseract.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://ntfy.sh https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; manifest-src 'self'; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType audio/mpeg .mp3
+</IfModule>

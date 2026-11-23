@@ -1,0 +1,47 @@
+/* [bcc] NEXUS Банк · демо — дополнения к дизайн-системе основного сайта (style.css):
+   страница входа, загрузка кабинета с сервера, карточки серверных данных в кабинете и панели банка.
+   Только токены :root из style.css. */
+
+/* ---- вход ---- */
+.bcc-login-page { min-height: 100vh; display: flex; justify-content: center; }
+.bcc-login { width: 100%; max-width: 460px; padding: 28px 16px 40px; display: flex; flex-direction: column; gap: 18px; }
+.bcc-login-card { padding: 22px; }
+.bcc-login-h { font-family: var(--display); font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 6px; }
+.bcc-login-links a { color: var(--muted); }
+.bcc-login-links a:hover { color: var(--text); }
+
+/* ---- загрузка кабинета с сервера (server.js): страница скрыта, пока не подтверждён вход ---- */
+html.bcc-wait body { visibility: hidden; }
+#bccBoot { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: var(--bg, #05070D); color: var(--muted, #95A1BE); font: 600 15px/1.5 Inter, system-ui, sans-serif; text-align: center; padding: 24px; }
+#bccBoot .bcc-boot-in { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 360px; }
+#bccBoot .bcc-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line2, #26304d); border-top-color: var(--accent, #6366F1); animation: bccSpin .9s linear infinite; }
+#bccBoot a { color: var(--accent-ink, #A5B4FC); }
+@keyframes bccSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #bccBoot .bcc-spin { animation: none; } }
+
+/* ---- серверные карточки ---- */
+.bcc-src { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; padding: 2px 9px; border-radius: 999px; color: var(--ok-ink); background: var(--ok-soft); border: 1px solid var(--ok-line); white-space: nowrap; }
+.bcc-src::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.bcc-src.off { color: var(--warn-ink); background: var(--warn-soft); border-color: var(--warn-line); }
+.bcc-src.off::before { background: var(--warn); }
+.bcc-acc { font-family: var(--mono); font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.bcc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.bcc-kpis .kpi { padding: 12px 14px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); }
+.bcc-kpis .kpi .value { font-size: 21px; }
+.bcc-strip { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.bcc-row-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.bcc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bcc-table th, .bcc-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.bcc-table th { color: var(--muted); font-weight: 600; font-size: 12px; white-space: nowrap; }
+.bcc-table td.mono { font-family: var(--mono); overflow-wrap: anywhere; }
+.bcc-hist { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.bcc-hist div { padding: 2px 0; }
+.bcc-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.bcc-form .field { flex: 1 1 200px; margin: 0; }
+.bcc-req { border: 1px solid var(--warn-line); background: var(--warn-soft); border-radius: 14px; padding: 12px 14px; }
+.bcc-req + .bcc-req { margin-top: 10px; }
+.bcc-req .bcc-req-t { font-weight: 650; color: var(--text); }
+@media (max-width: 560px) {
+  .bcc-table th:nth-child(n+5), .bcc-table td:nth-child(n+5) { display: none; }
+  .bcc-row-acts { justify-content: flex-start; }
+}

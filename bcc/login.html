@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070D">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<title>NEXUS AI — Вход</title>
+<script src="assets/js/i18n.js"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366F1'/%3E%3Cstop offset='.55' stop-color='%238B5CF6'/%3E%3Cstop offset='1' stop-color='%2322D3EE'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='900' font-size='16' text-anchor='middle' fill='%23fff'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Unbounded:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/bcc.css">
+</head>
+<body class="nx-app bcc-login-page">
+<!-- [bcc] Вход и регистрация NEXUS Банка · демо в дизайне основного сайта -->
+<main class="bcc-login">
+  <div class="row between wrap gap-s">
+    <a class="brand" href="index.html" style="text-decoration:none;color:inherit"><div class="brand-logo">N</div><div><div class="brand-name">NEXUS AI</div><div class="brand-sub" id="lgSub">Кабинет клиента · NEXUS Банк (демо)</div></div></a>
+    <button type="button" class="nx-lang" data-nx-lang>ҚАЗ / РУС</button>
+  </div>
+
+  <div class="card bcc-login-card">
+    <!-- клиент: вход / регистрация -->
+    <div id="lgClient">
+      <h1 class="bcc-login-h">Вход в кабинет</h1>
+      <p class="small muted">Демо-банк: деньги ненастоящие, но счёт, переводы и стоп-лист работают на сервере по-настоящему.</p>
+      <div class="seg mt" role="tablist" aria-label="Вход или регистрация">
+        <button type="button" class="on" role="tab" aria-selected="true" data-lg-tab="login" id="tabLogin">Вход</button>
+        <button type="button" role="tab" aria-selected="false" data-lg-tab="register" id="tabReg">Регистрация</button>
+      </div>
+
+      <form id="fLogin" class="col gap-s mt" autocomplete="on" novalidate>
+        <div class="field"><label for="lPhone">Телефон</label><input class="input mono" id="lPhone" name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="+7 7__ ___ __ __" maxlength="20" required></div>
+        <div class="field"><label for="lPass">Пароль</label><input class="input" id="lPass" name="password" type="password" autocomplete="current-password" maxlength="200" required></div>
+        <button class="btn primary block" type="submit" id="lGo">Войти</button>
+      </form>
+
+      <form id="fReg" class="col gap-s mt hidden" autocomplete="on" novalidate>
+        <div class="field"><label for="rName">Имя и фамилия</label><input class="input" id="rName" name="name" autocomplete="name" maxlength="80" placeholder="Например: Айгерим Нурланова" required></div>
+        <div class="field"><label for="rPhone">Телефон</label><input class="input mono" id="rPhone" name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="+7 7__ ___ __ __" maxlength="20" required></div>
+        <div class="field"><label for="rPass">Пароль (от 8 символов)</label><input class="input" id="rPass" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></div>
+        <p class="tiny muted">Сразу после регистрации откроется демо-счёт: KZ IBAN, демо-карта и 500 000 ₸ демо-денег.</p>
+        <button class="btn primary block" type="submit" id="rGo">Зарегистрироваться</button>
+      </form>
+
+      <details class="more mt">
+        <summary>Демо-входы</summary>
+        <div class="more-b small">
+          <p class="muted">Публичные демо-аккаунты (если их создали при установке):</p>
+          <div class="list">
+            <div class="li"><div class="grow"><div class="t">Сауле Демо</div><div class="s mono">+7 701 000 00 01 · saule-demo-2026</div></div><button type="button" class="btn sm ghost" data-demo="+7 701 000 00 01|saule-demo-2026">Подставить</button></div>
+            <div class="li"><div class="grow"><div class="t">Ерлан Демо (близкий Сауле)</div><div class="s mono">+7 701 000 00 02 · erlan-demo-2026</div></div><button type="button" class="btn sm ghost" data-demo="+7 701 000 00 02|erlan-demo-2026">Подставить</button></div>
+            <div class="li"><div class="grow"><div class="t">Айгерим Демо</div><div class="s mono">+7 701 000 00 03 · aigerim-demo-2026</div></div><button type="button" class="btn sm ghost" data-demo="+7 701 000 00 03|aigerim-demo-2026">Подставить</button></div>
+          </div>
+        </div>
+      </details>
+      <p class="small mt"><a href="login.html?role=analyst" id="toAnalyst">Вход для аналитика</a></p>
+    </div>
+
+    <!-- аналитик -->
+    <div id="lgAnalyst" class="hidden">
+      <h1 class="bcc-login-h">Вход для аналитика</h1>
+      <p class="small muted">Панель банка: очередь удержанных переводов, жалобы клиентов, общий стоп-лист реквизитов, журнал действий.</p>
+      <form id="fAnalyst" class="col gap-s mt" autocomplete="on" novalidate>
+        <div class="field"><label for="aPhone">Телефон</label><input class="input mono" id="aPhone" name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="+7 7__ ___ __ __" maxlength="20" required></div>
+        <div class="field"><label for="aPass">Пароль</label><input class="input" id="aPass" name="password" type="password" autocomplete="current-password" maxlength="200" required></div>
+        <button class="btn primary block" type="submit" id="aGo">Войти в панель банка</button>
+      </form>
+      <p class="small mt"><a href="login.html">← Вход для клиента</a></p>
+    </div>
+
+    <div class="notice danger mt hidden" id="lgErr" role="alert"></div>
+  </div>
+
+  <div class="row wrap gap-s small bcc-login-links">
+    <a href="index.html">О проекте</a><a href="stage.html">Презентация (демо)</a><a href="bench.html">Тесты</a>
+  </div>
+  <p class="disclaimer">Концепт команды NEXUS AI. Не является продуктом банка-организатора. «NEXUS Банк · демо» — демо-деньги, не настоящий банк.</p>
+</main>
+<script src="assets/js/bcc-api.js"></script>
+<script src="assets/js/login.js"></script>
+</body>
+</html>
