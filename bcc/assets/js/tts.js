@@ -142,12 +142,48 @@
     });
   }
 
+  // Живая озвучка новых реплик (ответы нейросети и т. п.) тем же голосом ElevenLabs через сервер: api/tts.php.
+  // Ключ — только на сервере. Если сервер не настроен или не ответил — голос браузера, как раньше.
+  const SERVER_ROLES = { granny: 'granny', scammer: 'scammer', bank: 'bank' };
+  let serverTts = null; // Promise<boolean>
+  function serverReady() {
+    if (serverTts) return serverTts;
+    if (typeof fetch !== 'function' || (NX.flags && (NX.flags.mute || NX.flags.llmOff))) return (serverTts = Promise.resolve(false));
+    serverTts = fetch('api/tts.php', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then((r) => r.json()).then((j) => !!(j && j.ok)).catch(() => false);
+    return serverTts;
+  }
+  const blobCache = new Map(); // текст → objectURL (повтор фразы не идёт на сервер)
+  function serverAudio(text, role) {
+    const k = role + '|' + normKey(text);
+    if (blobCache.has(k)) return Promise.resolve(blobCache.get(k));
+    let ctrl = null;
+    try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
+    const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) { /* ignore */ } }, 12000);
+    return fetch('api/tts.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: normKey(text).slice(0, 300), role }), signal: ctrl ? ctrl.signal : undefined })
+      .then((r) => (r.ok && /audio/i.test(r.headers.get('Content-Type') || '') ? r.blob() : null))
+      .then((b) => { if (!b || b.size < 500) return null; const u = URL.createObjectURL(b); blobCache.set(k, u); return u; })
+      .catch(() => null)
+      .finally(() => clearTimeout(timer));
+  }
+
   function speak(text, opts) {
     const o = opts || {};
     const role = o.role || 'granny';
     const rec = !(NX.flags && NX.flags.mute) && recorded(text);
     if (rec) {
       return playRecorded(rec).then((ok) => ok ? { ok: true, voice: 'ElevenLabs · ' + rec.role, quality: 'recorded' } : speakBrowser(text, o, role));
+    }
+    const srvRole = SERVER_ROLES[role];
+    const len = normKey(text).length;
+    if (srvRole && len >= 2 && len <= 300 && !(NX.flags && NX.flags.mute) && o.server !== false) {
+      const my = ++run; // новая фраза отменяет ожидание предыдущей
+      busy = true;
+      return serverReady().then((okSrv) => (okSrv ? serverAudio(text, srvRole) : null)).then((url) => {
+        if (my !== run) return { ok: false, voice: null, quality: 'cancelled' };
+        if (!url) { busy = false; return speakBrowser(text, o, role); }
+        return playRecorded({ src: url, role: srvRole }).then((ok) => ok ? { ok: true, voice: 'ElevenLabs · ' + srvRole, quality: 'recorded' } : speakBrowser(text, o, role));
+      });
     }
     return speakBrowser(text, o, role);
   }

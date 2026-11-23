@@ -20,3 +20,6 @@ Thumbs.db
 # bcc: секреты сервера
 bcc/config.php
 bcc/install.lock
+api/elevenlabs-key.php
+api/tts-cache/
+bcc/api/tts-cache/
