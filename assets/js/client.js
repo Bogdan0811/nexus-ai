@@ -1052,7 +1052,9 @@
   NX.openWhy = openWhy;
 
   /* ================= ПРОВЕРИТЬ (ANTI-SCAM) ================= */
+  // третий элемент — канал, который выбирается вместе с примером
   const EXAMPLES = [
+    ['WhatsApp: «безопасный счёт»', 'Здравствуйте, это служба безопасности банка. На ваше имя оформляют кредит. Чтобы сохранить деньги, срочно переведите их на защищённый счёт KZ86 125K ZT50 0410 0100 или на карту 4000 0012 3456 7890. Никому не говорите, это тайна следствия.', 'WhatsApp'],
     ['«Служба безопасности»', 'Служба безопасности банка: по вашей карте зафиксирована подозрительная операция на 249 990 ₸. Если это не вы, срочно отмените операцию по ссылке: secure-bank-kz.test/cancel . Никому не сообщайте код.'],
     ['«Мама, новый номер»', 'Мама, привет, это я, у меня новый номер, телефон разбил. Срочно скинь 80000 на карту друга, потом всё объясню, очень надо'],
     ['Выигрыш', 'Поздравляем! Вы выбраны победителем розыгрыша смартфона!!! Для получения приза оплатите доставку 2 990 ₸: prize-kz-gift.test/claim'],
@@ -1063,12 +1065,37 @@
     ['Доставка заказа', 'Ваш заказ №48213 доставлен в пункт выдачи. Срок хранения 5 дней.'],
   ];
   let lastScan = null;
+  // канал, из которого пришло проверяемое сообщение: SMS / WhatsApp / Telegram / Почта / Пересланное сообщение
+  let scanChannel = 'SMS';
+  function setScanChannel(ch) {
+    scanChannel = ch || 'SMS';
+    $$('#scamChannel [data-ch]').forEach((b) => { const on = b.dataset.ch === scanChannel; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  }
   function initScam() {
     const ex = $('#scamExamples');
     if (ex) {
       ex.innerHTML = EXAMPLES.map((e, i) => '<button class="chip" type="button" data-ex="' + i + '">' + esc(e[0]) + '</button>').join('');
-      $$('.chip', ex).forEach((c) => (c.onclick = () => { const ta = $('#scamText'); if (ta) ta.value = EXAMPLES[+c.dataset.ex][1]; runTextScan(); }));
+      $$('.chip', ex).forEach((c) => (c.onclick = () => { const e = EXAMPLES[+c.dataset.ex]; const ta = $('#scamText'); if (ta) ta.value = e[1]; setScanChannel(e[2] || 'SMS'); runTextScan(); }));
     }
+    $$('#scamChannel [data-ch]').forEach((b) => (b.onclick = () => setScanChannel(b.dataset.ch)));
+    // Web Share Target (manifest.webmanifest): «Поделиться» из WhatsApp / Telegram / SMS → client.html?share_text=…
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const shared = [sp.get('share_title'), sp.get('share_text'), sp.get('share_url')].filter(Boolean).join('\n').trim();
+      if (shared) {
+        sp.delete('share_title'); sp.delete('share_text'); sp.delete('share_url');
+        const q = sp.toString();
+        window.history.replaceState(null, '', window.location.pathname + (q ? '?' + q : '') + '#scam');
+        setTimeout(() => {
+          go('scam'); switchScamTab('text');
+          const ta = $('#scamText'); if (ta) ta.value = shared.slice(0, 4000);
+          setScanChannel('Пересланное сообщение');
+          runTextScan();
+        }, 0);
+      }
+    } catch (e) { console.error('[client] share target', e); }
+    // установка на главный экран (Android) и приём «Поделиться» — service worker без кэша
+    try { if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { /* без установки */ }); } catch (e) { /* ignore */ }
     $$('#scamTabs .tab').forEach((t) => (t.onclick = () => switchScamTab(t.dataset.tab)));
     const b1 = $('#scanTextBtn'); if (b1) b1.onclick = runTextScan;
     const b2 = $('#scanUrlBtn'); if (b2) b2.onclick = runUrlScan;
@@ -1088,7 +1115,19 @@
     ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
     drop.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) handler(f); });
   }
-  function showScanResult(res, source, input) {
+  // реквизиты из текста сообщения (карта, IBAN, телефон, кошелёк, домен) и их статус в стоп-листе банка
+  function messageIocs(input, hits) {
+    return NX.extractIocs(input || '').map((x) => {
+      const h = (hits || []).find((k) => k.kind === x.kind && k.value === x.value);
+      return { kind: x.kind, value: x.value, raw: x.raw, status: h ? h.status : null, mule: !!(h && h.mule) };
+    });
+  }
+  function msgIocList(items) {
+    return '<div class="col gap-s mt-s">' + items.map((x) => '<div class="ioc-chip"><span class="k">' + esc(NX.IOC_KIND[x.kind] || x.kind) + '</span><span class="v">' + esc(x.raw || x.value) + '</span><span class="st">' +
+      (x.status ? iocStatusBadge(x.status) : '<span class="tiny muted">ещё не в стоп-листе</span>') + '</span></div>').join('') + '</div>';
+  }
+  function showScanResult(res, source, input, opts) {
+    const o = opts || {};
     lastScan = { res, source, input: input || '', ts: Date.now() };
     const lvl = res.level;
     const color = LVL_COLOR[lvl];
@@ -1096,13 +1135,19 @@
     const rw = NX.ui && NX.ui.riskWord ? NX.ui.riskWord(res.score) : { html: esc(lvl) };
     const top = (res.reasons || []).filter((x) => !x.good && x.w > 0).slice().sort((a, b) => b.w - a.w).slice(0, 3);
     const hits = res.iocHits || [];
+    // реквизиты мошенника в SMS / WhatsApp / Telegram: показываем до жалобы, жалоба отправляет их в стоп-лист «на проверке»
+    const msgIocs = o.message && lvl !== 'low' ? messageIocs(input, hits).filter((x) => x.kind !== 'domain') : [];
+    const newIocs = msgIocs.filter((x) => !x.status);
     let html = '<div class="row between mb"><h3>Ответ NEXUS</h3><span class="small">Риск: ' + rw.html + '</span></div>' +
-      '<div class="verdict ' + lvl + '"><div class="vi">' + levelIcon(lvl, 26) + '</div><div class="grow"><h4>' + esc(res.verdict) + '</h4><div class="small muted">' + esc(res.category) + '</div></div></div>';
+      '<div class="verdict ' + lvl + '"><div class="vi">' + levelIcon(lvl, 26) + '</div><div class="grow"><h4>' + esc(res.verdict) + '</h4><div class="small muted">' + esc(res.category) + (o.message ? ' · ' + esc(source) : '') + '</div></div></div>';
     if (top.length) html += '<ul class="call-reasons mt-s">' + top.map((x) => '<li>' + esc(x.why) + '</li>').join('') + '</ul>';
-    if (hits.length) html += '<p class="small mt-s"><b>Эти реквизиты уже есть в стоп-листе банка.</b></p>';
+    if (msgIocs.length) {
+      html += '<div class="notice warn mt-s" data-msg-iocs><b>В сообщении реквизиты для перевода — не переводите на них деньги.</b>' + msgIocList(msgIocs) +
+        (newIocs.length ? '<div class="tiny mt-s">Нажмите «Сообщить в банк» — реквизиты попадут в общий стоп-лист. Перевод на них у любого клиента банка пойдёт на усиленную проверку, а после второго независимого сигнала будет удерживаться.</div>' : '<div class="tiny mt-s">Все эти реквизиты уже есть в стоп-листе банка.</div>') + '</div>';
+    } else if (hits.length) html += '<p class="small mt-s"><b>Эти реквизиты уже есть в стоп-листе банка.</b></p>';
     html += '<p class="small mt-s"><b>Что делать:</b> ' + esc((res.advice || [])[0] || 'Не переходите по ссылкам и не называйте коды.') + '</p>';
     html += '<div class="row wrap mt" data-scan-actions>' +
-      (lvl !== 'low' ? '<button class="btn danger" type="button" data-scan-act="report">Сообщить в банк</button>' : '') +
+      (lvl !== 'low' ? '<button class="btn danger" type="button" data-scan-act="report">' + (newIocs.length ? 'Сообщить в банк и добавить в стоп-лист' : 'Сообщить в банк') + '</button>' : '') +
       (lvl === 'high' ? '<button class="btn" type="button" data-scan-act="decoy">Передать роботу-приманке</button>' : '') +
       (FULL ? '<button class="btn" type="button" data-scan-act="ask">Спросить NEXUS</button>' : '') + '</div>';
     html += (NX.ui && NX.ui.details ? NX.ui.details : (b) => '<details class="more"><summary>Подробнее</summary><div class="more-b">' + b + '</div></details>')(
@@ -1125,7 +1170,16 @@
     const box = setHtml('#scamResult', html);
     if (box) {
       const rep = $('[data-scan-act="report"]', box);
-      if (rep) rep.onclick = () => { reportScam(res, source, input); rep.disabled = true; rep.textContent = 'Отправлено в банк'; };
+      if (rep) rep.onclick = () => {
+        const added = reportScam(res, source, input, o);
+        rep.disabled = true; rep.textContent = 'Отправлено в банк';
+        const blk = $('[data-msg-iocs]', box);
+        if (blk && o.message) {
+          const fresh = messageIocs(input, NX.iocHits(input || '', { includeInactive: false })).filter((x) => x.kind !== 'domain');
+          blk.innerHTML = '<b>' + (added ? 'Реквизиты добавлены в стоп-лист банка.' : 'Реквизиты переданы в банк.') + '</b>' + msgIocList(fresh) +
+            '<div class="tiny mt-s">Статус «на проверке»: перевод на эти реквизиты у всех клиентов пойдёт на усиленную проверку. Вторая жалоба другого клиента, звонок с приманкой или решение аналитика — и переводы будут удерживаться.</div>';
+        }
+      };
       const td = $('[data-scan-act="decoy"]', box);
       if (td) td.onclick = () => startDecoy();
       const ab = $('[data-scan-act="ask"]', box);
@@ -1145,15 +1199,21 @@
     // ручная проверка: в ленте видна, но NEXUS Core не считает её атакой на клиента
     NX.addEvent({ type: 'scan_manual', manual: true, source: 'Проверка', severity: lvl, title: lvl === 'high' ? 'Проверка: мошенническое сообщение' : lvl === 'med' ? 'Проверка: подозрительное сообщение' : 'Проверено сообщение', details: source + ' · ' + res.category + ' · индекс ' + res.score });
   }
-  function reportScam(res, source, input) {
+  // → число новых реквизитов, добавленных в стоп-лист
+  function reportScam(res, source, input, opts) {
+    const o = opts || {};
     const st = S();
     const found = NX.extractIocs(input || '');
     // жалоба клиента — один источник: реквизиты попадают в стоп-лист только «на проверке»
-    // session — один инцидент: повторная жалоба на тот же текст не считается независимым источником
-    if (found.length) { try { NX.iocs.add(found, 'Жалоба клиента', { client: st.user.name, session: 'complaint_' + hashStr(String(input || '')) }); } catch (e) { console.error(e); } }
+    // session — один инцидент: повторная жалоба на тот же текст не считается независимым источником;
+    // канал (SMS / WhatsApp / …) — только подпись источника: жалобы одного клиента всё равно считаются одним источником
+    const label = o.message ? 'Жалоба клиента · ' + source : 'Жалоба клиента';
+    let added = 0;
+    if (found.length) { try { added = NX.iocs.add(found, label, { client: st.user.name, session: 'complaint_' + hashStr(String(input || '')), channel: o.message ? source : '' }).length; } catch (e) { console.error(e); } }
     const acc = (res.iocHits && res.iocHits[0] && (res.iocHits[0].raw || res.iocHits[0].value)) || (found[0] && found[0].raw) || (res.urls && res.urls[0] && res.urls[0].domain) || '—';
-    NX.inbox.push({ id: NX.uid('inc'), ts: Date.now(), client: st.user.name, type: 'Жалоба на мошенничество', title: 'Клиент сообщил: ' + res.category, score: res.score, amount: 0, account: acc, source: 'Проверка (' + source + ')', status: 'new', details: String(input || '').slice(0, 200), chain: [] });
-    NX.toast('Обращение отправлено', found.length ? 'Реквизиты переданы в банк со статусом «на проверке»' : 'Антифрод-центр банка получил обращение', 'ok');
+    NX.inbox.push({ id: NX.uid('inc'), ts: Date.now(), client: st.user.name, type: 'Жалоба на мошенничество', title: 'Клиент сообщил: ' + res.category + (o.message ? ' (' + source + ')' : ''), score: res.score, amount: 0, account: acc, source: o.message ? 'Сообщение · ' + source : 'Проверка (' + source + ')', status: 'new', details: String(input || '').slice(0, 200), chain: [] });
+    NX.toast('Обращение отправлено', found.length ? 'Реквизиты переданы в стоп-лист банка со статусом «на проверке»' : 'Антифрод-центр банка получил обращение', 'ok');
+    return added;
   }
   function startDecoy() {
     go('decoy');
@@ -1166,7 +1226,7 @@
     const ta = $('#scamText');
     const t = ta ? ta.value.trim() : '';
     if (!t) return NX.toast('Введите текст', 'Вставьте сообщение для проверки', 'warn');
-    showScanResult(NX.scanText(t), 'SMS / текст', t);
+    showScanResult(NX.scanText(t), scanChannel, t, { message: true });
   }
   function runUrlScan() {
     const el = $('#scamUrl');

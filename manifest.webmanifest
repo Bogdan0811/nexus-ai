@@ -1,0 +1,20 @@
+{
+  "name": "NEXUS AI — защита от мошенников",
+  "short_name": "NEXUS AI",
+  "description": "Проверка звонков и сообщений: реквизиты мошенника попадают в стоп-лист банка.",
+  "lang": "ru",
+  "start_url": "client.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05070D",
+  "theme_color": "#05070D",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "share_target": {
+    "action": "client.html",
+    "method": "GET",
+    "params": { "title": "share_title", "text": "share_text", "url": "share_url" }
+  }
+}

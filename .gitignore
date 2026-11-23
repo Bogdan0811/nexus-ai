@@ -16,3 +16,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 *.log
+
+# bcc: секреты сервера
+bcc/config.php
+bcc/install.lock

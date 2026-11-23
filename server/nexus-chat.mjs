@@ -232,7 +232,8 @@ function validate(body) {
     if (ctx.length > MAX_CONTEXT_CHARS) ctx = ctx.slice(0, MAX_CONTEXT_CHARS);
     ctx = maskPII(ctx);
   }
-  return { mode, messages: clean, context: ctx };
+  // переключатель «ҚАЗ / РУС» (assets/js/i18n.js) присылает lang:'kk' для chat/analyze
+  return { mode, messages: clean, context: ctx, lang: body.lang === "kk" && mode !== "decoy" ? "kk" : "" };
 }
 
 /* ---------------- лимит запросов (в памяти инстанса, best-effort) ---------------- */
@@ -373,7 +374,7 @@ function filterDecoy(text) {
   return { text: t, filtered: false };
 }
 
-async function runChat({ mode, messages, context }) {
+async function runChat({ mode, messages, context, lang }) {
   if (!isConfigured()) throw new ChatError(503, "not_configured", "LLM на сервере не настроен — работает встроенный движок");
   const msgs = messages.map((m) => ({ role: m.role, content: m.content }));
   if (mode !== "decoy") {
@@ -391,7 +392,7 @@ async function runChat({ mode, messages, context }) {
       {
         model: MODEL,
         max_tokens: MAX_TOKENS[mode],
-        system: PROMPTS[mode],
+        system: lang === "kk" ? PROMPTS[mode] + "\nОтвечай на казахском языке." : PROMPTS[mode],
         output_config: { effort: "low" }, // быстрые и короткие ответы
         betas: [FALLBACK_BETA],
         fallbacks: "default",
