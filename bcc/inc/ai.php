@@ -30,6 +30,17 @@ function ai_offline_reply(string $q): string
     return 'ИИ-помощник сейчас не подключён (нет ключа в config.php), но базовые правила такие: не переводите деньги по просьбе звонящих, не называйте коды, проверяйте подозрительные сообщения в разделе «Проверить сообщение» и добавьте близкого в разделе «Близкие».';
 }
 
+function gemini_request_fallback(string $key, string $model, array $body): ?string
+{
+    foreach (array_values(array_unique([$model, 'gemini-3.5-flash'])) as $m) {
+        $r = gemini_request($key, $m, $body);
+        if ($r !== null && $r !== '') {
+            return $r;
+        }
+    }
+    return null;
+}
+
 function gemini_request(string $key, string $model, array $body): ?string
 {
     $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent';
@@ -140,7 +151,8 @@ function act_ai_chat(array $in): void
     if (($in['lang'] ?? '') === 'kk') {
         $sys .= "\nОтвечай на казахском языке.";
     }
-    $reply = gemini_request($key, $model, [
+    // основная модель часто перегружена (503) — тогда повторяем запрос на запасной модели
+    $reply = gemini_request_fallback($key, $model, [
         'system_instruction' => ['parts' => [['text' => $sys]]],
         'contents' => $contents,
         'generationConfig' => ['maxOutputTokens' => 500, 'temperature' => 0.4],

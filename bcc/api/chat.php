@@ -102,18 +102,30 @@ $req = [
   'store' => false,
   'generation_config' => ['max_output_tokens' => $mode === 'decoy' ? 300 : 900, 'thinking_level' => 'minimal'],
 ];
-$ch = curl_init('https://generativelanguage.googleapis.com/v1beta/interactions');
-curl_setopt_array($ch, [
-  CURLOPT_POST => true,
-  CURLOPT_RETURNTRANSFER => true,
-  CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . $key, 'Api-Revision: 2026-05-20'],
-  CURLOPT_POSTFIELDS => json_encode($req, JSON_UNESCAPED_UNICODE),
-  CURLOPT_CONNECTTIMEOUT => 3,
-  CURLOPT_TIMEOUT => $mode === 'decoy' ? 4 : 7,
-]);
-$res = curl_exec($ch);
-$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-curl_close($ch);
+// Основная модель часто отвечает 503 «high demand» или дольше 4 с — тогда сразу пробуем запасную.
+// Общий бюджет времени: приманка — до 12 с, чат — до 14 с.
+$models = array_values(array_unique([$model, 'gemini-3.5-flash']));
+$budget = microtime(true) + ($mode === 'decoy' ? 12 : 14);
+$res = false; $code = 0;
+foreach ($models as $mi => $tryModel) {
+  $left = (int)floor($budget - microtime(true));
+  if ($left < 2) break;
+  $req['model'] = $tryModel;
+  $ch = curl_init('https://generativelanguage.googleapis.com/v1beta/interactions');
+  curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . $key, 'Api-Revision: 2026-05-20'],
+    CURLOPT_POSTFIELDS => json_encode($req, JSON_UNESCAPED_UNICODE),
+    CURLOPT_CONNECTTIMEOUT => 3,
+    CURLOPT_TIMEOUT => min($left, $mi === 0 ? 8 : 10),
+  ]);
+  $res = curl_exec($ch);
+  $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+  curl_close($ch);
+  if ($res !== false && $code >= 200 && $code < 300) { $model = $tryModel; break; }
+  if ($res !== false && !in_array($code, [429, 500, 502, 503, 504], true)) break; // ошибка запроса — запасная модель не поможет
+}
 if ($res === false) out(['error' => 'timeout', 'message' => 'LLM не ответил — работает встроенный движок'], 504);
 $j = json_decode($res, true);
 if ($code < 200 || $code >= 300 || !is_array($j)) {

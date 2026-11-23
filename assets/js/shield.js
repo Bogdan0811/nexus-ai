@@ -182,8 +182,15 @@
     const m = runManip(partial);
     // индекс звонка — максимум из словарного анализа NEXUS Core и детектора манипуляций (последовательность стадий)
     const score = callerText.trim() ? Math.max(r.score, m ? m.riskIndex || 0 : 0) : 0;
-    const scen = m && m.scenario && m.scenario.of && m.attackType && m.attackType.label ? m.attackType.label : r.category;
-    if (m && scen && r.score < (m.riskIndex || 0)) r.category = scen;
+    // Схема — это сценарий целиком («Ложная служба безопасности банка»); как только детектор манипуляций его узнал,
+    // он закрепляется на весь звонок. Приём из последней фразы («Выманивание кодов») — дописывается как «сейчас: …»
+    const tplLabel = m && m.attackType && m.attackType.id && m.attackType.id !== 'none' ? m.attackType.label : '';
+    if (tplLabel && SH.active) SH.schemeLabel = tplLabel;
+    const schemeLabel = tplLabel || (SH.active && SH.schemeLabel) || '';
+    const tech = r.category && !/^(Не выявлен|Социальная инженерия)/.test(r.category) ? r.category : '';
+    const sameAsScheme = tech && schemeLabel.toLowerCase().indexOf(tech.toLowerCase().slice(0, 18)) >= 0;
+    const scen = schemeLabel ? schemeLabel + (tech && !sameAsScheme ? ' · сейчас: ' + tech.charAt(0).toLowerCase() + tech.slice(1) : '') : r.category;
+    if (m && schemeLabel && r.score < (m.riskIndex || 0)) r.category = schemeLabel;
     const col = NX.riskColor(score);
     const g = $('#shieldGauge');
     const rw = NX.ui && NX.ui.riskWord ? NX.ui.riskWord(score) : { word: score >= 55 ? 'высокий' : score >= 25 ? 'средний' : 'низкий' };
@@ -310,7 +317,7 @@
   function begin(mode) {
     stop(null, true);
     SH.active = true; SH.mode = mode; SH.lines = []; SH.alerted = false; SH.alertAt = 0; SH.start = Date.now(); SH.run++; SH.pushed = new Set(); SH.shownIocs = new Set(); SH.fails = 0; SH.restarts = [];
-    SH.manip = null; SH.manipKey = null;
+    SH.manip = null; SH.manipKey = null; SH.schemeLabel = '';
     SH.session = NX.uid('call'); // один инцидент: звонок и его передача приманке — один источник, а не два
     const al = $('#callAlert'); if (al) al.classList.add('hidden');
     const pc = $('.phone-card'); if (pc) pc.classList.add('live');
@@ -475,22 +482,25 @@
     if (!DC.llm) return null;
     let ctrl = null;
     try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
-    const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) { /* ignore */ } }, 5000);
+    // сервер сам пробует запасную модель (до 12 с) — ждём чуть дольше
+    const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) { /* ignore */ } }, 13000);
     try {
       const r = await fetch(NX.llmEndpoint || 'api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ mode: 'decoy', messages: DC.history.slice(-12).map((m) => ({ role: m.role, content: typeof NX.maskPII === 'function' ? NX.maskPII(String(m.content || '')) : m.content })) }) /* ПДн маскируются и в браузере, и на сервере */, signal: ctrl ? ctrl.signal : undefined });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j && typeof j.reply === 'string' && j.reply.trim()) return j.reply;
+      if (r.ok && j && typeof j.reply === 'string' && j.reply.trim()) { DC.llmFails = 0; return j.reply; }
       if (NX.llmMarkDown) NX.llmMarkDown((j && j.error) || 'http_' + r.status);
     } catch (e) {
       if (NX.llmMarkDown) NX.llmMarkDown(e && e.name === 'AbortError' ? 'timeout' : 'network');
     } finally { clearTimeout(timer); }
-    DC.llm = false;
-    setEngine();
+    // одна неудача (перегрузка сервиса) — эту реплику говорит офлайн-движок, но нейросеть пробуем снова;
+    // выключаем только после трёх неудач подряд (и перепроверяем через 10 с)
+    DC.llmFails = (DC.llmFails || 0) + 1;
+    if (DC.llmFails >= 3) { DC.llm = false; DC.llmCheckedAt = Date.now(); setEngine(); }
     return null;
   }
   function setEngine() {
     const el = $('#decoyEngine');
-    if (el) el.textContent = 'Движок приманки: ' + (DC.llm ? 'Claude (LLM) + пост-фильтр' : 'офлайн-движок (RU/KZ)');
+    if (el) el.textContent = 'Движок приманки: ' + (DC.llm ? 'нейросеть (Gemini) + пост-фильтр' : 'офлайн-движок (RU/KZ)');
   }
   function addMsg(who, text, engine, auto) {
     const log = $('#decoyLog');
@@ -566,14 +576,17 @@
     updateStats();
     DC.chain = DC.chain.then(async () => {
       if (run !== DC.run) return;
+      // автопилот: реплику мошенника тоже слышно (мужской голос); свою реплику судья написал сам — её не читаем
+      if (auto) { await speak(text, { role: 'scammer' }); if (run !== DC.run) return; await sleep(350); }
       // реплика попадает в историю внутри очереди: каждый запрос к LLM заканчивается своей репликой мошенника
       DC.history.push({ role: 'user', content: text });
       recheckLlm();
       const dots = typingDots();
-      const minWait = sleep(900 + Math.min(900, text.length * 8));
+      // «бабушка думает»: пауза, как в живом разговоре
+      const minWait = sleep(1600 + Math.min(1400, text.length * 15));
       let reply = null, engine = 'офлайн';
       const fromLlm = await llmReply();
-      if (fromLlm) { reply = filterReply(fromLlm); engine = 'Claude'; }
+      if (fromLlm) { reply = filterReply(fromLlm); engine = 'нейросеть'; }
       await minWait;
       dots.remove();
       if (run !== DC.run) return;
@@ -582,6 +595,8 @@
       DC.history.push({ role: 'assistant', content: reply });
       addMsg('decoy', reply, engine);
       updateStats();
+      // ответ приманки озвучивается женским голосом; следующая реплика ждёт конца фразы
+      await speak(reply, { role: 'granny' });
     }).catch((e) => console.error('[decoy]', e));
     return DC.chain;
   }
@@ -609,7 +624,7 @@
   // LLM недоступен — не замораживаем это на всю сессию: перепроверяем не чаще раза в 30 с
   function recheckLlm(force) {
     if (!NX.llmStatus || (NX.flags && NX.flags.llmOff)) return;
-    if (!force && (DC.llm || Date.now() - (DC.llmCheckedAt || 0) < 30000)) return;
+    if (!force && (DC.llm || Date.now() - (DC.llmCheckedAt || 0) < 10000)) return;
     DC.llmCheckedAt = Date.now();
     const run = DC.run;
     NX.llmStatus({ timeout: 4000, force: !!force }).then((s) => { if (DC.running && run === DC.run) { DC.llm = !!(s && s.ok); setEngine(); } }).catch(() => {});
@@ -626,7 +641,7 @@
     const btn = $('#decoyStart'); if (btn) { btn.disabled = true; btn.classList.remove('primary'); }
     const ab = $('#decoyAutoStart'); if (ab) ab.classList.add('hidden');
     const st = $('#decoyState'); if (st) st.textContent = 'приманка на линии';
-    DC.llm = false; DC.llmCheckedAt = 0; setEngine();
+    DC.llm = false; DC.llmCheckedAt = 0; DC.llmFails = 0; setEngine();
     recheckLlm(true);
     updateStats();
     NX.bus.emit('decoy_start', { client: userName(), mode });
@@ -643,6 +658,7 @@
     const bar = inputBar(); if (bar) bar.classList.remove('hidden');
     addMsg('decoy', LINES.ru.open[0], 'офлайн');
     DC.replies++;
+    DC.chain = DC.chain.then(() => speak(LINES.ru.open[0], { role: 'granny' }));
     addSys('Сыграйте мошенника: напишите реплику. Реквизиты для теста — любые вымышленные, например KZ97 9KZT 1234 5678 9012 или +7 701 000 00 00.');
     setTimeout(() => { const i = $('#decoyScamInput'); if (i) { try { i.focus(); } catch (e) { /* ignore */ } } }, 200);
   }
@@ -655,9 +671,9 @@
     const btn = $('#decoyAuto'); if (btn) btn.disabled = true;
     for (let i = 0; i < SCAM_AUTO.length; i++) {
       if (token !== DC.apToken || run !== DC.run || !DC.running) break;
-      await sleep(700);
+      await sleep(1200);
       await handleScam(SCAM_AUTO[i], true);
-      await sleep(600);
+      await sleep(1500);
     }
     if (btn) btn.disabled = false;
     if (token === DC.apToken && run === DC.run && DC.running && DC.mode === 'auto') finish();
@@ -705,6 +721,7 @@
   }
   function closeSession(state) {
     DC.running = false; DC.run++;
+    try { if (NX.tts) NX.tts.cancel(); else if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
     stopAuto();
     if (DC.tick) { clearInterval(DC.tick); DC.tick = null; }
     const btn = $('#decoyStart'); if (btn) { btn.disabled = false; btn.classList.add('primary'); }
