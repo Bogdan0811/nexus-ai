@@ -1411,3 +1411,11 @@ html:not(.nx-embed):not(.nx-stage-client) .app:has(#view-shield.active) { min-he
   html:not(.nx-embed):not(.nx-stage-client) #view-shield #shieldStop:disabled { display: none; }
   html:not(.nx-embed):not(.nx-stage-client) #view-shield #shieldStop:not(:disabled) { grid-column: 1 / -1; }
 }
+
+/* v8.8: телефон — экран звонка закреплён между шапкой и нижним меню (их высоту меряет shield.js) */
+@media (max-width: 900px) {
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield.active {
+    position: fixed; left: 0; right: 0; top: var(--nx-top, 64px); bottom: var(--nx-bottom, 72px);
+    padding: 10px 12px; z-index: 5; display: flex; flex-direction: column; min-height: 0; animation: none;
+  }
+}

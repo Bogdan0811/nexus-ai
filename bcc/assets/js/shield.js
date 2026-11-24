@@ -871,3 +871,30 @@
   const Decoy = { start: startInteractive, interactive: startInteractive, startAuto, say: (t) => handleScam(t, false), finish, stop: stopDecoy, status: () => ({ running: DC.running, mode: DC.mode, iocs: DC.iocs.length, lines: DC.lines, replies: DC.replies }) };
   NX.Decoy = Decoy;
 })();
+
+/* Экран «Звонок» на телефоне закреплён между шапкой и нижним меню (CSS: --nx-top / --nx-bottom).
+   Safari на iPhone меняет высоту окна, когда прячет и показывает свои панели, поэтому высоту
+   шапки и нижнего меню меряем на лету, а не полагаемся на 100vh. */
+(function () {
+  'use strict';
+  if (!document.getElementById('view-shield')) return;
+  const root = document.documentElement;
+  let raf = 0;
+  function sync() {
+    raf = 0;
+    const tb = document.querySelector('.topbar');
+    const sb = document.querySelector('.sidebar');
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    const top = tb ? Math.max(0, Math.round(tb.getBoundingClientRect().bottom)) : 0;
+    let bottom = 0;
+    if (sb && getComputedStyle(sb).position === 'fixed' && !sb.classList.contains('open')) bottom = Math.max(0, Math.round(vh - sb.getBoundingClientRect().top));
+    root.style.setProperty('--nx-top', top + 'px');
+    root.style.setProperty('--nx-bottom', bottom + 'px');
+  }
+  const later = () => { if (!raf) raf = setTimeout(sync, 30); };
+  ['resize', 'orientationchange', 'hashchange', 'load', 'pageshow'].forEach((e) => window.addEventListener(e, later));
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', later); window.visualViewport.addEventListener('scroll', later); }
+  document.addEventListener('click', () => setTimeout(later, 60), true);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
+  setTimeout(later, 400); setTimeout(later, 1200);
+})();
