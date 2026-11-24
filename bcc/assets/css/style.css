@@ -39,33 +39,33 @@
   /* семантика */
   --ok: #34D399;
   --warn: #FBBF24;
-  --danger: #F87171;
-  --danger-solid: #C62828;         /* заливка бейджей/иконок под белым текстом (5,6:1) */
-  --info: #60A5FA;
+  --danger: #FB7185;
+  --danger-solid: #BE123C;         /* заливка под белым текстом (6,4:1); роза — гармоничная пара к изумруду */
+  --info: #38BDF8;
   /* тексты акцента и семантики: ≥ 8:1 на тёмных поверхностях */
   --accent-ink: #6EE7B7;
   --ok-ink: #6EE7B7;
   --warn-ink: #FCD34D;
-  --danger-ink: #FCA5A5;
-  --info-ink: #93C5FD;
-  --violet-ink: #C4B5FD;
+  --danger-ink: #FDA4AF;
+  --info-ink: #7DD3FC;
+  --violet-ink: #99F6E4;
   --cyan-ink: #5EEAD4;
   /* мягкие подложки */
   --accent-soft: rgba(52, 211, 153, 0.11);
   --accent-soft2: rgba(52, 211, 153, 0.20);
   --ok-soft: rgba(52, 211, 153, 0.11);
   --warn-soft: rgba(251, 191, 36, 0.11);
-  --danger-soft: rgba(248, 113, 113, 0.12);
-  --info-soft: rgba(96, 165, 250, 0.11);
-  --violet-soft: rgba(167, 139, 250, 0.12);
+  --danger-soft: rgba(251, 113, 133, 0.12);
+  --info-soft: rgba(56, 189, 248, 0.11);
+  --violet-soft: rgba(45, 212, 191, 0.10);
   --cyan-soft: rgba(45, 212, 191, 0.11);
   /* рамки семантических плашек */
   --accent-line: rgba(52, 211, 153, 0.36);
   --ok-line: rgba(52, 211, 153, 0.34);
   --warn-line: rgba(251, 191, 36, 0.36);
-  --danger-line: rgba(248, 113, 113, 0.40);
-  --info-line: rgba(96, 165, 250, 0.32);
-  --violet-line: rgba(167, 139, 250, 0.34);
+  --danger-line: rgba(251, 113, 133, 0.40);
+  --info-line: rgba(56, 189, 248, 0.32);
+  --violet-line: rgba(45, 212, 191, 0.32);
   --hover: rgba(255, 255, 255, 0.04);
   --on-accent: #FFFFFF;            /* текст на --accent-solid / --danger-solid */
   --on-bright: #04130D;            /* иконка/текст на ярких заливках --ok / --warn / --cyan */
@@ -1185,3 +1185,30 @@ body::before {
 .kpi .value { background: linear-gradient(180deg, #FFFFFF 0%, #A7F3D0 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
 /* градиентный текст не должен «съедать» вложенные плашки (тег «демо» в KPI и т. п.) */
 .kpi .value *, .grad-text * { -webkit-text-fill-color: currentColor; }
+
+/* ============ v8.3 — телефон ============
+   Крупные цели нажатия (≥ 40 px), компактная шапка без обрезанных заголовков,
+   шапка чата приманки в одну строку, мягче свечение на маленьком экране. */
+@media (max-width: 560px) {
+  .nx-lang { height: 40px !important; min-width: 44px; }
+  .nx-more { min-height: 36px; padding: 6px 2px; }
+  /* плашка «демо» в шапке: короткая подпись, чтобы заголовок страницы помещался */
+  .topbar [data-nx-honesty] { display: inline-flex !important; align-items: center; justify-content: center; font-size: 0 !important; padding: 0 10px; min-height: 32px; max-width: none; line-height: 1; }
+  .topbar [data-nx-honesty] > * { display: none !important; }
+  .topbar [data-nx-honesty]::after { content: "демо"; position: static !important; inset: auto !important; transform: none !important; background: none !important; border: 0 !important; width: auto !important; height: auto !important; color: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; }
+  .topbar h1 { min-width: 0; flex: 1 1 auto; }
+  /* шапка чата приманки: «Мошенник ⇆ Робот» в одну строку, без подписей */
+  .messenger > .row.between.wrap:first-child { flex-wrap: nowrap; gap: 8px; }
+  .messenger > .row.between.wrap:first-child .tiny { display: none; }
+  .messenger > .row.between.wrap:first-child .decoy-vs { flex: none; }
+  /* поле реплики и кнопки приманки */
+  .decoy-bar-acts { display: grid !important; grid-template-columns: auto 1fr 1fr; gap: 8px; width: 100%; }
+  .decoy-bar-acts #decoyFinish { grid-column: 1 / -1; }
+  .btn { min-height: 44px; }
+  .card { padding: 16px; border-radius: 14px; }
+  body::before { inset: -40%; filter: blur(18px); }
+}
+@media (max-width: 380px) {
+  .content { padding-left: 12px; padding-right: 12px; }
+  .hero h1 { font-size: 28px; }
+}
