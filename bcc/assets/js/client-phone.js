@@ -97,7 +97,7 @@
     anchor.insertAdjacentElement('afterend', card);
     card.querySelector('.cp-btn').addEventListener('click', openBox);
     const css = document.createElement('style');
-    css.textContent = '.sp-modal{position:fixed;inset:0;background:var(--scrim,rgba(31,45,39,.38));display:grid;place-items:center;z-index:1000;padding:16px}.sp-modal[hidden]{display:none}' +
+    css.textContent = '.sp-modal{position:fixed;inset:0;background:var(--scrim,rgba(4,8,6,.7));display:grid;place-items:center;z-index:1000;padding:16px}.sp-modal[hidden]{display:none}' +
       '.sp-card{position:relative;background:var(--panel);border:1px solid var(--line2);border-radius:20px;padding:28px;max-width:420px;width:100%;max-height:calc(100vh - 32px);overflow:auto;text-align:center;display:flex;flex-direction:column;gap:12px}' +
       '.sp-card h3{margin:0;font-size:20px}.sp-card p{margin:0;color:var(--muted);font-size:15px;line-height:1.5}' +
       '.sp-qr{display:grid;place-items:center}.sp-qr svg{width:min(240px,42vh);height:auto;border-radius:12px}' +

@@ -116,7 +116,7 @@
   NX.pick = (arr, r = Math.random) => arr[Math.floor(r() * arr.length)];
   // Единые пороги индекса риска 0–100 (как в NX.scanVerdict, Shield и бенчмарке): 55+ — высокий, 25+ — средний
   // Цвета риска = семантика единой тёмной темы (--danger / --warn / --ok)
-  NX.RISK_COLORS = { high: '#9A3B26', med: '#83560C', low: '#2E6340' }; // v6: читаются и как текст на светлом фоне (≥ 5:1)
+  NX.RISK_COLORS = { high: '#F2A28C', med: '#F0C978', low: '#9FDCB2' }; // v7: читаются и как текст на тёмно-зелёном фоне (≥ 6:1)
   NX.level = function (score) {
     if (score >= 55) return { key: 'high', label: 'Высокий риск', color: NX.RISK_COLORS.high, icon: '⛔' };
     if (score >= 25) return { key: 'med', label: 'Средний риск', color: NX.RISK_COLORS.med, icon: '⚠️' };
@@ -166,17 +166,17 @@
   /* ---------------- справочники ---------------- */
   // icon — имя линейной иконки NX.icon (ui-kit.js), не эмодзи; клиент рисует NX.iconFor(category, amount)
   NX.CATEGORIES = {
-    // v6 «Скандинавия»: приглушённые природные тона, различимы на светлом --panel
-    'Продукты': { color: '#5E8C6A', icon: 'cart' },
-    'Кафе и рестораны': { color: '#C08A2E', icon: 'coffee' },
-    'Транспорт': { color: '#4C7A99', icon: 'car' },
-    'Подписки': { color: '#7D6A9A', icon: 'refresh' },
-    'Коммунальные': { color: '#4A8584', icon: 'home' },
-    'Развлечения': { color: '#B5677D', icon: 'tv' },
-    'Здоровье': { color: '#7FA37A', icon: 'pill' },
-    'Онлайн-покупки': { color: '#C47A4F', icon: 'package' },
-    'Переводы': { color: '#8A958E', icon: 'arrow-up-right' },
-    'Доход': { color: '#3E6B54', icon: 'arrow-down-left' },
+    // v7 «Хвойный лес»: природные тона, различимы на тёмно-зелёном --panel
+    'Продукты': { color: '#7CC495', icon: 'cart' },
+    'Кафе и рестораны': { color: '#E0B050', icon: 'coffee' },
+    'Транспорт': { color: '#7DB4D6', icon: 'car' },
+    'Подписки': { color: '#B39DDB', icon: 'refresh' },
+    'Коммунальные': { color: '#6FB3B0', icon: 'home' },
+    'Развлечения': { color: '#E59AB0', icon: 'tv' },
+    'Здоровье': { color: '#A7D8A0', icon: 'pill' },
+    'Онлайн-покупки': { color: '#E39A6B', icon: 'package' },
+    'Переводы': { color: '#9AA89F', icon: 'arrow-up-right' },
+    'Доход': { color: '#8FC7A4', icon: 'arrow-down-left' },
   };
   const MERCHANTS = {
     'Продукты': ['Супермаркет', 'Магазин у дома', 'Гипермаркет', 'Рынок «Зелёный базар»', 'Продуктовый магазин'],
