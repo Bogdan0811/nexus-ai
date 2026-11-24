@@ -649,29 +649,36 @@
     stopAuto();
     const rec = new SR();
     const lang = forceLang || (isKk() ? 'kk-KZ' : 'ru-RU');
-    rec.lang = lang; rec.continuous = false; rec.interimResults = true;
+    // слушаем непрерывно: паузы внутри фразы не обрывают запись; 3 с тишины после речи — реплика уходит
+    rec.lang = lang; rec.continuous = true; rec.interimResults = true;
     const run = DC.run; let text = ''; let denied = false; let retryRu = false; let heard = false;
+    const SILENCE_MS = 3000, NOTHING_MS = 8000;
+    let quiet = null;
+    const stopRec = () => { try { rec.stop(); } catch (e) { /* ignore */ } };
+    const arm = (ms) => { clearTimeout(quiet); quiet = setTimeout(stopRec, ms); };
     const ph0 = inp.placeholder;
     // подсказки и тосты сразу на языке интерфейса (словарь i18n)
     const ui = (on) => { if (!btn) return; btn.classList.toggle('danger', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); inp.placeholder = on ? loc('Говорите — реплика отправится сама…') : ph0; };
-    rec.onresult = (e) => { heard = true; text = Array.from(e.results).map((r) => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); inp.value = text; };
+    rec.onresult = (e) => { heard = true; text = Array.from(e.results).map((r) => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); inp.value = text; arm(SILENCE_MS); };
     rec.onerror = (e) => {
       const err = e && e.error;
       if (err === 'not-allowed' || err === 'service-not-allowed') { denied = true; NX.toast(loc('Нет доступа к микрофону'), loc('Разрешите микрофон для сайта'), 'warn'); }
       // браузер не распознаёт казахский — сразу слушаем по-русски, без повторного нажатия
       else if (err === 'language-not-supported' && lang !== 'ru-RU') { retryRu = true; NX.toast(loc('Казахское распознавание недоступно в этом браузере'), loc('Говорите по-русски — приманка всё равно ответит по-казахски'), 'warn'); }
       else if (err === 'network') NX.toast(loc('Распознавание речи недоступно'), loc('Нет связи с сервисом распознавания — напишите реплику текстом'), 'warn');
-      else if (err === 'no-speech' && !heard) NX.toast(loc('Не расслышали'), loc('Нажмите микрофон и говорите сразу после сигнала'), 'warn');
     };
     rec.onend = () => {
+      clearTimeout(quiet);
       DC.dictRec = null; ui(false);
       if (retryRu && DC.running && run === DC.run) { scamDictate('ru-RU'); return; }
+      if (!heard && !denied && !retryRu) NX.toast(loc('Не расслышали'), loc('Нажмите микрофон и говорите сразу после сигнала'), 'warn');
       if (denied || !text || !DC.running || run !== DC.run) return;
       inp.value = '';
       handleScam(text.charAt(0).toUpperCase() + text.slice(1), false);
     };
     DC.dictRec = rec; ui(true);
-    try { rec.start(); } catch (e) { DC.dictRec = null; ui(false); NX.toast(loc('Не удалось включить микрофон'), e.message, 'warn'); }
+    arm(NOTHING_MS); // молчат с самого начала — через 8 с выключаем микрофон
+    try { rec.start(); } catch (e) { clearTimeout(quiet); DC.dictRec = null; ui(false); NX.toast(loc('Не удалось включить микрофон'), e.message, 'warn'); }
   }
   // LLM недоступен — не замораживаем это на всю сессию: перепроверяем не чаще раза в 30 с
   function recheckLlm(force) {
