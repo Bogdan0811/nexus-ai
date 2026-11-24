@@ -14,11 +14,11 @@
      Имена переменных прежние — их используют страницы, JS и canvas (getComputedStyle). */
   color-scheme: light;
   /* поверхности */
-  --bg: #F4F1EA;
-  --bg2: #EDE8DE;
+  --bg: #F2F5F0;                  /* утренний туман: почти белый с лёгким шалфеем */
+  --bg2: #EEF2EC;
   --panel: #FFFFFF;
-  --panel2: #F8F6F1;
-  --panel3: #EFEBE2;
+  --panel2: #F7F9F6;
+  --panel3: #E9EEE7;
   --line: rgba(31, 45, 39, 0.10);
   --line2: rgba(31, 45, 39, 0.16);
   --line3: rgba(31, 45, 39, 0.26);
@@ -27,7 +27,7 @@
   /* текст: ≥ 4,5:1 (WCAG AA) на всех поверхностях */
   --text: #1F2D27;
   --muted: #56655D;
-  --muted2: #5B6A62;
+  --muted2: #56655D;
   /* бренд: один акцент — шалфей */
   --accent: #46705A;
   --accent2: #6E8450;
@@ -69,8 +69,8 @@
   --on-bright: #1F2D27;            /* иконка/текст на заливках --ok / --warn / --cyan */
   --grad: linear-gradient(135deg, #3E6B54 0%, #46705A 100%);
   --grad-soft: linear-gradient(135deg, rgba(70, 112, 90, 0.10) 0%, rgba(70, 112, 90, 0.06) 100%);
-  /* фон страницы: едва заметный зелёный свет сверху */
-  --bg-glow: radial-gradient(900px 460px at 50% -14%, rgba(94, 140, 106, 0.10), transparent 64%);
+  /* фон страницы: мягкие пятна шалфея и берёзы поверх светлого тумана, не двигаются при прокрутке */
+  --bg-glow: radial-gradient(1100px 620px at 8% -12%, rgba(143, 178, 140, 0.26), transparent 62%), radial-gradient(900px 560px at 100% 4%, rgba(201, 219, 196, 0.45), transparent 60%), radial-gradient(1200px 700px at 70% 110%, rgba(214, 228, 222, 0.55), transparent 62%), linear-gradient(180deg, #F7F9F5 0%, #F2F5F0 46%, #EEF3EC 100%);
   --radius: 14px;
   --radius-sm: 10px;
   --radius-lg: 18px;
@@ -87,7 +87,7 @@
   --ring: 0 0 0 4px rgba(70, 112, 90, 0.24);
   --scrim: rgba(31, 45, 39, 0.38);
   --glass: rgba(255, 255, 255, 0.86);
-  --topbar-bg: rgba(244, 241, 234, 0.86);
+  --topbar-bg: rgba(247, 249, 245, 0.84);
   /* банковская карта: хвойный лес */
   --card-bg: radial-gradient(120% 140% at 100% 0%, rgba(143, 178, 140, 0.55), transparent 55%), radial-gradient(110% 120% at 0% 100%, rgba(74, 133, 132, 0.35), transparent 55%), linear-gradient(135deg, #22392C 0%, #3E6B54 100%);
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -119,6 +119,7 @@ body {
   background-color: var(--bg);
   background-image: var(--bg-glow);
   background-repeat: no-repeat;
+  background-attachment: fixed;
   min-height: 100vh;
   color: var(--text);
   font-family: var(--font);
