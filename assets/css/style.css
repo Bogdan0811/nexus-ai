@@ -1319,3 +1319,74 @@ body::before {
 .msg.bot { background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02)); border-color: rgba(255, 255, 255, 0.09); }
 .msg.user { background: linear-gradient(135deg, rgba(52, 211, 153, 0.22), rgba(45, 212, 191, 0.10)); border-color: rgba(110, 231, 183, 0.40); }
 @media (prefers-reduced-motion: reduce) { .btn, .chip { transition: none; } .btn:hover, .chip:hover { transform: none !important; } }
+
+/* ============ v8.5 — экран «Звонок» как в приложении ============
+   Страница не прокручивается: экран звонка занимает ровно высоту окна, текст разговора
+   прокручивается внутри телефонной карточки. Тревога — компактная карточка.
+   Только в обычном кабинете (на сцене жюри и во встроенных окнах — как было). */
+html:not(.nx-embed):not(.nx-stage-client) .main:has(#view-shield.active) { height: 100vh; height: 100dvh; overflow: hidden; }
+html:not(.nx-embed):not(.nx-stage-client) .main:has(#view-shield.active) .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: 18px; padding-bottom: 18px; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield.active { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield > .grid { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield .transcript { flex: 1 1 auto; height: auto; min-height: 90px; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert { flex: 0 0 auto; max-height: 66%; overflow-y: auto; overscroll-behavior: contain; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card.live:has(.call-alert:not(.hidden)) > .row.wrap.mt { display: none; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card:has(.call-alert:not(.hidden)) .transcript { min-height: 70px; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card > .row.wrap.mt { flex: none; margin-top: 10px; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card > details.more { flex: none; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card:has(.call-alert:not(.hidden)) > details.more { display: none; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield > .grid > .col { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 2px; }
+
+/* компактная тревога */
+.call-alert { padding: 14px 16px !important; }
+.call-alert .call-verdict-big { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.ca-prog { margin: 2px 0 8px; }
+.ca-bar { display: flex; gap: 4px; }
+.ca-bar i { flex: 1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.10); }
+.ca-bar i.on { background: linear-gradient(90deg, #FDA4AF, #FB7185); box-shadow: 0 0 10px rgba(251, 113, 133, 0.55); }
+.ca-bar i.next { background: repeating-linear-gradient(90deg, rgba(251, 191, 36, 0.85) 0 6px, transparent 6px 10px); }
+.ca-prog-t { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; color: var(--muted); flex-wrap: wrap; }
+.ca-next { color: var(--warn-ink); }
+.call-alert .call-reasons { margin: 6px 0 0; gap: 3px; }
+.ca-note { margin: 8px 0 10px; color: var(--text); }
+.ca-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ca-acts .btn:not(.ghost) { flex: 1 1 auto; }
+
+/* телефон: одна колонка — сверху компактный индикатор риска, ниже карточка звонка на всю высоту */
+@media (max-width: 900px) {
+  html:not(.nx-embed):not(.nx-stage-client) .main:has(#view-shield.active) .content { padding: 10px 12px calc(var(--tabbar-h, 64px) + var(--safe-bottom, 0px) + 10px); }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield > .grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield > .grid > .col { order: -1; overflow: visible; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield > .grid > .col > :not(.call-verdict) { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-verdict { padding: 10px 14px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-verdict .gauge.sm { width: 58px; height: 58px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-verdict .gauge .num { font-size: 11px !important; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-verdict .gauge .tiny { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-verdict h3 { font-size: 15px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-verdict .row.gap-l { gap: 12px; align-items: center; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card { padding: 12px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-head { padding-bottom: 10px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card > details.more { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card > .row.wrap.mt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card > .row.wrap.mt > :first-child { grid-column: 1 / -1; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card.live:has(.call-alert:not(.hidden)) > .row.wrap.mt { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert { max-height: 62%; }
+}
+
+/* v8.6: кнопки тревоги всегда видны — прокручивается только текст карточки, ряд кнопок закреплён внизу */
+html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert:not(.hidden) { display: flex; flex-direction: column; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield #callAlertLive { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert .ca-acts { flex: none; padding-top: 4px; }
+@media (max-width: 900px) {
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert { max-height: 72%; padding: 12px 13px !important; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert .call-verdict-big { font-size: 16px !important; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert .call-reasons li:nth-child(n+2) { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert .ca-note { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert .ca-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert .ca-acts .btn.ghost { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert .ca-acts .btn { min-height: 44px; padding: 8px 10px; font-size: 13.5px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-head #callerId { font-size: 14px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-head #callStatus { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-head .call-ava { width: 38px; height: 38px; }
+}

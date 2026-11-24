@@ -102,7 +102,7 @@
   // словарь грузим синхронно и только в казахском режиме (тот же каталог assets/, что у этого файла)
   if (!window.NX_I18N_KK) {
     // версия словаря: новые строки доходят без Ctrl+F5
-    var dictSrc = (SELF ? SELF.replace(/js\/i18n\.js(\?.*)?$/, 'data/i18n-kk.js') : 'assets/data/i18n-kk.js') + '?v=20261124b';
+    var dictSrc = (SELF ? SELF.replace(/js\/i18n\.js(\?.*)?$/, 'data/i18n-kk.js') : 'assets/data/i18n-kk.js') + '?v=20261124y';
     try { document.write('<script src="' + dictSrc + '"><\/script>'); } catch (e) { /* ignore */ }
   }
 

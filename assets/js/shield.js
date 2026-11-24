@@ -260,14 +260,32 @@
     (r.reasons || []).filter((x) => x.w > 0 && !x.good).forEach((x) => { if (reasons.length < 3 && reasons.indexOf(x.why) < 0) reasons.push(x.why); });
     return reasons;
   }
+  // карточка тревоги — коротко, чтобы помещалась на экране телефона: вердикт, полоса «шаг схемы N из M»,
+  // две главные причины и одна строка. Полная лесенка шагов — в панели «Как действует мошенник» (до тревоги)
+  function alertProgress(m) {
+    if (!m) return '';
+    const tpl = manipTemplate(m);
+    const found = {}; (m.stages || []).forEach((s) => { found[s.id] = true; });
+    const ids = tpl && (tpl.stages || []).length ? tpl.stages : (m.stages || []).map((s) => s.id);
+    if (!ids.length) return '';
+    const hit = ids.filter((id) => found[id]).length;
+    const nx = nextStage(m);
+    return '<div class="ca-prog"><div class="ca-bar" aria-hidden="true">' + ids.map((id) => '<i class="' + (found[id] ? 'on' : nx && nx.id === id ? 'next' : '') + '"></i>').join('') + '</div>' +
+      '<div class="ca-prog-t tiny"><span>' + esc('Шаг схемы ' + hit + ' из ' + ids.length) + '</span>' + (nx ? '<span class="ca-next">' + esc('дальше: «' + nx.label + '»') + '</span>' : '') + '</div></div>';
+  }
+  function protectShort() {
+    const set = NX.state && NX.state.settings;
+    let guard = false;
+    try { const s = NX.Constitution && typeof NX.Constitution.get === 'function' ? NX.Constitution.get() : null; guard = !!(s && (s.articles || []).some((a) => a.kind === 'call_guard' && a.enabled !== false)); } catch (e) { guard = false; }
+    return guard || (set && set.scamCallProtect) ? 'Переводы во время звонка удерживаются для проверки.' : 'Переводы сейчас требуют подтверждения.';
+  }
   function alertLiveHtml(r, score) {
     const m = SH.manip;
     const reasons = alertReasons(r);
     if (!reasons.length) reasons.push(r.category || 'Сценарий похож на мошеннический');
-    const st = stepperHtml(m);
-    return '<h4 class="call-verdict-big">' + ic('alert', 20) + ' Это мошенник — положите трубку</h4>' + st +
-      '<ul class="call-reasons">' + reasons.slice(0, 3).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-      '<p class="small" style="margin:6px 0 10px;color:var(--text)">Банк никогда не просит коды из SMS и не переводит деньги на «безопасный счёт». ' + esc(protectLine()) + '</p>';
+    return '<h4 class="call-verdict-big">' + ic('alert', 20) + ' Это мошенник — положите трубку</h4>' + alertProgress(m) +
+      '<ul class="call-reasons">' + reasons.slice(0, 2).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      '<p class="small ca-note"><span>Банк не просит коды и не переводит на «безопасный счёт».</span> <span>' + esc(protectShort()) + '</span></p>';
   }
   // шаги схемы мошенника: пройденные, следующий (прогноз по шаблону) и ещё не начатые
   // следующий шаг — по порядку шаблона: первый не прозвучавший шаг ПОСЛЕ последнего прозвучавшего.
@@ -303,7 +321,7 @@
     if (box) {
       box.classList.remove('hidden');
       box.innerHTML = '<div id="callAlertLive">' + alertLiveHtml(r, score) + '</div>' +
-        '<div class="row wrap"><button class="btn primary" type="button" id="alertHang">Положить трубку</button><button class="btn" type="button" id="alertDecoy">' + ic('target', 14) + ' Передать звонок роботу-приманке</button><button class="btn ghost sm" type="button" data-why="core">Почему?</button></div>';
+        '<div class="ca-acts"><button class="btn primary" type="button" id="alertHang">Положить трубку</button><button class="btn" type="button" id="alertDecoy" title="Передать звонок роботу-приманке">' + ic('target', 14) + ' Передать роботу</button><button class="btn ghost sm" type="button" data-why="core">Почему?</button></div>';
       $('#alertHang').onclick = () => { stop('Клиент положил трубку по сигналу NEXUS'); NX.toast('Звонок завершён', 'Вы защищены. Не перезванивайте на этот номер.', 'ok'); };
       $('#alertDecoy').onclick = () => { const session = SH.session; stop('Звонок переадресован на номер-ловушку банка'); if (NX.go) NX.go('decoy'); startInteractive({ session }); };
     }
@@ -346,6 +364,16 @@
     if (SH.rec) { const rec = SH.rec; SH.rec = null; try { rec.onend = null; rec.onresult = null; rec.onerror = null; rec.abort ? rec.abort() : rec.stop(); } catch (e) { /* ignore */ } }
     const pc = $('.phone-card'); if (pc) pc.classList.remove('live');
     setButtons(false);
+    // звонок закончился, а карточка тревоги осталась: вместо неактивной «Положить трубку» — «Готово» (закрыть) и приманка
+    const al = $('#callAlert');
+    const acts = al && !al.classList.contains('hidden') ? al.querySelector('.ca-acts') : null;
+    if (was && acts) {
+      const session = SH.session;
+      acts.innerHTML = '<button class="btn primary" type="button" id="alertClose">' + ic('check', 14) + ' Готово</button>' +
+        '<button class="btn" type="button" id="alertDecoyAfter" title="Передать звонок роботу-приманке">' + ic('target', 14) + ' Передать роботу</button>';
+      const close = $('#alertClose'); if (close) close.onclick = () => { al.classList.add('hidden'); al.innerHTML = ''; };
+      const dec = $('#alertDecoyAfter'); if (dec) dec.onclick = () => { al.classList.add('hidden'); if (NX.go) NX.go('decoy'); startInteractive({ session }); };
+    }
     const cs = $('#callStatus');
     if (was && !silent && cs) cs.textContent = (typeof reason === 'string' && reason) || 'Звонок завершён';
     if (SH.manipPending) flushManip();

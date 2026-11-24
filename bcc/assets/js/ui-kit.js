@@ -513,11 +513,30 @@
     if (!r) return;
     r.querySelectorAll(CAND).forEach(brief);
   }
-  let t = null;
-  const later = () => { clearTimeout(t); t = setTimeout(() => scan(document.body), 350); };
+  // живые зоны (расшифровка звонка, чаты, тревога, индикаторы) обновляются много раз в секунду —
+  // их изменения не пересканируем: иначе страница подтормаживает во время звонка
+  const LIVE = '#transcript, #decoyLog, #callAlert, #manipPanel, #shieldReasons, #shieldIocs, #shieldGauge, .gauge, .chat-log, #toasts, .toast, .call-timer, [aria-live]';
+  const pending = new Set();
+  let t = null, full = false, lastRun = 0;
+  const flush = () => {
+    t = null; lastRun = Date.now();
+    if (full) { full = false; pending.clear(); scan(document.body); return; }
+    const roots = [...pending]; pending.clear();
+    roots.forEach((n) => { if (n.isConnected) { if (n.matches && n.matches(CAND)) brief(n); scan(n); } });
+  };
+  const schedule = () => { if (!t) t = setTimeout(flush, Math.max(350, 600 - (Date.now() - lastRun))); };
+  const later = () => { full = true; schedule(); };
+  const onMut = (list) => {
+    for (const m of list) {
+      const tgt = m.target && m.target.nodeType === 1 ? m.target : null;
+      if (!tgt || tgt.closest(LIVE)) continue;
+      m.addedNodes.forEach((n) => { if (n.nodeType === 1 && !n.closest(LIVE) && !(n.classList && n.classList.contains('nx-more'))) pending.add(n); });
+    }
+    if (pending.size) schedule();
+  };
   const start = () => {
     scan(document.body);
-    try { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
+    try { new MutationObserver(onMut).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
     window.addEventListener('hashchange', later);
     window.addEventListener('resize', later);
     document.addEventListener('click', later, true); // открылась вкладка/модалка — новые видимые абзацы
