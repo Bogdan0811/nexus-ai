@@ -1115,3 +1115,73 @@ body { background-image: var(--bg-glow), radial-gradient(900px 600px at 0% 110%,
 }
 .topbar { border-bottom-color: rgba(255, 255, 255, 0.06); }
 .kpi .value { color: #F4FAF7; }
+
+/* ============ v8.2 «Изумруд» — мощный градиент ============
+   Северное сияние на фоне (медленно плывёт; выключается при «уменьшить движение»), градиентный текст
+   в главных заголовках, переливающиеся градиентные рамки карточек, «живые» изумрудные кнопки. */
+:root {
+  --em-grad: linear-gradient(100deg, #BEF264 0%, #4ADE80 28%, #34D399 52%, #2DD4BF 78%, #22D3EE 100%);
+  --em-grad-btn: linear-gradient(120deg, #A3E635 0%, #34D399 38%, #10B981 68%, #14B8A6 100%);
+  --em-border: linear-gradient(140deg, rgba(110, 231, 183, 0.55) 0%, rgba(45, 212, 191, 0.10) 32%, rgba(255, 255, 255, 0.05) 60%, rgba(16, 185, 129, 0.38) 100%);
+}
+body::before {
+  content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38% 32% at 18% 12%, rgba(16, 185, 129, 0.52), transparent 70%),
+    radial-gradient(32% 28% at 82% 10%, rgba(45, 212, 191, 0.34), transparent 70%),
+    radial-gradient(42% 36% at 62% 96%, rgba(132, 204, 22, 0.22), transparent 70%),
+    radial-gradient(30% 30% at 2% 78%, rgba(5, 150, 105, 0.42), transparent 70%),
+    radial-gradient(26% 24% at 96% 64%, rgba(34, 211, 238, 0.16), transparent 70%);
+  filter: blur(24px);
+  animation: nxAurora 26s ease-in-out infinite alternate;
+}
+@keyframes nxAurora {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(3%, -2%, 0) scale(1.06); }
+  100% { transform: translate3d(-3%, 2%, 0) scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+
+/* градиентный текст: главные заголовки и акцентные слова */
+.grad-text, .nx-app .grad-text, html.nx-stage-host .sl-grad {
+  background: var(--em-grad); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.land .sec-h h2 {
+  background: linear-gradient(100deg, #F0FDF4 0%, #D1FAE5 45%, #6EE7B7 100%); -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+}
+.kicker { color: #6EE7B7; }
+
+/* карточки: тонкая переливающаяся градиентная рамка (без псевдоэлементов — разметка не меняется) */
+.card {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0) 42%) padding-box,
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    var(--em-border) border-box;
+}
+.card.flat { background: linear-gradient(var(--bg2), var(--bg2)) padding-box, linear-gradient(140deg, rgba(110, 231, 183, 0.28), rgba(255, 255, 255, 0.04) 50%, rgba(16, 185, 129, 0.2)) border-box; }
+
+/* главная кнопка: переливающийся градиент лайм → изумруд → бирюза, при наведении перелив сдвигается */
+.btn.primary, html.nx-stage-host .btn.primary {
+  background: var(--em-grad-btn); background-size: 160% 100%; background-position: 0% 50%;
+  color: #03140D; border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 10px 28px -12px rgba(16, 185, 129, 0.85), 0 0 0 1px rgba(110, 231, 183, 0.25);
+  transition: background-position 0.5s var(--ease), box-shadow var(--dur) ease, transform 0.1s ease;
+}
+.btn.primary:hover, html.nx-stage-host .btn.primary:hover {
+  background: var(--em-grad-btn); background-size: 160% 100%; background-position: 100% 50%; color: #03140D; filter: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 14px 34px -12px rgba(16, 185, 129, 1), 0 0 0 1px rgba(110, 231, 183, 0.4);
+}
+.brand-logo { background: var(--em-grad-btn); }
+
+/* меню и шапка: градиентные линии */
+.sidebar { background: linear-gradient(180deg, rgba(16, 185, 129, 0.10) 0%, rgba(16, 185, 129, 0.02) 35%, transparent 60%), rgba(12, 19, 17, 0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.topbar { background: linear-gradient(90deg, rgba(16, 185, 129, 0.08), rgba(8, 13, 11, 0.6) 40%), rgba(8, 13, 11, 0.6); border-image: linear-gradient(90deg, rgba(52, 211, 153, 0.5), rgba(45, 212, 191, 0.15) 40%, transparent) 1; }
+@media (min-width: 901px) {
+  .nav-btn.active::before { background: linear-gradient(180deg, #BEF264, #34D399 50%, #2DD4BF); }
+}
+.kpi .value { background: linear-gradient(180deg, #FFFFFF 0%, #A7F3D0 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+/* градиентный текст не должен «съедать» вложенные плашки (тег «демо» в KPI и т. п.) */
+.kpi .value *, .grad-text * { -webkit-text-fill-color: currentColor; }
