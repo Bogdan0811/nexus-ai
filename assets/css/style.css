@@ -1390,3 +1390,24 @@ html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-alert .ca-acts { fl
   html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-head #callStatus { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html:not(.nx-embed):not(.nx-stage-client) #view-shield .call-head .call-ava { width: 38px; height: 38px; }
 }
+
+/* v8.7: Safari на iPhone — экран звонка ровно по видимой области (100vh там выше экрана, страница уезжала вместе с шапкой) */
+html:not(.nx-embed):not(.nx-stage-client):has(#view-shield.active),
+html:not(.nx-embed):not(.nx-stage-client):has(#view-shield.active) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html:not(.nx-embed):not(.nx-stage-client) .app:has(#view-shield.active) { min-height: 0; height: 100vh; height: 100dvh; }
+@media (max-width: 900px) {
+  html:not(.nx-embed):not(.nx-stage-client) .main:has(#view-shield.active) .content { padding-bottom: calc(var(--tabbar-h, 64px) + var(--safe-bottom, 0px) + 8px); }
+  /* пустой экран звонка: только иконка и короткая подпись */
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .transcript .empty { padding: 8px; gap: 6px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .transcript .empty p { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .transcript .empty .empty-ic { width: 46px; height: 46px; }
+  /* кнопки: главная во всю ширину, под ней две равные; «Завершить» — только во время звонка */
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card > .row.wrap.mt { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield .phone-card > .row.wrap.mt .btn { min-height: 48px; font-size: 13.5px; line-height: 1.2; white-space: normal; padding: 8px 10px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield #shieldMic.btn.ghost {
+    border: 1px solid transparent;
+    background: linear-gradient(var(--panel2), var(--panel2)) padding-box, var(--btn-border) border-box;
+  }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield #shieldStop:disabled { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-shield #shieldStop:not(:disabled) { grid-column: 1 / -1; }
+}
