@@ -437,3 +437,92 @@
     details, riskWord, tagDemo, statusLine, seg, sheet, markReady,
   };
 })();
+
+/* ---------------- «Меньше воды»: длинные абзацы свёрнуты до первой строки (очень длинные — до двух) + «Подробнее» ----------------
+   Текст не режется и не переносится в другие узлы — только CSS line-clamp, поэтому словарь i18n
+   (казахский режим) по-прежнему узнаёт абзац целиком. Функции и кнопки не трогаем: блок с полями
+   ввода или кнопками внутри не сворачивается. Отключить для блока — атрибут data-nx-nobrief.
+   Сцена жюри (html.nx-stage-host) не сворачивается: там текст ведёт презентацию. */
+(function () {
+  'use strict';
+  if (typeof document === 'undefined') return;
+  const MIN_CHARS = 160;   // короче — не трогаем
+  const MIN_LINES = 1.6;   // абзац в одну строку не сворачиваем: прятать нечего
+  const CAND = 'p, li, dd, .hint, .lead, .sub, .small, .tiny, .muted, .desc, .note, .text';
+  const SKIP = '[data-nx-nobrief], .lead1, h1, h2, h3, .msg, #decoyLog, .transcript, .call-transcript, pre, code, textarea, button, a, label, .toast, .badge, .tag, table, .nx-more, .bank-card, [contenteditable]';
+  const HAS_UI = 'button, input, select, textarea, [role="button"], canvas, svg.chart';
+  const css = document.createElement('style');
+  css.textContent =
+    '.nx-brief{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}' +
+    '.nx-brief.nx-brief1{-webkit-line-clamp:1;line-clamp:1}' +
+    '.nx-more{display:inline-flex;align-items:center;gap:4px;margin:2px 0 6px;padding:2px 0;border:0;background:none;' +
+    'color:var(--accent-ink,#2F5A45);font:600 13px/1.4 var(--font,system-ui);cursor:pointer;text-decoration:underline;' +
+    'text-decoration-color:var(--accent-line,rgba(70,112,90,.36));text-underline-offset:3px}' +
+    '.nx-more:hover{text-decoration-color:currentColor}.nx-more:focus-visible{outline:2px solid var(--focus,#2F5A45);outline-offset:2px;border-radius:4px}' +
+    '.nx-more::after{content:"▾";font-size:11px}.nx-more[aria-expanded="true"]::after{content:"▴"}' +
+    'li > .nx-more, dd > .nx-more{display:flex}';
+  (document.head || document.documentElement).appendChild(css);
+
+  const done = new WeakSet();
+  const isStage = () => document.documentElement.classList.contains('nx-stage-host');
+  function inlineOnly(el) {
+    for (const c of el.children) {
+      const d = getComputedStyle(c).display;
+      if (d !== 'inline' && d !== 'inline-block' && d !== 'contents' && c.tagName !== 'BR') return false;
+    }
+    return true;
+  }
+  function lines(el) {
+    const st = getComputedStyle(el);
+    let lh = parseFloat(st.lineHeight);
+    if (!lh) lh = parseFloat(st.fontSize) * 1.45;
+    return el.getBoundingClientRect().height / lh;
+  }
+  function brief(el) {
+    if (done.has(el)) return;
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (txt.length < MIN_CHARS) return;
+    if (el.closest(SKIP) || el.querySelector(HAS_UI) || el.querySelector('.nx-brief') || el.closest('.nx-brief')) return;
+    if (!el.getClientRects().length || !inlineOnly(el)) return;
+    const n = lines(el);
+    if (n < MIN_LINES) return;
+    done.add(el);
+    // у пункта списка кнопка остаётся внутри <li>/<dd>: сворачиваем обёртку текста, а не весь пункт
+    let box = el;
+    if (el.tagName === 'LI' || el.tagName === 'DD') {
+      box = document.createElement('span');
+      while (el.firstChild) box.appendChild(el.firstChild);
+      el.appendChild(box);
+    }
+    box.classList.add('nx-brief');
+    if (n < 4) box.classList.add('nx-brief1'); // 2–3 строки → видна первая, длиннее → первые две
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'nx-more'; b.setAttribute('aria-expanded', 'false');
+    b.textContent = 'Подробнее';
+    b.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const open = !box.classList.toggle('nx-brief');
+      b.setAttribute('aria-expanded', open ? 'true' : 'false');
+      b.textContent = open ? 'Свернуть' : 'Подробнее';
+    });
+    if (box === el) el.insertAdjacentElement('afterend', b); else el.appendChild(b);
+  }
+  function scan(root) {
+    if (isStage()) return;
+    const r = root && root.querySelectorAll ? root : document.body;
+    if (!r) return;
+    r.querySelectorAll(CAND).forEach(brief);
+  }
+  let t = null;
+  const later = () => { clearTimeout(t); t = setTimeout(() => scan(document.body), 350); };
+  const start = () => {
+    scan(document.body);
+    try { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
+    window.addEventListener('hashchange', later);
+    window.addEventListener('resize', later);
+    document.addEventListener('click', later, true); // открылась вкладка/модалка — новые видимые абзацы
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300));
+  else setTimeout(start, 300);
+  (window.NX = window.NX || {}).brief = scan;
+})();
