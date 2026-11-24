@@ -10,29 +10,29 @@
    цифры/код — JetBrains Mono. Без сети — системный шрифт.
    ===================================================================== */
 :root {
-  /* v7 «Хвойный лес»: тёмно-зелёная тема. Глубокий хвойный фон, тёмно-зелёные карточки, светлый текст,
+  /* v7 «Хвойный лес»: насыщенная тёмно-зелёная тема. Глубокий хвойный фон, тёмно-зелёные карточки, светлый текст,
      шалфейный акцент, тёплая терракота для опасности. Имена переменных прежние — их используют страницы, JS и canvas. */
   color-scheme: dark;
   /* поверхности */
-  --bg: #0E1612;
-  --bg2: #121C17;
-  --panel: #16221C;
-  --panel2: #1B2922;
-  --panel3: #22322A;
-  --line: rgba(180, 210, 190, 0.12);
-  --line2: rgba(180, 210, 190, 0.20);
-  --line3: rgba(180, 210, 190, 0.30);
-  --edge: #3F5A4B;                 /* сплошной цвет рёбер графа/осей canvas */
+  --bg: #0F2A1E;
+  --bg2: #12301F;
+  --panel: #163826;
+  --panel2: #1B402C;
+  --panel3: #224B35;
+  --line: rgba(190, 230, 205, 0.13);
+  --line2: rgba(190, 230, 205, 0.22);
+  --line3: rgba(190, 230, 205, 0.32);
+  --edge: #4A7A5E;                 /* сплошной цвет рёбер графа/осей canvas */
   --hi: rgba(255, 255, 255, 0.04); /* тонкий внутренний блик сверху у поверхностей */
   /* текст: ≥ 5:1 (WCAG AA) на всех поверхностях */
-  --text: #E6EFE8;
-  --muted: #A3B5A9;
-  --muted2: #94A89B;
+  --text: #E8F3EB;
+  --muted: #AFC6B6;
+  --muted2: #A3BCAB;
   /* бренд: один акцент — шалфей */
-  --accent: #7FB08F;
+  --accent: #8CC79F;
   --accent2: #A7C080;
   --accent3: #6FB3B0;
-  --accent-solid: #2F6E4E;         /* заливка под белым текстом (6,1:1) */
+  --accent-solid: #2E7A52;         /* заливка под белым текстом (5,2:1) */
   --cyan: #6FB3B0;
   /* семантика */
   --ok: #7CC495;
@@ -41,11 +41,11 @@
   --danger-solid: #B23F2A;         /* заливка бейджей/иконок под белым текстом (5,8:1) */
   --info: #7DB4D6;
   /* тексты акцента и семантики: ≥ 6:1 на тёмных поверхностях */
-  --accent-ink: #A9D3B5;
-  --ok-ink: #9FDCB2;
-  --warn-ink: #F0C978;
-  --danger-ink: #F2A28C;
-  --info-ink: #A8D0EA;
+  --accent-ink: #B4E0C1;
+  --ok-ink: #A8E4BB;
+  --warn-ink: #F2CE80;
+  --danger-ink: #F5AA94;
+  --info-ink: #B0D6EE;
   --violet-ink: #C9DBA6;
   --cyan-ink: #9ED6D3;
   /* мягкие подложки */
@@ -64,13 +64,13 @@
   --danger-line: rgba(224, 122, 95, 0.42);
   --info-line: rgba(125, 180, 214, 0.32);
   --violet-line: rgba(167, 192, 128, 0.36);
-  --hover: rgba(180, 210, 190, 0.06);
+  --hover: rgba(190, 230, 205, 0.07);
   --on-accent: #FFFFFF;            /* текст на --accent-solid / --danger-solid */
-  --on-bright: #0E1612;            /* иконка/текст на светлых заливках --ok / --warn / --cyan */
-  --grad: linear-gradient(135deg, #2A6447 0%, #2F6E4E 100%);
+  --on-bright: #0F2A1E;            /* иконка/текст на светлых заливках --ok / --warn / --cyan */
+  --grad: linear-gradient(135deg, #2A7049 0%, #2E7A52 100%);
   --grad-soft: linear-gradient(135deg, rgba(127, 176, 143, 0.13) 0%, rgba(127, 176, 143, 0.08) 100%);
   /* фон страницы: глубокая хвоя, сверху слабый зелёный свет; не двигается при прокрутке */
-  --bg-glow: radial-gradient(1000px 560px at 12% -12%, rgba(127, 176, 143, 0.13), transparent 62%), radial-gradient(900px 520px at 100% 0%, rgba(111, 179, 176, 0.07), transparent 60%), linear-gradient(180deg, #111C16 0%, #0E1612 55%, #0B120E 100%);
+  --bg-glow: radial-gradient(1000px 560px at 12% -12%, rgba(140, 199, 159, 0.18), transparent 62%), radial-gradient(900px 520px at 100% 0%, rgba(111, 179, 176, 0.10), transparent 60%), linear-gradient(180deg, #123323 0%, #0F2A1E 55%, #0C2318 100%);
   --radius: 14px;
   --radius-sm: 10px;
   --radius-lg: 18px;
@@ -80,23 +80,23 @@
   --shadow-lg: inset 0 1px 0 var(--hi), 0 28px 64px -20px rgba(0, 0, 0, 0.7);
   --shadow-accent: 0 1px 2px rgba(0, 0, 0, 0.4);
   --glow-accent: 0 0 0 1px rgba(127, 176, 143, 0.28), 0 12px 32px -18px rgba(127, 176, 143, 0.4); /* только для hero-моментов */
-  --focus: #A9D3B5;                /* фокус клавиатуры: ≥ 8:1 на всех поверхностях */
+  --focus: #B4E0C1;                /* фокус клавиатуры: ≥ 8:1 на всех поверхностях */
   --dur: 180ms;                    /* hover / pressed */
   --tap: 44px;                     /* минимальная цель нажатия на телефоне */
   --measure: 70ch;                 /* длина строки текста */
   --ring: 0 0 0 4px rgba(127, 176, 143, 0.3);
-  --scrim: rgba(4, 8, 6, 0.7);
-  --glass: rgba(22, 34, 28, 0.86);
-  --topbar-bg: rgba(14, 22, 18, 0.82);
+  --scrim: rgba(4, 14, 9, 0.7);
+  --glass: rgba(22, 56, 38, 0.88);
+  --topbar-bg: rgba(15, 42, 30, 0.84);
   /* банковская карта: хвойный лес */
-  --card-bg: radial-gradient(120% 140% at 100% 0%, rgba(143, 178, 140, 0.45), transparent 55%), radial-gradient(110% 120% at 0% 100%, rgba(74, 133, 132, 0.35), transparent 55%), linear-gradient(135deg, #1B3326 0%, #2F6E4E 100%);
+  --card-bg: radial-gradient(120% 140% at 100% 0%, rgba(160, 210, 160, 0.45), transparent 55%), radial-gradient(110% 120% at 0% 100%, rgba(74, 150, 140, 0.35), transparent 55%), linear-gradient(135deg, #1A4630 0%, #2E7A52 100%);
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --display: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
   /* псевдонимы */
-  --ink: #E6EFE8;
-  --surface: #16221C;
-  --surface-2: #1B2922;
+  --ink: #E8F3EB;
+  --surface: #163826;
+  --surface-2: #1B402C;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --tabbar-h: 64px;

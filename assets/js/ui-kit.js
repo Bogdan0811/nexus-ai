@@ -456,9 +456,9 @@
     '.nx-brief{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}' +
     '.nx-brief.nx-brief1{-webkit-line-clamp:1;line-clamp:1}' +
     '.nx-more{display:inline-flex;align-items:center;gap:4px;margin:2px 0 6px;padding:2px 0;border:0;background:none;' +
-    'color:var(--accent-ink,#A9D3B5);font:600 13px/1.4 var(--font,system-ui);cursor:pointer;text-decoration:underline;' +
+    'color:var(--accent-ink,#B4E0C1);font:600 13px/1.4 var(--font,system-ui);cursor:pointer;text-decoration:underline;' +
     'text-decoration-color:var(--accent-line,rgba(127,176,143,.4));text-underline-offset:3px}' +
-    '.nx-more:hover{text-decoration-color:currentColor}.nx-more:focus-visible{outline:2px solid var(--focus,#A9D3B5);outline-offset:2px;border-radius:4px}' +
+    '.nx-more:hover{text-decoration-color:currentColor}.nx-more:focus-visible{outline:2px solid var(--focus,#B4E0C1);outline-offset:2px;border-radius:4px}' +
     '.nx-more::after{content:"▾";font-size:11px}.nx-more[aria-expanded="true"]::after{content:"▴"}' +
     'li > .nx-more, dd > .nx-more{display:flex}';
   (document.head || document.documentElement).appendChild(css);
