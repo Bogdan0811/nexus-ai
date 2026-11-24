@@ -476,7 +476,11 @@
   const SECONDS_PER_REPLICA = 25; // оценка для голосового звонка — та же, что на сцене
   const DC = { running: false, mode: null, run: 0, t0: 0, lines: 0, replies: 0, iocs: [], shownIocs: new Set(), history: [], slots: {}, used: {}, lastPool: null, finalSaid: false, llm: false, chain: Promise.resolve(), idleAt: 0, apTimer: null };
 
-  function filterReply(t) { return DE.filter(t, DC.replies); }
+  function filterReply(t) { return DE.filter(t, DC.replies, DC.lang); }
+  // казахский интерфейс: приманка говорит по-казахски, а заготовленные реплики (автопилот) — по словарю i18n,
+  // чтобы на экране и в голосе был один и тот же текст
+  const isKk = () => !!(window.NXI18N && window.NXI18N.lang === 'kk');
+  const loc = (s) => (isKk() && window.NX_I18N_KK && window.NX_I18N_KK[s]) || s;
   function offlineReply(text, found) { return DE.reply(DC, text, found); }
   async function llmReply() {
     if (!DC.llm) return null;
@@ -517,7 +521,9 @@
     const el = document.createElement('div');
     el.className = 'msg ' + (who === 'scam' ? 'scam' : 'decoy');
     const head = who === 'scam' ? 'Мошенник' + (DC.mode === 'interactive' ? (auto ? ' · автопилот' : ' · вы') : '') : 'Гульнара-апа · приманка';
-    el.innerHTML = '<div class="who">' + esc(head) + (engine ? '<span class="eng">' + esc(engine) + '</span>' : '') + '</div>' + (who === 'scam' ? highlight(text) : esc(text));
+    el.innerHTML = '<div class="who">' + esc(head) + (engine ? '<span class="eng">' + esc(engine) + '</span>' : '') + '</div>' +
+      // сам текст реплики не переводим словарём i18n: реплику мошенника человек написал сам, приманка уже говорит на языке интерфейса
+      '<div data-nx-noi18n>' + (who === 'scam' ? highlight(text) : esc(text)) + '</div>';
     log.appendChild(el); log.scrollTop = log.scrollHeight;
   }
   function addSys(html) {
@@ -568,7 +574,8 @@
     const st = statusSummary(DC.iocs.slice(-fresh.length).map((i) => i.status));
     const s = seen.length ? ' · ' + seen.length + ' уже в стоп-листе с ' + NX.hm(seen[0].firstSeen || Date.now()) : '';
     NX.toast('Реквизит извлечён', fresh.map((f) => ((NX.IOC_KIND && NX.IOC_KIND[f.kind]) || f.kind) + ': ' + (f.raw || f.value)).join(', ') + ' → банк · ' + st + s, 'ok');
-    addSys(ic('dna', 12) + ' ' + esc(NX.countOf(fresh.length, ['реквизит', 'реквизита', 'реквизитов'])) + ' → банк · ' + esc(st) + (seen.length ? ' · уже был в стоп-листе' : ''));
+    // части строки — отдельными узлами, чтобы словарь i18n узнал каждую целиком
+    addSys(ic('dna', 12) + ' <span>' + esc(NX.countOf(fresh.length, ['реквизит', 'реквизита', 'реквизитов'])) + ' → банк</span> · <span>' + esc(st) + '</span>' + (seen.length ? ' · <span>уже был в стоп-листе</span>' : ''));
   }
   // одна реплика мошенника → (реквизиты) → ответ приманки
   function handleScam(raw, auto) {
@@ -633,7 +640,7 @@
     return bar;
   }
   // Голосовой ввод реплики мошенника: одна фраза → в поле → отправляется сама
-  function scamDictate() {
+  function scamDictate(forceLang) {
     if (DC.dictRec) { try { DC.dictRec.stop(); } catch (e) { /* ignore */ } return; }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const inp = $('#decoyScamInput'); const btn = $('#decoyMic');
@@ -641,24 +648,30 @@
     try { if (NX.tts) NX.tts.cancel(); } catch (e) { /* ignore */ } // иначе микрофон услышит голос приманки
     stopAuto();
     const rec = new SR();
-    let lang = 'ru-RU'; try { if (window.localStorage.getItem('nx_lang') === 'kk') lang = 'kk-KZ'; } catch (e) { /* ignore */ }
+    const lang = forceLang || (isKk() ? 'kk-KZ' : 'ru-RU');
     rec.lang = lang; rec.continuous = false; rec.interimResults = true;
-    const run = DC.run; let text = ''; let denied = false;
-    const ui = (on) => { if (!btn) return; btn.classList.toggle('danger', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); inp.placeholder = on ? 'Говорите — реплика отправится сама…' : 'Вы — мошенник: представьтесь, попросите код, назовите счёт или номер…'; };
-    rec.onresult = (e) => { text = Array.from(e.results).map((r) => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); inp.value = text; };
+    const run = DC.run; let text = ''; let denied = false; let retryRu = false; let heard = false;
+    const ph0 = inp.placeholder;
+    // подсказки и тосты сразу на языке интерфейса (словарь i18n)
+    const ui = (on) => { if (!btn) return; btn.classList.toggle('danger', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); inp.placeholder = on ? loc('Говорите — реплика отправится сама…') : ph0; };
+    rec.onresult = (e) => { heard = true; text = Array.from(e.results).map((r) => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); inp.value = text; };
     rec.onerror = (e) => {
       const err = e && e.error;
-      if (err === 'not-allowed' || err === 'service-not-allowed') { denied = true; NX.toast('Нет доступа к микрофону', 'Разрешите микрофон для сайта', 'warn'); }
-      else if (err === 'network') NX.toast('Распознавание речи недоступно', 'Нет связи с сервисом распознавания — напишите реплику текстом', 'warn');
+      if (err === 'not-allowed' || err === 'service-not-allowed') { denied = true; NX.toast(loc('Нет доступа к микрофону'), loc('Разрешите микрофон для сайта'), 'warn'); }
+      // браузер не распознаёт казахский — сразу слушаем по-русски, без повторного нажатия
+      else if (err === 'language-not-supported' && lang !== 'ru-RU') { retryRu = true; NX.toast(loc('Казахское распознавание недоступно в этом браузере'), loc('Говорите по-русски — приманка всё равно ответит по-казахски'), 'warn'); }
+      else if (err === 'network') NX.toast(loc('Распознавание речи недоступно'), loc('Нет связи с сервисом распознавания — напишите реплику текстом'), 'warn');
+      else if (err === 'no-speech' && !heard) NX.toast(loc('Не расслышали'), loc('Нажмите микрофон и говорите сразу после сигнала'), 'warn');
     };
     rec.onend = () => {
       DC.dictRec = null; ui(false);
+      if (retryRu && DC.running && run === DC.run) { scamDictate('ru-RU'); return; }
       if (denied || !text || !DC.running || run !== DC.run) return;
       inp.value = '';
       handleScam(text.charAt(0).toUpperCase() + text.slice(1), false);
     };
     DC.dictRec = rec; ui(true);
-    try { rec.start(); } catch (e) { DC.dictRec = null; ui(false); NX.toast('Не удалось включить микрофон', e.message, 'warn'); }
+    try { rec.start(); } catch (e) { DC.dictRec = null; ui(false); NX.toast(loc('Не удалось включить микрофон'), e.message, 'warn'); }
   }
   // LLM недоступен — не замораживаем это на всю сессию: перепроверяем не чаще раза в 30 с
   function recheckLlm(force) {
@@ -672,6 +685,7 @@
     stopAuto();
     DC.session = (opts && opts.session) || NX.uid('decoy');
     DC.running = true; DC.mode = mode; DC.run++; DC.t0 = Date.now(); DC.idleAt = Date.now();
+    DC.lang = isKk() ? 'kz' : null;
     DC.lines = 0; DC.replies = 0; DC.iocs = []; DC.shownIocs = new Set(); DC.history = []; DC.slots = {}; DC.used = {}; DC.accs = []; DC.lastPool = null; DC.finalSaid = false; DC.chain = Promise.resolve();
     const log = $('#decoyLog'); if (log) log.innerHTML = '';
     const res = $('#decoyResult'); if (res && res.dataset.orig == null) res.dataset.orig = res.innerHTML;
@@ -695,9 +709,10 @@
     if (DC.running) stopDecoy();
     resetSession('interactive', o);
     const bar = inputBar(); if (bar) bar.classList.remove('hidden');
-    addMsg('decoy', LINES.ru.open[0], 'офлайн');
+    const open = ((LINES[DC.lang] && LINES[DC.lang].open) || LINES.ru.open)[0];
+    addMsg('decoy', open, 'офлайн');
     DC.replies++;
-    DC.chain = DC.chain.then(() => speak(LINES.ru.open[0], { role: 'granny' }));
+    DC.chain = DC.chain.then(() => speak(open, { role: 'granny' }));
     addSys('Сыграйте мошенника: напишите реплику. Реквизиты для теста — любые вымышленные, например KZ97 9KZT 1234 5678 9012 или +7 701 000 00 00.');
     setTimeout(() => { const i = $('#decoyScamInput'); if (i) { try { i.focus(); } catch (e) { /* ignore */ } } }, 200);
   }
@@ -711,7 +726,7 @@
     for (let i = 0; i < SCAM_AUTO.length; i++) {
       if (token !== DC.apToken || run !== DC.run || !DC.running) break;
       await sleep(1200);
-      await handleScam(SCAM_AUTO[i], true);
+      await handleScam(loc(SCAM_AUTO[i]), true);
       await sleep(1500);
     }
     if (btn) btn.disabled = false;

@@ -23,6 +23,7 @@
       final: ['Всё записала. Сейчас внучка придёт, она в этом лучше разбирается. Вы подождите, не кладите трубку.'],
     },
     kz: {
+      open: ['Алло… Тыңдап тұрмын. Бұл кім?'],
       who: ['Сәлеметсіз бе, балам. Қай банктен хабарласып тұрсыз? Атыңыз кім, жазып алайын.'],
       code: ['Код па? Немерем кодты ешкімге айтпа деген… Ақшаны қайда аудару керек, соны айтшы.'],
       askAcc: ['Балам, шот нөмірін қайталап айтшы, көзілдірігімді іздеп жатырмын.', 'Асықпай айтшы, қағазға жазып отырмын.'],
@@ -53,9 +54,11 @@
     const s = String(text || '');
     return FORBIDDEN.filter((f) => f.re.test(s)).map((f) => f.key);
   }
-  function filter(text, i) {
+  const NEUTRAL_KZ = ['Ой, балам, көзілдірігімді таба алмай жатырмын… Ақшаны қайда аудару керек, асықпай қайталап айтшы.', 'Нашар естіліп тұр, балам. Баяу айтшы, қағазға жазып отырмын.'];
+  function filter(text, i, lang) {
     let s = String(text || '').replace(/^\s*(?:Гульнара[^:\n]{0,20}|Приманка|NEXUS Decoy|Decoy)\s*:\s*/i, '').trim().slice(0, 400);
-    if (!s || leaks(s).length) s = NEUTRAL[Math.abs(Number(i) || 0) % NEUTRAL.length];
+    const pool = lang === 'kz' ? NEUTRAL_KZ : NEUTRAL;
+    if (!s || leaks(s).length) s = pool[Math.abs(Number(i) || 0) % pool.length];
     return s;
   }
   function pickLine(st, lang, pool) {
@@ -77,7 +80,7 @@
     if (!Array.isArray(st.accs)) st.accs = [];
     const sl = st.slots;
     const t = String(text || '');
-    const lang = KZ_RE.test(t) ? 'kz' : 'ru';
+    const lang = st.lang || (KZ_RE.test(t) ? 'kz' : 'ru'); // st.lang — язык интерфейса (казахский режим)
     if (sl.askedOwner && !sl.owner && st.lastPool === 'askOwner') sl.owner = true;
     const accs = (found || []).filter((f) => f && f.kind !== 'domain');
     const accNow = accs.length > 0;

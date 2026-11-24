@@ -83,7 +83,10 @@ curl_setopt_array($ch, [
   CURLOPT_POST => true,
   CURLOPT_RETURNTRANSFER => true,
   CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: audio/mpeg', 'xi-api-key: ' . $key],
-  CURLOPT_POSTFIELDS => json_encode(['text' => $text, 'model_id' => 'eleven_multilingual_v2', 'voice_settings' => ['stability' => 0.45, 'similarity_boost' => 0.8, 'style' => 0.25]], JSON_UNESCAPED_UNICODE),
+  // multilingual_v2 не знает казахского — казахский текст озвучивает eleven_v3 (ею же записаны готовые фразы демо)
+  CURLOPT_POSTFIELDS => json_encode(preg_match('/[әғқңөұүһі]/iu', $text)
+    ? ['text' => $text, 'model_id' => 'eleven_v3', 'voice_settings' => ['stability' => 0.5, 'similarity_boost' => 0.8]]
+    : ['text' => $text, 'model_id' => 'eleven_multilingual_v2', 'voice_settings' => ['stability' => 0.45, 'similarity_boost' => 0.8, 'style' => 0.25]], JSON_UNESCAPED_UNICODE),
   CURLOPT_CONNECTTIMEOUT => 4,
   CURLOPT_TIMEOUT => 15,
 ]);
