@@ -113,7 +113,8 @@
   let busy = false;
   let audio = null;
   function stopAudio() { if (audio) { try { audio.onended = audio.onerror = null; audio.pause(); } catch (e) { /* ignore */ } audio = null; } }
-  function cancel() { run++; busy = false; stopAudio(); try { if (ss) ss.cancel(); } catch (e) { /* ignore */ } }
+  let gen = 0; // поколение озвучки из нескольких кусков: новая фраза или cancel() обрывает старую очередь
+  function cancel() { run++; gen++; busy = false; stopAudio(); try { if (ss) ss.cancel(); } catch (e) { /* ignore */ } }
   function speaking() { try { return busy || !!(ss && ss.speaking); } catch (e) { return busy; } }
 
   // Заранее записанные живые голоса (ElevenLabs): assets/data/voice-manifest.js → window.NX_VOICE[текст] = {src, role}
@@ -176,16 +177,34 @@
     }
     const srvRole = SERVER_ROLES[role];
     const len = normKey(text).length;
-    if (srvRole && len >= 2 && len <= 300 && !(NX.flags && NX.flags.mute) && o.server !== false) {
+    if (srvRole && len >= 2 && len <= 900 && !(NX.flags && NX.flags.mute) && o.server !== false) {
       const my = ++run; // новая фраза отменяет ожидание предыдущей
+      const g = ++gen;
       busy = true;
-      return serverReady().then((okSrv) => (okSrv ? serverAudio(text, srvRole) : null)).then((url) => {
-        if (my !== run) return { ok: false, voice: null, quality: 'cancelled' };
-        if (!url) { busy = false; return speakBrowser(text, o, role); }
-        return playRecorded({ src: url, role: srvRole }).then((ok) => ok ? { ok: true, voice: 'ElevenLabs · ' + srvRole, quality: 'recorded' } : speakBrowser(text, o, role));
+      // сервер озвучивает до 300 символов за раз: длинную реплику режем по фразам и играем куски подряд тем же голосом
+      const parts = groupParts(text, 280);
+      return serverReady().then((okSrv) => (okSrv ? Promise.all(parts.map((p) => serverAudio(p, srvRole))) : null)).then(async (urls) => {
+        if (my !== run || g !== gen) return { ok: false, voice: null, quality: 'cancelled' };
+        if (!urls || urls.some((u) => !u)) { busy = false; return speakBrowser(text, o, role); }
+        for (let i = 0; i < urls.length; i++) {
+          if (g !== gen) return { ok: false, voice: null, quality: 'cancelled' };
+          const ok = await playRecorded({ src: urls[i], role: srvRole });
+          if (!ok) return g === gen ? speakBrowser(parts.slice(i).join(' '), o, role) : { ok: false, voice: null, quality: 'cancelled' };
+        }
+        return { ok: true, voice: 'ElevenLabs · ' + srvRole, quality: 'recorded' };
       });
     }
     return speakBrowser(text, o, role);
+  }
+  // фразы склеиваем в куски не длиннее max (короткая реплика — один кусок, как раньше)
+  function groupParts(text, max) {
+    const out = [];
+    chunks(text).forEach((p) => {
+      while (p.length > max) { const cut = p.lastIndexOf(' ', max); const k = cut > 40 ? cut : max; out.push(p.slice(0, k).trim()); p = p.slice(k).trim(); }
+      const last = out.length - 1;
+      if (last >= 0 && out[last].length + 1 + p.length <= max) out[last] += ' ' + p; else if (p) out.push(p);
+    });
+    return out.length ? out : [normKey(text)];
   }
   function speakBrowser(text, o, role) {
     return ready().then(() => {

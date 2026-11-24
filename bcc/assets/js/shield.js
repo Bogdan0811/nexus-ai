@@ -620,14 +620,45 @@
     bar.className = 'decoy-bar';
     bar.style.cssText = 'padding-top:10px;border-top:1px solid var(--line);margin-top:8px';
     bar.innerHTML = '<input class="input decoy-bar-in" id="decoyScamInput" maxlength="400" autocomplete="off" placeholder="Вы — мошенник: представьтесь, попросите код, назовите счёт или номер…" aria-label="Реплика мошенника">' +
-      '<div class="decoy-bar-acts"><button class="btn primary sm" type="submit">' + ic('send', 14) + ' Сказать</button>' +
+      '<div class="decoy-bar-acts">' +
+      ((window.SpeechRecognition || window.webkitSpeechRecognition) ? '<button class="btn sm" type="button" id="decoyMic" title="Сказать голосом" aria-label="Сказать голосом" aria-pressed="false">' + ic('mic', 14) + '</button>' : '') +
+      '<button class="btn primary sm" type="submit">' + ic('send', 14) + ' Сказать</button>' +
       '<button class="btn sm" type="button" id="decoyAuto" title="Реплики мошенника пойдут по сценарию">Автопилот</button>' +
       '<button class="btn sm danger" type="button" id="decoyFinish">Завершить</button></div>';
     log.parentNode.insertBefore(bar, log.nextSibling);
     bar.onsubmit = (e) => { e.preventDefault(); const i = $('#decoyScamInput'); const v = i.value; i.value = ''; stopAuto(); handleScam(v, false); };
     $('#decoyAuto').onclick = () => runAuto();
     $('#decoyFinish').onclick = () => finish();
+    const mic = $('#decoyMic'); if (mic) mic.onclick = () => scamDictate();
     return bar;
+  }
+  // Голосовой ввод реплики мошенника: одна фраза → в поле → отправляется сама
+  function scamDictate() {
+    if (DC.dictRec) { try { DC.dictRec.stop(); } catch (e) { /* ignore */ } return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const inp = $('#decoyScamInput'); const btn = $('#decoyMic');
+    if (!SR || !inp || !DC.running) return;
+    try { if (NX.tts) NX.tts.cancel(); } catch (e) { /* ignore */ } // иначе микрофон услышит голос приманки
+    stopAuto();
+    const rec = new SR();
+    let lang = 'ru-RU'; try { if (window.localStorage.getItem('nx_lang') === 'kk') lang = 'kk-KZ'; } catch (e) { /* ignore */ }
+    rec.lang = lang; rec.continuous = false; rec.interimResults = true;
+    const run = DC.run; let text = ''; let denied = false;
+    const ui = (on) => { if (!btn) return; btn.classList.toggle('danger', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); inp.placeholder = on ? 'Говорите — реплика отправится сама…' : 'Вы — мошенник: представьтесь, попросите код, назовите счёт или номер…'; };
+    rec.onresult = (e) => { text = Array.from(e.results).map((r) => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); inp.value = text; };
+    rec.onerror = (e) => {
+      const err = e && e.error;
+      if (err === 'not-allowed' || err === 'service-not-allowed') { denied = true; NX.toast('Нет доступа к микрофону', 'Разрешите микрофон для сайта', 'warn'); }
+      else if (err === 'network') NX.toast('Распознавание речи недоступно', 'Нет связи с сервисом распознавания — напишите реплику текстом', 'warn');
+    };
+    rec.onend = () => {
+      DC.dictRec = null; ui(false);
+      if (denied || !text || !DC.running || run !== DC.run) return;
+      inp.value = '';
+      handleScam(text.charAt(0).toUpperCase() + text.slice(1), false);
+    };
+    DC.dictRec = rec; ui(true);
+    try { rec.start(); } catch (e) { DC.dictRec = null; ui(false); NX.toast('Не удалось включить микрофон', e.message, 'warn'); }
   }
   // LLM недоступен — не замораживаем это на всю сессию: перепроверяем не чаще раза в 30 с
   function recheckLlm(force) {
@@ -729,6 +760,7 @@
   }
   function closeSession(state) {
     DC.running = false; DC.run++;
+    if (DC.dictRec) { try { DC.dictRec.abort(); } catch (e) { /* ignore */ } DC.dictRec = null; }
     try { if (NX.tts) NX.tts.cancel(); else if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
     stopAuto();
     if (DC.tick) { clearInterval(DC.tick); DC.tick = null; }
