@@ -16,11 +16,11 @@
      Имена переменных прежние — их используют страницы, JS и canvas. */
   color-scheme: dark;
   /* поверхности */
-  --bg: #080D0B;
-  --bg2: #0C1311;
-  --panel: #101815;
-  --panel2: #151F1B;
-  --panel3: #1B2622;
+  --bg: #050907;
+  --bg2: #090E0C;
+  --panel: #0C1310;
+  --panel2: #111A16;
+  --panel3: #16211C;
   --line: rgba(255, 255, 255, 0.07);
   --line2: rgba(255, 255, 255, 0.11);
   --line3: rgba(255, 255, 255, 0.17);
@@ -89,7 +89,7 @@
   --ring: 0 0 0 4px rgba(52, 211, 153, 0.28);
   --scrim: rgba(2, 5, 4, 0.72);
   --glass: rgba(16, 24, 21, 0.82);
-  --topbar-bg: rgba(8, 13, 11, 0.78);
+  --topbar-bg: rgba(5, 9, 7, 0.8);
   /* банковская карта: изумруд */
   --card-bg: radial-gradient(120% 140% at 100% 0%, rgba(110, 231, 183, 0.42), transparent 55%), radial-gradient(110% 120% at 0% 100%, rgba(45, 212, 191, 0.28), transparent 55%), linear-gradient(135deg, #064E3B 0%, #047857 100%);
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -97,8 +97,8 @@
   --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
   /* псевдонимы */
   --ink: #ECF3EF;
-  --surface: #101815;
-  --surface-2: #151F1B;
+  --surface: #0C1310;
+  --surface-2: #111A16;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --tabbar-h: 64px;
@@ -1127,10 +1127,10 @@ body { background-image: var(--bg-glow), radial-gradient(900px 600px at 0% 110%,
 body::before {
   content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(38% 32% at 18% 12%, rgba(16, 185, 129, 0.52), transparent 70%),
-    radial-gradient(32% 28% at 82% 10%, rgba(45, 212, 191, 0.34), transparent 70%),
-    radial-gradient(42% 36% at 62% 96%, rgba(132, 204, 22, 0.22), transparent 70%),
-    radial-gradient(30% 30% at 2% 78%, rgba(5, 150, 105, 0.42), transparent 70%),
+    radial-gradient(38% 32% at 18% 12%, rgba(16, 185, 129, 0.40), transparent 70%),
+    radial-gradient(32% 28% at 82% 10%, rgba(45, 212, 191, 0.26), transparent 70%),
+    radial-gradient(42% 36% at 62% 96%, rgba(132, 204, 22, 0.16), transparent 70%),
+    radial-gradient(30% 30% at 2% 78%, rgba(5, 150, 105, 0.32), transparent 70%),
     radial-gradient(26% 24% at 96% 64%, rgba(34, 211, 238, 0.16), transparent 70%);
   filter: blur(24px);
   animation: nxAurora 26s ease-in-out infinite alternate;
@@ -1177,8 +1177,8 @@ body::before {
 .brand-logo { background: var(--em-grad-btn); }
 
 /* меню и шапка: градиентные линии */
-.sidebar { background: linear-gradient(180deg, rgba(16, 185, 129, 0.10) 0%, rgba(16, 185, 129, 0.02) 35%, transparent 60%), rgba(12, 19, 17, 0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.topbar { background: linear-gradient(90deg, rgba(16, 185, 129, 0.08), rgba(8, 13, 11, 0.6) 40%), rgba(8, 13, 11, 0.6); border-image: linear-gradient(90deg, rgba(52, 211, 153, 0.5), rgba(45, 212, 191, 0.15) 40%, transparent) 1; }
+.sidebar { background: linear-gradient(180deg, rgba(16, 185, 129, 0.10) 0%, rgba(16, 185, 129, 0.02) 35%, transparent 60%), rgba(9, 14, 12, 0.78); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.topbar { background: linear-gradient(90deg, rgba(16, 185, 129, 0.08), rgba(5, 9, 7, 0.65) 40%), rgba(5, 9, 7, 0.65); border-image: linear-gradient(90deg, rgba(52, 211, 153, 0.5), rgba(45, 212, 191, 0.15) 40%, transparent) 1; }
 @media (min-width: 901px) {
   .nav-btn.active::before { background: linear-gradient(180deg, #BEF264, #34D399 50%, #2DD4BF); }
 }
@@ -1212,3 +1212,110 @@ body::before {
   .content { padding-left: 12px; padding-right: 12px; }
   .hero h1 { font-size: 28px; }
 }
+
+/* ============ v8.4 «Изумруд» — кнопки и окна ============
+   Кнопки: стеклянные с градиентной рамкой, лёгкий подъём и свечение при наведении.
+   Окна (модалки, шторки, поповеры, уведомления): тёмное стекло, градиентная рамка,
+   изумрудная линия сверху и мягкое свечение. */
+:root {
+  --glass-bg: linear-gradient(180deg, rgba(20, 31, 26, 0.94) 0%, rgba(10, 16, 13, 0.96) 100%);
+  --glass-border: linear-gradient(150deg, rgba(110, 231, 183, 0.55) 0%, rgba(45, 212, 191, 0.12) 30%, rgba(255, 255, 255, 0.05) 62%, rgba(16, 185, 129, 0.35) 100%);
+  --btn-border: linear-gradient(150deg, rgba(110, 231, 183, 0.32) 0%, rgba(255, 255, 255, 0.07) 45%, rgba(45, 212, 191, 0.22) 100%);
+}
+
+/* --- кнопки --- */
+.btn {
+  border: 1px solid transparent; border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.015) 100%) padding-box,
+    linear-gradient(var(--panel2), var(--panel2)) padding-box,
+    var(--btn-border) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 16px -10px rgba(0, 0, 0, 0.7);
+  transition: transform 0.16s var(--ease), box-shadow 0.2s ease, background-position 0.5s var(--ease), color 0.15s ease, filter 0.15s ease;
+}
+.btn:not(.primary):not(.danger):not(.ok):not(.ghost):hover {
+  transform: translateY(-1px); color: #FFFFFF;
+  background:
+    linear-gradient(180deg, rgba(52, 211, 153, 0.12) 0%, rgba(52, 211, 153, 0.03) 100%) padding-box,
+    linear-gradient(var(--panel2), var(--panel2)) padding-box,
+    linear-gradient(150deg, rgba(110, 231, 183, 0.7), rgba(45, 212, 191, 0.25) 55%, rgba(16, 185, 129, 0.55)) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 24px -12px rgba(16, 185, 129, 0.55);
+}
+.btn.primary:hover, html.nx-stage-host .btn.primary:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(0.985); }
+.btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
+.btn.ghost:hover { background: rgba(52, 211, 153, 0.08); color: var(--accent-ink); }
+.btn.danger {
+  color: #FFE4E8;
+  background:
+    linear-gradient(180deg, rgba(251, 113, 133, 0.22) 0%, rgba(225, 29, 72, 0.10) 100%) padding-box,
+    linear-gradient(var(--panel2), var(--panel2)) padding-box,
+    linear-gradient(150deg, rgba(253, 164, 175, 0.6), rgba(251, 113, 133, 0.15) 55%, rgba(225, 29, 72, 0.45)) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 20px -12px rgba(225, 29, 72, 0.6);
+}
+.btn.danger:hover { transform: translateY(-1px); filter: brightness(1.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 26px -12px rgba(225, 29, 72, 0.85); }
+.btn.ok {
+  color: #D1FAE5;
+  background:
+    linear-gradient(180deg, rgba(52, 211, 153, 0.20) 0%, rgba(16, 185, 129, 0.08) 100%) padding-box,
+    linear-gradient(var(--panel2), var(--panel2)) padding-box,
+    linear-gradient(150deg, rgba(110, 231, 183, 0.6), rgba(52, 211, 153, 0.15) 55%, rgba(16, 185, 129, 0.45)) border-box;
+}
+.btn.ok:hover { transform: translateY(-1px); filter: brightness(1.12); }
+.btn:disabled, .btn[aria-disabled="true"] { transform: none !important; }
+
+/* чипы, вкладки, сегменты: активный — изумрудная «таблетка» */
+.chip { background: rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.10); }
+.chip:hover { transform: translateY(-1px); }
+.chip.active, .chip.on, .tab.active, .seg > button.on, .seg > button[aria-selected="true"] {
+  background: linear-gradient(180deg, rgba(52, 211, 153, 0.22) 0%, rgba(45, 212, 191, 0.10) 100%);
+  color: #E9FFF5; border-color: rgba(110, 231, 183, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px -10px rgba(16, 185, 129, 0.7);
+}
+.tabs, .seg { background: rgba(255, 255, 255, 0.025); border-color: rgba(255, 255, 255, 0.08); }
+
+/* поля ввода и переключатели */
+.input, select.input, textarea.input { background-color: rgba(255, 255, 255, 0.035); border-color: rgba(255, 255, 255, 0.10); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); }
+.input:hover { border-color: rgba(110, 231, 183, 0.30); }
+.input:focus { border-color: rgba(110, 231, 183, 0.75); box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18), 0 0 24px -6px rgba(16, 185, 129, 0.5); }
+.switch input:checked + span { background: var(--em-grad-btn); box-shadow: 0 0 14px -2px rgba(16, 185, 129, 0.6); }
+.switch input:checked + span::after { background: #FFFFFF; }
+
+/* --- окна --- */
+.modal { background: rgba(2, 6, 4, 0.66); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
+.modal-box, .sheet-box, .nx-pop {
+  border: 1px solid transparent !important;
+  background: var(--glass-bg) padding-box, var(--glass-border) border-box !important;
+  box-shadow: inset 0 1px 0 rgba(110, 231, 183, 0.18), 0 40px 90px -30px rgba(0, 0, 0, 0.9), 0 0 70px -28px rgba(16, 185, 129, 0.45) !important;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+}
+.modal-box { border-radius: 22px; }
+.modal-box h3, .sheet-h h3 { background: linear-gradient(100deg, #FFFFFF 0%, #D1FAE5 60%, #6EE7B7 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.modal-box h3 *, .sheet-h h3 * { -webkit-text-fill-color: currentColor; }
+
+/* уведомления: стекло, светящаяся полоска слева, иконка в плашке */
+.toast {
+  border: 1px solid transparent; border-left-width: 1px; border-radius: 16px;
+  background: var(--glass-bg) padding-box, var(--glass-border) border-box;
+  box-shadow: 0 24px 50px -24px rgba(0, 0, 0, 0.9), 0 0 40px -20px rgba(16, 185, 129, 0.45);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); position: relative; overflow: hidden;
+}
+.toast::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--em-grad-btn); box-shadow: 0 0 12px rgba(52, 211, 153, 0.8); }
+.toast.high::before { background: linear-gradient(180deg, #FDA4AF, #E11D48); box-shadow: 0 0 12px rgba(251, 113, 133, 0.8); }
+.toast.warn::before { background: linear-gradient(180deg, #FDE68A, #F59E0B); box-shadow: 0 0 12px rgba(251, 191, 36, 0.7); }
+.toast.info::before { background: linear-gradient(180deg, #A5F3FC, #0EA5E9); box-shadow: 0 0 12px rgba(56, 189, 248, 0.7); }
+.toast .ti { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: rgba(52, 211, 153, 0.12); }
+.toast.high .ti { background: rgba(251, 113, 133, 0.14); }
+.toast.warn .ti { background: rgba(251, 191, 36, 0.14); }
+.toast.info .ti { background: rgba(56, 189, 248, 0.14); }
+
+/* плашки-баннеры и вердикты: мягкий градиент вместо плоской заливки */
+.banner.ok, .verdict.low { background: linear-gradient(135deg, rgba(52, 211, 153, 0.16), rgba(16, 185, 129, 0.05) 70%); }
+.banner.danger, .verdict.high { background: linear-gradient(135deg, rgba(251, 113, 133, 0.18), rgba(225, 29, 72, 0.05) 70%); }
+.banner.warn, .verdict.med { background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(245, 158, 11, 0.04) 70%); }
+.banner.info { background: linear-gradient(135deg, rgba(52, 211, 153, 0.14), rgba(45, 212, 191, 0.05) 70%); }
+
+/* пузыри чата */
+.msg.bot { background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02)); border-color: rgba(255, 255, 255, 0.09); }
+.msg.user { background: linear-gradient(135deg, rgba(52, 211, 153, 0.22), rgba(45, 212, 191, 0.10)); border-color: rgba(110, 231, 183, 0.40); }
+@media (prefers-reduced-motion: reduce) { .btn, .chip { transition: none; } .btn:hover, .chip:hover { transform: none !important; } }
