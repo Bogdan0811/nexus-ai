@@ -92,7 +92,7 @@
     tools.insertBefore(btn, tools.firstChild);
     const css = document.createElement('style');
     css.textContent = '.st-phone-btn.on{border-color:var(--ok);color:var(--ok)}' +
-      '.sp-modal{position:fixed;inset:0;background:var(--scrim,rgba(4,8,6,.7));display:grid;place-items:center;z-index:1000;padding:16px}' +
+      '.sp-modal{position:fixed;inset:0;background:var(--scrim,rgba(2,5,4,.72));display:grid;place-items:center;z-index:1000;padding:16px}' +
       '.sp-modal[hidden]{display:none}' +
       '.sp-card{position:relative;background:var(--panel);border:1px solid var(--line2);border-radius:20px;padding:28px;max-width:440px;width:100%;max-height:calc(100vh - 32px);overflow:auto;text-align:center;display:flex;flex-direction:column;gap:12px}' +
       '.sp-qr svg{width:min(260px,42vh);height:auto}' +

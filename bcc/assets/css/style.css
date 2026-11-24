@@ -1,7 +1,7 @@
 /* =====================================================================
    NEXUS AI 2.0 — дизайн-система
    «Спокойствие для клиента — контроль для банка»
-   · ОДНА тёмно-зелёная тема «Хвойный лес» (v7) на всех страницах: клиент, лендинг, бенчмарк, 404, банк (body.page-bank — только плотнее),
+   · ОДНА тёмная тема «Изумруд» (v8) на всех страницах: клиент, лендинг, бенчмарк, 404, банк (body.page-bank — только плотнее),
      сцена (html.nx-stage-host). Токены определены один раз здесь; постраничных переопределений палитры нет.
    Имена переменных и классов v1 сохранены: JS использует их в разметке и инлайн-стилях.
    Canvas/SVG читают цвета через getComputedStyle(document.documentElement) — тёмные запасные значения в JS.
@@ -10,93 +10,95 @@
    цифры/код — JetBrains Mono. Без сети — системный шрифт.
    ===================================================================== */
 :root {
-  /* v7 «Хвойный лес»: насыщенная тёмно-зелёная тема. Глубокий хвойный фон, тёмно-зелёные карточки, светлый текст,
-     шалфейный акцент, тёплая терракота для опасности. Имена переменных прежние — их используют страницы, JS и canvas. */
+  /* v8 «Изумруд»: тёмный интерфейс в духе современных банковских приложений.
+     Основа — почти чёрный графит с едва заметным зелёным подтоном, карточки чистые и нейтральные;
+     зелёный только как акцент (кнопки, иконки, выделения) и мягкое изумрудное свечение сверху.
+     Имена переменных прежние — их используют страницы, JS и canvas. */
   color-scheme: dark;
   /* поверхности */
-  --bg: #0F2A1E;
-  --bg2: #12301F;
-  --panel: #163826;
-  --panel2: #1B402C;
-  --panel3: #224B35;
-  --line: rgba(190, 230, 205, 0.13);
-  --line2: rgba(190, 230, 205, 0.22);
-  --line3: rgba(190, 230, 205, 0.32);
-  --edge: #4A7A5E;                 /* сплошной цвет рёбер графа/осей canvas */
-  --hi: rgba(255, 255, 255, 0.04); /* тонкий внутренний блик сверху у поверхностей */
-  /* текст: ≥ 5:1 (WCAG AA) на всех поверхностях */
-  --text: #E8F3EB;
-  --muted: #AFC6B6;
-  --muted2: #A3BCAB;
-  /* бренд: один акцент — шалфей */
-  --accent: #8CC79F;
-  --accent2: #A7C080;
-  --accent3: #6FB3B0;
-  --accent-solid: #2E7A52;         /* заливка под белым текстом (5,2:1) */
-  --cyan: #6FB3B0;
+  --bg: #080D0B;
+  --bg2: #0C1311;
+  --panel: #101815;
+  --panel2: #151F1B;
+  --panel3: #1B2622;
+  --line: rgba(255, 255, 255, 0.07);
+  --line2: rgba(255, 255, 255, 0.11);
+  --line3: rgba(255, 255, 255, 0.17);
+  --edge: #2C3B35;                 /* сплошной цвет рёбер графа/осей canvas */
+  --hi: rgba(255, 255, 255, 0.05); /* тонкий внутренний блик сверху у поверхностей */
+  /* текст: ≥ 5,7:1 на всех поверхностях */
+  --text: #ECF3EF;
+  --muted: #9DAEA6;
+  --muted2: #8EA197;
+  /* бренд: один акцент — изумруд */
+  --accent: #34D399;
+  --accent2: #2DD4BF;
+  --accent3: #5EEAD4;
+  --accent-solid: #047857;         /* заливка кнопок под белым текстом (5,5:1) */
+  --cyan: #2DD4BF;
   /* семантика */
-  --ok: #7CC495;
-  --warn: #E0B050;
-  --danger: #E07A5F;
-  --danger-solid: #B23F2A;         /* заливка бейджей/иконок под белым текстом (5,8:1) */
-  --info: #7DB4D6;
-  /* тексты акцента и семантики: ≥ 6:1 на тёмных поверхностях */
-  --accent-ink: #B4E0C1;
-  --ok-ink: #A8E4BB;
-  --warn-ink: #F2CE80;
-  --danger-ink: #F5AA94;
-  --info-ink: #B0D6EE;
-  --violet-ink: #C9DBA6;
-  --cyan-ink: #9ED6D3;
+  --ok: #34D399;
+  --warn: #FBBF24;
+  --danger: #F87171;
+  --danger-solid: #C62828;         /* заливка бейджей/иконок под белым текстом (5,6:1) */
+  --info: #60A5FA;
+  /* тексты акцента и семантики: ≥ 8:1 на тёмных поверхностях */
+  --accent-ink: #6EE7B7;
+  --ok-ink: #6EE7B7;
+  --warn-ink: #FCD34D;
+  --danger-ink: #FCA5A5;
+  --info-ink: #93C5FD;
+  --violet-ink: #C4B5FD;
+  --cyan-ink: #5EEAD4;
   /* мягкие подложки */
-  --accent-soft: rgba(127, 176, 143, 0.14);
-  --accent-soft2: rgba(127, 176, 143, 0.24);
-  --ok-soft: rgba(124, 196, 149, 0.13);
-  --warn-soft: rgba(224, 176, 80, 0.13);
-  --danger-soft: rgba(224, 122, 95, 0.14);
-  --info-soft: rgba(125, 180, 214, 0.12);
-  --violet-soft: rgba(167, 192, 128, 0.14);
-  --cyan-soft: rgba(111, 179, 176, 0.13);
+  --accent-soft: rgba(52, 211, 153, 0.11);
+  --accent-soft2: rgba(52, 211, 153, 0.20);
+  --ok-soft: rgba(52, 211, 153, 0.11);
+  --warn-soft: rgba(251, 191, 36, 0.11);
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --info-soft: rgba(96, 165, 250, 0.11);
+  --violet-soft: rgba(167, 139, 250, 0.12);
+  --cyan-soft: rgba(45, 212, 191, 0.11);
   /* рамки семантических плашек */
-  --accent-line: rgba(127, 176, 143, 0.40);
-  --ok-line: rgba(124, 196, 149, 0.36);
-  --warn-line: rgba(224, 176, 80, 0.38);
-  --danger-line: rgba(224, 122, 95, 0.42);
-  --info-line: rgba(125, 180, 214, 0.32);
-  --violet-line: rgba(167, 192, 128, 0.36);
-  --hover: rgba(190, 230, 205, 0.07);
+  --accent-line: rgba(52, 211, 153, 0.36);
+  --ok-line: rgba(52, 211, 153, 0.34);
+  --warn-line: rgba(251, 191, 36, 0.36);
+  --danger-line: rgba(248, 113, 113, 0.40);
+  --info-line: rgba(96, 165, 250, 0.32);
+  --violet-line: rgba(167, 139, 250, 0.34);
+  --hover: rgba(255, 255, 255, 0.04);
   --on-accent: #FFFFFF;            /* текст на --accent-solid / --danger-solid */
-  --on-bright: #0F2A1E;            /* иконка/текст на светлых заливках --ok / --warn / --cyan */
-  --grad: linear-gradient(135deg, #2A7049 0%, #2E7A52 100%);
-  --grad-soft: linear-gradient(135deg, rgba(127, 176, 143, 0.13) 0%, rgba(127, 176, 143, 0.08) 100%);
-  /* фон страницы: глубокая хвоя, сверху слабый зелёный свет; не двигается при прокрутке */
-  --bg-glow: radial-gradient(1000px 560px at 12% -12%, rgba(140, 199, 159, 0.18), transparent 62%), radial-gradient(900px 520px at 100% 0%, rgba(111, 179, 176, 0.10), transparent 60%), linear-gradient(180deg, #123323 0%, #0F2A1E 55%, #0C2318 100%);
-  --radius: 14px;
-  --radius-sm: 10px;
-  --radius-lg: 18px;
+  --on-bright: #04130D;            /* иконка/текст на ярких заливках --ok / --warn / --cyan */
+  --grad: linear-gradient(135deg, #059669 0%, #047857 100%);
+  --grad-soft: linear-gradient(135deg, rgba(52, 211, 153, 0.12) 0%, rgba(45, 212, 191, 0.06) 100%);
+  /* фон страницы: одно мягкое изумрудное свечение сверху; не двигается при прокрутке */
+  --bg-glow: radial-gradient(1100px 600px at 50% -20%, rgba(16, 185, 129, 0.16), transparent 66%), radial-gradient(700px 480px at 100% 0%, rgba(45, 212, 191, 0.06), transparent 62%);
+  --radius: 16px;
+  --radius-sm: 12px;
+  --radius-lg: 20px;
   --radius-xs: 8px;
-  --shadow: inset 0 1px 0 var(--hi), 0 10px 28px -16px rgba(0, 0, 0, 0.6);
-  --shadow-sm: inset 0 1px 0 var(--hi), 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-lg: inset 0 1px 0 var(--hi), 0 28px 64px -20px rgba(0, 0, 0, 0.7);
-  --shadow-accent: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --glow-accent: 0 0 0 1px rgba(127, 176, 143, 0.28), 0 12px 32px -18px rgba(127, 176, 143, 0.4); /* только для hero-моментов */
-  --focus: #B4E0C1;                /* фокус клавиатуры: ≥ 8:1 на всех поверхностях */
+  --shadow: inset 0 1px 0 var(--hi), 0 12px 32px -18px rgba(0, 0, 0, 0.7);
+  --shadow-sm: inset 0 1px 0 var(--hi), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: inset 0 1px 0 var(--hi), 0 30px 70px -22px rgba(0, 0, 0, 0.8);
+  --shadow-accent: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -12px rgba(16, 185, 129, 0.45);
+  --glow-accent: 0 0 0 1px rgba(52, 211, 153, 0.28), 0 14px 36px -16px rgba(16, 185, 129, 0.5); /* только для hero-моментов */
+  --focus: #6EE7B7;                /* фокус клавиатуры: ≥ 10:1 на всех поверхностях */
   --dur: 180ms;                    /* hover / pressed */
   --tap: 44px;                     /* минимальная цель нажатия на телефоне */
   --measure: 70ch;                 /* длина строки текста */
-  --ring: 0 0 0 4px rgba(127, 176, 143, 0.3);
-  --scrim: rgba(4, 14, 9, 0.7);
-  --glass: rgba(22, 56, 38, 0.88);
-  --topbar-bg: rgba(15, 42, 30, 0.84);
-  /* банковская карта: хвойный лес */
-  --card-bg: radial-gradient(120% 140% at 100% 0%, rgba(160, 210, 160, 0.45), transparent 55%), radial-gradient(110% 120% at 0% 100%, rgba(74, 150, 140, 0.35), transparent 55%), linear-gradient(135deg, #1A4630 0%, #2E7A52 100%);
+  --ring: 0 0 0 4px rgba(52, 211, 153, 0.28);
+  --scrim: rgba(2, 5, 4, 0.72);
+  --glass: rgba(16, 24, 21, 0.82);
+  --topbar-bg: rgba(8, 13, 11, 0.78);
+  /* банковская карта: изумруд */
+  --card-bg: radial-gradient(120% 140% at 100% 0%, rgba(110, 231, 183, 0.42), transparent 55%), radial-gradient(110% 120% at 0% 100%, rgba(45, 212, 191, 0.28), transparent 55%), linear-gradient(135deg, #064E3B 0%, #047857 100%);
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --display: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
   /* псевдонимы */
-  --ink: #E8F3EB;
-  --surface: #163826;
-  --surface-2: #1B402C;
+  --ink: #ECF3EF;
+  --surface: #101815;
+  --surface-2: #151F1B;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --tabbar-h: 64px;
