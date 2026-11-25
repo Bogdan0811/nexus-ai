@@ -206,7 +206,7 @@ if ($route === '/incidents' && $method === 'GET') {
 // вебхуки
 if ($route === '/webhooks' && $method === 'POST') {
     $url = nxa_str($in, 'url', 500, true);
-    if (!preg_match('#^https://[^\s/$.?#].[^\s]*$#i', $url)) {
+    if (stripos($url, 'https://') !== 0 || !filter_var($url, FILTER_VALIDATE_URL)) {
         nxa_fail(422, 'invalid_url', 'Адрес вебхука должен начинаться с https://');
     }
     $events = $in['events'] ?? ['*'];
