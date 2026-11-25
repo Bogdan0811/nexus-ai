@@ -1,0 +1,11 @@
+# NEXUS Bank API: красивые адреса /bank-api/v1/<маршрут> → v1/index.php?route=<маршрут>
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^v1/(data|lib)(/|$) - [F,L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^v1/(.*)$ v1/index.php?route=$1 [QSA,L]
+</IfModule>
+<FilesMatch "^(keys\.local\.php|.*\.json\.lock)$">
+  Require all denied
+</FilesMatch>

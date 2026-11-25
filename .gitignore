@@ -23,3 +23,8 @@ bcc/install.lock
 api/elevenlabs-key.php
 api/tts-cache/
 bcc/api/tts-cache/
+
+# Bank API: данные и боевые ключи
+bank-api/v1/data/*
+!bank-api/v1/data/.htaccess
+bank-api/v1/keys.local.php
