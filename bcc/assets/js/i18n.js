@@ -47,9 +47,9 @@
     'transition:border-color .15s,background .15s}' +
     '.nx-lang:hover{border-color:var(--accent,#6366F1);background:var(--panel3,#1A2440)}' +
     '.nx-lang:focus-visible{outline:2px solid var(--focus,#818CF8);outline-offset:2px}' +
-    '.nx-lang .on{color:var(--text,#E8ECF7)}.nx-lang .sep{opacity:.45;padding:0 3px}' +
-    // узкий экран: только язык, на который переключит кнопка
-    '@media (max-width:560px){.nx-lang{padding:0 9px;height:30px}.nx-lang .on,.nx-lang .sep{display:none}.nx-lang span:not(.on){color:var(--text,#E8ECF7)}}' +
+    '.nx-lang .on{color:var(--accent,#34D399)}.nx-lang .sep{opacity:.45;padding:0 3px}' +
+    // узкий экран: оба языка видны, текущий подсвечен
+    '@media (max-width:560px){.nx-lang{padding:0 8px;height:30px}.nx-lang .sep{padding:0 2px}}' +
     '.nx-lang{align-self:center}' +
     '.nx-lang.nx-lang-fixed{position:fixed;right:12px;bottom:12px;z-index:2147483000;box-shadow:0 6px 20px rgba(0,0,0,.45)}' +
     'html.nx-i18n-wait body{opacity:0!important}';
@@ -66,7 +66,7 @@
     b.setAttribute('data-nx-noi18n', '');
     if (!b.classList.contains('nx-lang')) b.classList.add('nx-lang');
     if (b.tagName === 'BUTTON' && !b.getAttribute('type')) b.setAttribute('type', 'button');
-    b.innerHTML = '<span' + (lang === 'kk' ? ' class="on"' : '') + ' lang="kk">ҚАЗ</span><span class="sep" aria-hidden="true">/</span><span' + (lang === 'ru' ? ' class="on"' : '') + ' lang="ru">РУС</span>';
+    b.innerHTML = '<span' + (lang === 'ru' ? ' class="on"' : '') + ' lang="ru">RU</span><span class="sep" aria-hidden="true">/</span><span' + (lang === 'kk' ? ' class="on"' : '') + ' lang="kk">KZ</span>';
     var lbl = lang === 'kk' ? 'Тілді ауыстыру: орыс тіліне өту (Сменить язык на русский)' : 'Сменить язык: перейти на казахский (Қазақ тіліне ауысу)';
     b.setAttribute('aria-label', lbl);
     b.setAttribute('title', lbl);

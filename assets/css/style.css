@@ -1419,3 +1419,36 @@ html:not(.nx-embed):not(.nx-stage-client) .app:has(#view-shield.active) { min-he
     padding: 10px 12px; z-index: 5; display: flex; flex-direction: column; min-height: 0; animation: none;
   }
 }
+
+/* v8.9: телефон — «Платежи» одним экраном, как «Звонок»: страница не прокручивается.
+   Подразделы и форма видны целиком, блок проверки перевода прокручивается внутри себя. */
+@media (max-width: 900px) {
+  html:not(.nx-embed):not(.nx-stage-client):has(#view-transfer.active),
+  html:not(.nx-embed):not(.nx-stage-client):has(#view-transfer.active) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  html:not(.nx-embed):not(.nx-stage-client) .main > .content:has(#view-transfer.active) {
+    position: fixed; left: 0; right: 0; top: var(--nx-top, 64px); bottom: var(--nx-bottom, 72px);
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; z-index: 5;
+  }
+  html:not(.nx-embed):not(.nx-stage-client) .content:has(#view-transfer.active) > .sec-nav { flex: none; margin: 0; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer.active { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; animation: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #sdView:not(.hidden) { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal:not(.hidden) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal > .col { gap: 10px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal > .col:first-child { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal > .col:last-child { flex: 1 1 0; min-height: 110px; overflow-y: auto; overscroll-behavior: contain; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal > .col > .card { padding: 12px 14px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trForm { gap: 8px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trForm .field { gap: 4px; margin: 0; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trForm .field label { font-size: 12.5px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trForm .input { min-height: 42px; padding-top: 8px; padding-bottom: 8px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trForm .check { font-size: 13px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trForm .tr-call:empty, html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trMuleHints:empty { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal .card-h { margin-bottom: 8px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trPanel .empty { padding: 10px; gap: 6px; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trPanel .empty .empty-ic { width: 38px; height: 38px; }
+}
+
+/* v8.9: реквизит мошенника — номер не сжимается в столбик по символу: статус уходит на свою строку */
+.ioc-chip { flex-wrap: wrap; row-gap: 6px; }
+.ioc-chip .v { flex: 1 1 15ch; }
+.ioc-chip .st { flex: 0 1 auto; min-width: 0; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
