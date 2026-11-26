@@ -392,7 +392,9 @@
     return new Promise((resolve) => {
       let done = false;
       const fin = () => { if (!done) { done = true; clearTimeout(fallback); resolve(); } };
-      const fallback = setTimeout(fin, lineMs(text) + 1500);
+      // живой голос (запрос на сервер + речь) длиннее оценки по символам: страховка с запасом, иначе следующая
+      // реплика начиналась раньше и обрывала текущую. Обычно промис озвучки завершается сам, когда голос договорил.
+      const fallback = setTimeout(fin, NX.tts ? lineMs(text) * 2 + 25000 : lineMs(text) + 1500);
       try {
         // общий модуль озвучки: лучший «живой» голос браузера, звонящий — мужской голос, если есть
         if (NX.tts) {

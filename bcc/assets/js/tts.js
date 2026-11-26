@@ -112,7 +112,6 @@
   let run = 0;
   let busy = false;
   let audio = null;
-  function stopAudio() { if (audio) { try { audio.onended = audio.onerror = null; audio.pause(); } catch (e) { /* ignore */ } audio = null; } }
   let gen = 0; // поколение озвучки из нескольких кусков: новая фраза или cancel() обрывает старую очередь
   function cancel() { run++; gen++; busy = false; stopAudio(); try { if (ss) ss.cancel(); } catch (e) { /* ignore */ } }
   function speaking() { try { return busy || !!(ss && ss.speaking); } catch (e) { return busy; } }
@@ -123,6 +122,42 @@
     const m = window.NX_VOICE;
     return (m && m[normKey(text)]) || null;
   }
+  // Один плеер на всю страницу. Safari на iPhone разрешает звук без нажатия только элементу, который уже
+  // играл во время касания: при первом касании «будим» его тишиной, дальше все реплики идут через него.
+  let player = null;
+  function getPlayer() {
+    if (!player) { try { player = new Audio(); player.preload = 'auto'; player.setAttribute('playsinline', ''); } catch (e) { player = null; } }
+    return player;
+  }
+  // 0,1 с тишины в WAV (8 кГц, 8 бит) — собираем на месте
+  let silentUrl = null;
+  function silent() {
+    if (silentUrl) return silentUrl;
+    const n = 800, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+    v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    try { silentUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); } catch (e) { silentUrl = ''; }
+    return silentUrl;
+  }
+  let unlocked = false;
+  function unlockAudio() {
+    const a = getPlayer();
+    // не трогаем плеер, если он уже играет реплику
+    if (a && !unlocked && (a.paused || !a.src)) {
+      try { a.src = silent(); const p = a.play(); unlocked = true; if (p && p.catch) p.catch(() => { unlocked = false; }); } catch (e) { /* ignore */ }
+    }
+    try { if (ss && !ss.speaking) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; ss.speak(u); } } catch (e) { /* ignore */ }
+  }
+  // слушаем касания, пока звук не разблокирован (первая попытка может не пройти)
+  ['pointerdown', 'touchend', 'keydown', 'click'].forEach((ev) => {
+    try { window.addEventListener(ev, function h() { if (unlocked) { window.removeEventListener(ev, h, true); return; } unlockAudio(); }, true); } catch (e) { /* ignore */ }
+  });
+  function stopAudio() {
+    if (audio) { try { audio.onended = audio.onerror = null; audio.pause(); } catch (e) { /* ignore */ } audio = null; }
+  }
   function playRecorded(rec) {
     const my = ++run;
     try { if (ss) ss.cancel(); } catch (e) { /* ignore */ }
@@ -130,13 +165,17 @@
     busy = true;
     return new Promise((resolve) => {
       let fin = false;
-      const done = (ok) => { if (fin) return; fin = true; if (my === run) { busy = false; audio = null; } resolve(ok); };
+      let guard = null;
+      const done = (ok) => { if (fin) return; fin = true; clearTimeout(guard); if (my === run) { busy = false; audio = null; } resolve(ok); };
       try {
-        const a = new Audio(rec.src);
+        const a = getPlayer() || new Audio();
         audio = a;
-        a.preload = 'auto';
         a.onended = () => done(true);
         a.onerror = () => done(false);
+        a.src = rec.src;
+        // зависший плеер (сеть, декодер) не должен держать очередь реплик бесконечно
+        a.onloadedmetadata = () => { clearTimeout(guard); guard = setTimeout(() => done(true), ((isFinite(a.duration) ? a.duration : 30) + 3) * 1000); };
+        guard = setTimeout(() => done(false), 15000);
         const p = a.play();
         if (p && p.catch) p.catch(() => done(false)); // автозапуск заблокирован — вернёмся к голосу браузера
       } catch (e) { done(false); }
@@ -155,17 +194,25 @@
     return serverTts;
   }
   const blobCache = new Map(); // текст → objectURL (повтор фразы не идёт на сервер)
+  // казахский (eleven_v3) генерируется заметно дольше русского — ждём дольше
+  const KK_RE = /[әғқңөұүһі]/i;
+  function fetchAudio(text, role) {
+    let ctrl = null;
+    try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
+    const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) { /* ignore */ } }, KK_RE.test(text) ? 25000 : 18000);
+    return fetch('api/tts.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: normKey(text).slice(0, 300), role }), signal: ctrl ? ctrl.signal : undefined })
+      .then((r) => (r.ok && /audio/i.test(r.headers.get('Content-Type') || '') ? r.blob() : null))
+      .then((b) => (b && b.size >= 500 ? b : null))
+      .catch(() => null)
+      .finally(() => clearTimeout(timer));
+  }
   function serverAudio(text, role) {
     const k = role + '|' + normKey(text);
     if (blobCache.has(k)) return Promise.resolve(blobCache.get(k));
-    let ctrl = null;
-    try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
-    const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) { /* ignore */ } }, 12000);
-    return fetch('api/tts.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: normKey(text).slice(0, 300), role }), signal: ctrl ? ctrl.signal : undefined })
-      .then((r) => (r.ok && /audio/i.test(r.headers.get('Content-Type') || '') ? r.blob() : null))
-      .then((b) => { if (!b || b.size < 500) return null; const u = URL.createObjectURL(b); blobCache.set(k, u); return u; })
-      .catch(() => null)
-      .finally(() => clearTimeout(timer));
+    // сбой сети или сервера — одна повторная попытка, прежде чем переходить на голос браузера
+    return fetchAudio(text, role)
+      .then((b) => b || new Promise((res) => setTimeout(res, 400)).then(() => fetchAudio(text, role)))
+      .then((b) => { if (!b) return null; const u = URL.createObjectURL(b); blobCache.set(k, u); return u; });
   }
 
   function speak(text, opts) {
@@ -181,14 +228,18 @@
       const my = ++run; // новая фраза отменяет ожидание предыдущей
       const g = ++gen;
       busy = true;
-      // сервер озвучивает до 300 символов за раз: длинную реплику режем по фразам и играем куски подряд тем же голосом
-      const parts = groupParts(text, 280);
-      return serverReady().then((okSrv) => (okSrv ? Promise.all(parts.map((p) => serverAudio(p, srvRole))) : null)).then(async (urls) => {
+      // сервер озвучивает до 300 символов за раз: длинную реплику режем по фразам и играем куски подряд тем же голосом.
+      // Первый кусок короткий, чтобы голос начинался быстро; все куски запрашиваются сразу, а играют по мере готовности —
+      // пока звучит первый, следующие уже готовятся (раньше ждали все куски, и длинная реплика начиналась с паузой).
+      const parts = groupParts(text, 280, 140);
+      return serverReady().then(async (okSrv) => {
         if (my !== run || g !== gen) return { ok: false, voice: null, quality: 'cancelled' };
-        if (!urls || urls.some((u) => !u)) { busy = false; return speakBrowser(text, o, role); }
-        for (let i = 0; i < urls.length; i++) {
+        if (!okSrv) { busy = false; return speakBrowser(text, o, role); }
+        const pending = parts.map((p) => serverAudio(p, srvRole));
+        for (let i = 0; i < pending.length; i++) {
+          const url = await pending[i];
           if (g !== gen) return { ok: false, voice: null, quality: 'cancelled' };
-          const ok = await playRecorded({ src: urls[i], role: srvRole });
+          const ok = url ? await playRecorded({ src: url, role: srvRole }) : false;
           if (!ok) return g === gen ? speakBrowser(parts.slice(i).join(' '), o, role) : { ok: false, voice: null, quality: 'cancelled' };
         }
         return { ok: true, voice: 'ElevenLabs · ' + srvRole, quality: 'recorded' };
@@ -197,12 +248,14 @@
     return speakBrowser(text, o, role);
   }
   // фразы склеиваем в куски не длиннее max (короткая реплика — один кусок, как раньше)
-  function groupParts(text, max) {
+  // firstMax — предел для первого куска (короче, чтобы голос начинался быстрее)
+  function groupParts(text, max, firstMax) {
     const out = [];
+    const lim = () => (out.length <= 1 && firstMax ? firstMax : max);
     chunks(text).forEach((p) => {
       while (p.length > max) { const cut = p.lastIndexOf(' ', max); const k = cut > 40 ? cut : max; out.push(p.slice(0, k).trim()); p = p.slice(k).trim(); }
       const last = out.length - 1;
-      if (last >= 0 && out[last].length + 1 + p.length <= max) out[last] += ' ' + p; else if (p) out.push(p);
+      if (last >= 0 && out[last].length + 1 + p.length <= lim()) out[last] += ' ' + p; else if (p) out.push(p);
     });
     return out.length ? out : [normKey(text)];
   }

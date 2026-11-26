@@ -70,7 +70,8 @@ $day = gmdate('Y-m-d'); $hour = gmdate('Y-m-d H');
 if (($u['day'] ?? '') !== $day) $u = ['day' => $day, 'chars' => 0, 'ip' => []];
 $ipKey = substr(hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? '') . '|' . $hour), 0, 16);
 $ipCount = (int)($u['ip'][$ipKey] ?? 0);
-if ($ipCount >= 60) { flock($fp, LOCK_UN); fclose($fp); tts_fail(429, 'rate_limited'); }
+// длинная реплика = несколько запросов, а на защите всё жюри сидит в одной сети (один IP) — 60 в час заканчивались за показ
+if ($ipCount >= 300) { flock($fp, LOCK_UN); fclose($fp); tts_fail(429, 'rate_limited'); }
 if ((int)$u['chars'] + mb_strlen($text) > 40000) { flock($fp, LOCK_UN); fclose($fp); tts_fail(429, 'daily_limit'); }
 $u['ip'][$ipKey] = $ipCount + 1;
 $u['chars'] = (int)$u['chars'] + mb_strlen($text);
@@ -88,7 +89,7 @@ curl_setopt_array($ch, [
     ? ['text' => $text, 'model_id' => 'eleven_v3', 'voice_settings' => ['stability' => 0.5, 'similarity_boost' => 0.8]]
     : ['text' => $text, 'model_id' => 'eleven_multilingual_v2', 'voice_settings' => ['stability' => 0.45, 'similarity_boost' => 0.8, 'style' => 0.25]], JSON_UNESCAPED_UNICODE),
   CURLOPT_CONNECTTIMEOUT => 4,
-  CURLOPT_TIMEOUT => 15,
+  CURLOPT_TIMEOUT => 22, // eleven_v3 (казахский) отвечает дольше; браузер ждёт до 25 с
 ]);
 $res = curl_exec($ch);
 $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
