@@ -1120,3 +1120,19 @@ html.nx-stage-host .btn.primary { background: var(--em-grad-btn); background-siz
 html.nx-stage-host .btn.primary:hover { background: var(--em-grad-btn); background-size: 160% 100%; background-position: 100% 50%; color: #03140D; filter: none; }
 /* v8.2: акцентные слова сцены — тот же градиент лайм → изумруд → бирюза (перебивает плоский v5 выше) */
 html.nx-stage-host .sl-grad { background: var(--em-grad); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+
+/* v9.0: телефон — шапка сцены остаётся одной полосой 56 px; инструменты листаются пальцем внутри неё
+   (раньше «Автопилот» и «?» уходили за край экрана) */
+@media (max-width: 900px) {
+  html.nx-stage-host body .st-top { flex-wrap: nowrap; }
+  html.nx-stage-host body .st-brand { flex: none; }
+  html.nx-stage-host body .st-tools {
+    order: 0; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden;
+    margin: 0; padding: 0; scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  html.nx-stage-host body .st-tools::-webkit-scrollbar { display: none; }
+  html.nx-stage-host body .st-tools > * { flex: none; }
+}
+@media (max-width: 420px) {
+  html.nx-stage-host body .st-tool-auto .t { display: none; }
+}
