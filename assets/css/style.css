@@ -1430,12 +1430,12 @@ html:not(.nx-embed):not(.nx-stage-client) .app:has(#view-shield.active) { min-he
     padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; z-index: 5;
   }
   html:not(.nx-embed):not(.nx-stage-client) .content:has(#view-transfer.active) > .sec-nav { flex: none; margin: 0; }
-  html:not(.nx-embed):not(.nx-stage-client) #view-transfer.active { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; animation: none; }
-  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #sdView:not(.hidden) { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal:not(.hidden) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  /* одна прокрутка на весь раздел (на iPhone с панелью Safari внизу места меньше — раньше форма и проверка листались отдельно, два бегунка) */
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer.active { flex: 1 1 auto; min-height: 0; display: block; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; animation: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer.active::-webkit-scrollbar { display: none; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal:not(.hidden) { display: flex; flex-direction: column; gap: 10px; }
   html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal > .col { gap: 10px; }
-  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal > .col:first-child { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal > .col:last-child { flex: 1 1 0; min-height: 110px; overflow-y: auto; overscroll-behavior: contain; }
+  html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal > .col { flex: none; overflow: visible; }
   html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trNormal > .col > .card { padding: 12px 14px; }
   html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trForm { gap: 8px; }
   html:not(.nx-embed):not(.nx-stage-client) #view-transfer #trForm .field { gap: 4px; margin: 0; }
