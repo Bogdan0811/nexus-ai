@@ -17,6 +17,11 @@
       client_id: 'c-3003', event: 'risk_update', risk_score: 82, scheme: 'Ложная служба безопасности банка' } },
     { label: '…и перевод во время звонка', method: 'POST', path: '/transfers/score', body: {
       client_id: 'c-3003', amount: 300000, recipient: { value: 'KZ12 9KZT 0000 1234 5678' }, channel: 'mobile' } },
+    { label: 'Звонок: фраза мошенника', method: 'POST', path: '/calls/transcript', body: {
+      client_id: 'c-5005', call_id: 'call-1', speaker: 'caller', text: 'Здравствуйте, служба безопасности банка. По вашей карте подозрительная операция, карта будет заблокирована.' } },
+    { label: '…он диктует счёт', method: 'POST', path: '/calls/transcript', body: {
+      client_id: 'c-5005', call_id: 'call-1', speaker: 'caller', text: 'Срочно переведите все деньги на безопасный счёт KZ12 9KZT 0000 1234 5678 и назовите код из SMS.' } },
+    { label: 'Кто сейчас на звонке', method: 'GET', path: '/calls/active', body: null },
     { label: 'Проверить реквизит', method: 'GET', path: '/stoplist/check?value=%2B77472103318', body: null },
     { label: 'Сообщить о реквизите', method: 'POST', path: '/stoplist/reports', body: {
       value: '+7 705 000 11 22', source: 'decoy', reporter_id: 'client-77', comment: 'Назвал номер роботу-приманке' } },
@@ -74,7 +79,4 @@
   $('#cSend').onclick = () => send(mEl.value, pEl.value.startsWith('/') ? pEl.value : '/' + pEl.value, bEl.value);
   $('#cReset').onclick = () => send('POST', '/sandbox/reset', '{}');
 
-  document.querySelectorAll('[data-copy]').forEach((el) => el.addEventListener('click', () => {
-    try { navigator.clipboard.writeText(el.textContent.trim()); el.classList.add('copied'); setTimeout(() => el.classList.remove('copied'), 1400); } catch (e) { /* ignore */ }
-  }));
 })();

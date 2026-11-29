@@ -13,7 +13,7 @@ const NXA_STATUS_LABEL = [
     'confirmed' => 'подтверждён аналитиками банка (две подписи)',
     'revoked' => 'снят как ложное срабатывание',
 ];
-const NXA_EVENTS = ['transfer.held', 'transfer.confirm_required', 'incident.created', 'stoplist.status_changed', 'call.high_risk'];
+const NXA_EVENTS = ['transfer.held', 'transfer.confirm_required', 'incident.created', 'stoplist.status_changed', 'call.high_risk', 'call.ended'];
 
 /* ---------------- стоп-лист ---------------- */
 function nxa_ioc_key(string $kind, string $value): string
@@ -24,7 +24,7 @@ function nxa_ioc_key(string $kind, string $value): string
 /* Демо-записи песочницы: реквизиты из сценариев NEXUS (вымышленные) */
 function nxa_seed(string $env): void
 {
-    if ($env !== 'sandbox') {
+    if ($env !== 'sandbox' && substr($env, -5) !== '-test') {
         return;
     }
     nxa_tx($env, 'stoplist', function (array &$d) {
@@ -166,12 +166,12 @@ function nxa_incident(string $env, string $type, string $title, array $data): ar
 
 /* Вебхук: в песочнице доставка записывается в журнал (GET /v1/webhooks/deliveries) и не уходит наружу.
    Для боевых ключей доставка — POST JSON с подписью X-Nexus-Signature (HMAC-SHA256 секретом вебхука). */
-function nxa_emit(string $env, string $event, array $payload): void
+function nxa_emit(string $env, string $event, array $payload, ?string $onlyHook = null): void
 {
     $hooks = nxa_read($env, 'webhooks');
     $body = json_encode(['event' => $event, 'created' => nxa_now(), 'data' => $payload], JSON_UNESCAPED_UNICODE);
     foreach ($hooks as $h) {
-        if (!in_array($event, $h['events'], true) && !in_array('*', $h['events'], true)) {
+        if ($onlyHook !== null ? $h['id'] !== $onlyHook : (!in_array($event, $h['events'], true) && !in_array('*', $h['events'], true))) {
             continue;
         }
         $ts = (string)time();
@@ -195,16 +195,32 @@ function nxa_deliver(string $url, string $body, array $headers): string
     if (!function_exists('curl_init')) {
         return 'skipped_no_curl';
     }
-    $h = ['Content-Type: application/json'];
+    // защита от запросов во внутреннюю сеть: только публичные адреса, адрес фиксируем на время запроса
+    $host = (string)parse_url($url, PHP_URL_HOST);
+    $port = (int)(parse_url($url, PHP_URL_PORT) ?: 443);
+    $ips = $host !== '' ? (filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: [])) : [];
+    if (!$ips) {
+        return 'failed_dns';
+    }
+    foreach ($ips as $ip) {
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return 'blocked_private_address';
+        }
+    }
+    $h = ['Content-Type: application/json', 'User-Agent: NEXUS-Webhooks/1.1'];
     foreach ($headers as $k => $v) {
         $h[] = $k . ': ' . $v;
     }
     $ch = curl_init($url);
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $h, CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 5, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS]);
-    curl_exec($ch);
+        CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 5, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_RESOLVE => [$host . ':' . $port . ':' . $ips[0]]]);
+    $ok = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
+    if ($ok === false && $code === 0) {
+        return 'failed_connect';
+    }
     return $code >= 200 && $code < 300 ? 'delivered' : 'failed_' . $code;
 }
 

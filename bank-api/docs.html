@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NEXUS API">
+<meta name="format-detection" content="telephone=no">
+<title>Документация — NEXUS Bank API</title>
+<meta name="description" content="Документация NEXUS Bank API: быстрый старт, ключи и подпись, оценка переводов, подключение к звонку (SDK, оператор, колл-центр), стоп-лист, проверка сообщений, вебхуки, ошибки.">
+<meta name="theme-color" content="#050907">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/bank-api.css?v=3">
+<link rel="stylesheet" href="assets/portal.css?v=2">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brand" href="./"><span class="logo">N</span><span><b>NEXUS</b> Bank API</span></a>
+  <nav id="topnav">
+    <a href="./">Продукт</a>
+    <a href="docs.html" class="on">Документация</a>
+    <a href="./#pricing">Тарифы</a>
+    <a href="v1/health">Статус API</a>
+  </nav>
+  <div class="acts">
+    <a class="btn sm hide-sm" href="console.html">Войти</a>
+    <a class="btn sm primary" href="console.html#signup">Создать аккаунт</a>
+    <button class="burger" type="button" aria-label="Меню" data-burger>☰</button>
+  </div>
+</header>
+
+<div class="docs">
+<aside id="toc">
+  <input class="doc-search" type="search" placeholder="Поиск по разделам" aria-label="Поиск по документации" id="docSearch">
+  <div class="g">Начало</div>
+  <a href="#overview">Обзор</a>
+  <a href="#quickstart">Быстрый старт за 10 минут</a>
+  <a href="#env">Аккаунт, окружения и ключи</a>
+  <a href="#auth">Авторизация и подпись</a>
+  <a href="#idem">Идемпотентность</a>
+  <div class="g">Переводы</div>
+  <a href="#m-score">Оценка перевода</a>
+  <a href="#m-outcome">Итог перевода</a>
+  <div class="g">Звонки</div>
+  <a href="#calls">Как подключить звонок</a>
+  <a href="#m-calls">Сигнал о звонке</a>
+  <a href="#m-transcript">Речь звонка (транскрипт)</a>
+  <a href="#sdk">SDK: Android и iOS</a>
+  <a href="#operator">Оператор связи и колл-центр</a>
+  <div class="g">Данные</div>
+  <a href="#m-stop">Стоп-лист реквизитов</a>
+  <a href="#m-msg">Проверка SMS и мессенджеров</a>
+  <a href="#m-inc">Инциденты</a>
+  <div class="g">События</div>
+  <a href="#webhooks">Вебхуки</a>
+  <a href="#wh-verify">Проверка подписи вебхука</a>
+  <div class="g">Справка</div>
+  <a href="#errors">Ошибки</a>
+  <a href="#limits">Лимиты</a>
+  <a href="#security">Данные и безопасность</a>
+  <a href="#golive">Переход в боевой режим</a>
+  <a href="#changelog">История версий</a>
+  <a href="#try">Песочница в браузере</a>
+</aside>
+
+<main>
+  <section id="overview" style="padding-top:44px">
+    <span class="eyebrow">Документация · API v1.1</span>
+    <h2>NEXUS Bank API</h2>
+    <p class="lead" style="margin-top:8px">REST API, который банк вызывает перед проведением перевода, и в который приложение банка, оператор связи или колл-центр сообщают о звонке клиента. В ответ — решение <span class="tag ok">allow</span> <span class="tag warn">confirm</span> <span class="tag bad">hold</span> с понятными причинами.</p>
+    <div class="keys card">
+      <div><span class="k">Базовый адрес</span><code class="copy" data-copy>https://itudron.ru/bank-api/v1</code></div>
+      <div><span class="k">Публичный ключ песочницы</span><code class="copy" data-copy>nx_test_sandbox_2026</code></div>
+      <div><span class="k">Формат</span><code>JSON · UTF-8 · HTTPS</code></div>
+    </div>
+    <div class="diagram">
+      <div class="nd"><b>Телефон клиента</b><small>SDK в приложении банка</small></div><div class="ar">→</div>
+      <div class="nd"><b>NEXUS API</b><small>риск звонка, стоп-лист</small></div><div class="ar">→</div>
+      <div class="nd"><b>Процессинг банка</b><small>allow · confirm · hold</small></div>
+    </div>
+    <p class="muted">Каждый модуль подключается отдельно и приносит пользу сам по себе. Начните с оценки перевода — это одна точка интеграции.</p>
+  </section>
+
+  <section id="quickstart">
+    <h2>Быстрый старт за 10 минут</h2>
+    <ol class="steps">
+      <li><b>Создайте аккаунт банка</b> в <a href="console.html#signup">кабинете</a>. Сразу появится тестовое окружение с демо-данными и первый тестовый ключ <code>nx_test_…</code>. Ключ показывается один раз — сохраните его.</li>
+      <li><b>Отправьте первый запрос.</b> Перевод на счёт из демо-стоп-листа вернёт <code>hold</code>:</li>
+    </ol>
+    <div class="tabs" data-tabs>
+      <div class="tl"><button class="on">curl</button><button>Python</button><button>Node.js</button><button>PHP</button><button>Java</button></div>
+<div class="tp on pre-wrap"><pre><code>curl https://itudron.ru/bank-api/v1/transfers/score \
+  -H "Authorization: Bearer $NEXUS_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: pay-000123" \
+  -d '{
+    "client_id": "c-1042",
+    "amount": 450000,
+    "recipient": { "value": "KZ33 9KZT 0031 7702 4419" },
+    "purpose": "на безопасный счёт"
+  }'</code></pre></div>
+<div class="tp pre-wrap"><pre><code>import os, requests
+
+r = requests.post(
+    "https://itudron.ru/bank-api/v1/transfers/score",
+    headers={"Authorization": f"Bearer {os.environ['NEXUS_KEY']}",
+             "Idempotency-Key": "pay-000123"},
+    json={"client_id": "c-1042", "amount": 450000,
+          "recipient": {"value": "KZ33 9KZT 0031 7702 4419"},
+          "purpose": "на безопасный счёт"},
+    timeout=2,
+)
+decision = r.json()["data"]["decision"]   # allow | confirm | hold</code></pre></div>
+<div class="tp pre-wrap"><pre><code>const r = await fetch("https://itudron.ru/bank-api/v1/transfers/score", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.NEXUS_KEY}`,
+    "Content-Type": "application/json",
+    "Idempotency-Key": "pay-000123",
+  },
+  body: JSON.stringify({
+    client_id: "c-1042", amount: 450000,
+    recipient: { value: "KZ33 9KZT 0031 7702 4419" },
+    purpose: "на безопасный счёт",
+  }),
+  signal: AbortSignal.timeout(2000),
+});
+const { data } = await r.json();
+console.log(data.decision, data.reasons);</code></pre></div>
+<div class="tp pre-wrap"><pre><code>$ch = curl_init('https://itudron.ru/bank-api/v1/transfers/score');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_TIMEOUT => 2,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer ' . getenv('NEXUS_KEY'),
+        'Content-Type: application/json',
+        'Idempotency-Key: pay-000123',
+    ],
+    CURLOPT_POSTFIELDS => json_encode([
+        'client_id' => 'c-1042', 'amount' => 450000,
+        'recipient' => ['value' => 'KZ33 9KZT 0031 7702 4419'],
+        'purpose' => 'на безопасный счёт',
+    ], JSON_UNESCAPED_UNICODE),
+]);
+$res = json_decode(curl_exec($ch), true);
+echo $res['data']['decision'];</code></pre></div>
+<div class="tp pre-wrap"><pre><code>HttpClient http = HttpClient.newHttpClient();
+String body = """
+  {"client_id":"c-1042","amount":450000,
+   "recipient":{"value":"KZ33 9KZT 0031 7702 4419"},
+   "purpose":"на безопасный счёт"}""";
+HttpRequest req = HttpRequest.newBuilder(URI.create("https://itudron.ru/bank-api/v1/transfers/score"))
+    .timeout(Duration.ofSeconds(2))
+    .header("Authorization", "Bearer " + System.getenv("NEXUS_KEY"))
+    .header("Content-Type", "application/json")
+    .header("Idempotency-Key", "pay-000123")
+    .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+HttpResponse&lt;String&gt; res = http.send(req, HttpResponse.BodyHandlers.ofString());</code></pre></div>
+    </div>
+    <ol class="steps" start="3" style="counter-reset:s 2">
+      <li><b>Встройте решение в процессинг:</b> <code>allow</code> — провести, <code>confirm</code> — пауза и подтверждение клиентом вне звонка, <code>hold</code> — не проводить и создать задачу аналитику.</li>
+      <li><b>Подпишитесь на вебхуки</b> в кабинете → «Вебхуки» и нажмите «Отправить тест».</li>
+      <li><b>Посмотрите запрос в журнале</b> кабинета: код ответа, время, <code>request_id</code>.</li>
+    </ol>
+    <div class="callout"><b>Совет.</b> Ставьте таймаут 1–2 секунды и решение по умолчанию на случай недоступности NEXUS (обычно — провести перевод по вашим старым правилам). NEXUS дополняет ваш антифрод, а не заменяет его.</div>
+  </section>
+
+  <section id="env">
+    <h2>Аккаунт, окружения и ключи</h2>
+    <p>У каждого аккаунта банка два изолированных окружения. Данные между ними не пересекаются.</p>
+    <div class="tbl-wrap"><table class="params">
+      <tr><th>Окружение</th><th>Ключ</th><th>Подпись</th><th>Что внутри</th></tr>
+      <tr><td><span class="tag warn">test</span></td><td><code>nx_test_…</code></td><td>необязательна</td><td>Демо-стоп-лист, можно сбросить. Вебхуки доставляются по-настоящему — удобно отлаживать свой обработчик.</td></tr>
+      <tr><td><span class="tag ok">live</span></td><td><code>nx_live_…</code></td><td>обязательна (HMAC)</td><td>Боевые данные банка. Сброса нет.</td></tr>
+      <tr><td><span class="tag">sandbox</span></td><td><code>nx_test_sandbox_2026</code></td><td>нет</td><td>Общая публичная песочница для знакомства, без регистрации. Вебхуки только записываются в журнал.</td></tr>
+    </table></div>
+    <p>Ключи создаются и отзываются в кабинете → «Ключи API». К каждому ключу выдаётся <b>секрет</b> <code>sk_…</code> для подписи. Ключ и секрет показываются один раз; храните их в хранилище секретов (Vault, KMS), не в коде приложения на телефоне.</p>
+    <div class="callout warn"><b>Ключ — только на сервере банка.</b> Мобильное приложение отправляет сигналы о звонке через ваш backend (или через короткоживущий токен вашего backend), а не напрямую с ключом.</div>
+  </section>
+
+  <section id="auth">
+    <h2>Авторизация и подпись</h2>
+    <div class="two">
+      <div>
+        <p>Каждый запрос несёт ключ:</p>
+        <pre><code>Authorization: Bearer nx_live_…
+# или
+X-Nexus-Key: nx_live_…</code></pre>
+        <p>Боевые ключи требуют <b>подпись</b> — запрос нельзя подделать или повторить, даже перехватив ключ:</p>
+        <pre><code>X-Nexus-Timestamp: 1764000000          # unix-время, окно ±5 минут
+X-Nexus-Signature: hex( HMAC-SHA256( secret,
+    timestamp + "." + METHOD + "." + path + "." + body ) )
+
+# path — путь без домена и query: /v1/transfers/score
+# body — ровно те байты, что уходят в запросе ("" для GET)</code></pre>
+      </div>
+      <div class="tabs" data-tabs style="margin-top:0">
+        <div class="tl"><button class="on">Python</button><button>Node.js</button><button>PHP</button></div>
+<div class="tp on pre-wrap"><pre><code>import hmac, hashlib, json, time, requests
+
+KEY, SECRET = "nx_live_…", "sk_live_…"
+path = "/v1/transfers/score"
+body = json.dumps({"client_id": "c-1042", "amount": 450000,
+    "recipient": {"value": "KZ33 9KZT 0031 7702 4419"}},
+    ensure_ascii=False)
+ts = str(int(time.time()))
+sig = hmac.new(SECRET.encode(),
+    f"{ts}.POST.{path}.{body}".encode(), hashlib.sha256).hexdigest()
+
+r = requests.post("https://itudron.ru/bank-api" + path,
+    data=body.encode(),
+    headers={"Authorization": f"Bearer {KEY}",
+             "Content-Type": "application/json",
+             "X-Nexus-Timestamp": ts, "X-Nexus-Signature": sig,
+             "Idempotency-Key": "payment-778812"})</code></pre></div>
+<div class="tp pre-wrap"><pre><code>import crypto from "node:crypto";
+
+const path = "/v1/transfers/score";
+const body = JSON.stringify({ client_id: "c-1042", amount: 450000,
+  recipient: { value: "KZ33 9KZT 0031 7702 4419" } });
+const ts = Math.floor(Date.now() / 1000).toString();
+const sig = crypto.createHmac("sha256", process.env.NEXUS_SECRET)
+  .update(`${ts}.POST.${path}.${body}`).digest("hex");
+
+await fetch("https://itudron.ru/bank-api" + path, {
+  method: "POST", body,
+  headers: { Authorization: `Bearer ${process.env.NEXUS_KEY}`,
+    "Content-Type": "application/json",
+    "X-Nexus-Timestamp": ts, "X-Nexus-Signature": sig },
+});</code></pre></div>
+<div class="tp pre-wrap"><pre><code>$path = '/v1/transfers/score';
+$body = json_encode([...], JSON_UNESCAPED_UNICODE);
+$ts   = (string) time();
+$sig  = hash_hmac('sha256', "$ts.POST.$path.$body", getenv('NEXUS_SECRET'));
+
+$headers = [
+    'Authorization: Bearer ' . getenv('NEXUS_KEY'),
+    'Content-Type: application/json',
+    "X-Nexus-Timestamp: $ts",
+    "X-Nexus-Signature: $sig",
+];</code></pre></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="idem">
+    <h2>Идемпотентность</h2>
+    <p>Передавайте <code>Idempotency-Key</code> в каждом POST (удобно — номер платежа). Повтор с тем же ключом в течение 24 часов вернёт сохранённый ответ с заголовком <code>Idempotent-Replayed: true</code> и не создаст дубль перевода, инцидента или жалобы. Безопасно повторять запросы при сетевых ошибках.</p>
+  </section>
+
+  <section id="m-score">
+    <h2>Оценка перевода</h2>
+    <article class="method card">
+      <div class="mh"><span class="m post">POST</span><code>/v1/transfers/score</code></div>
+      <p><b>Главный метод.</b> Вызывайте перед проведением перевода новому или нетипичному получателю. NEXUS учитывает то, чего не видит обычный антифрод: клиент сейчас на звонке с «банком», получатель уже попадался другим клиентам, за час клиенту пришло мошенническое SMS.</p>
+      <div class="tbl-wrap"><table class="params">
+        <tr><th>Поле</th><th>Тип</th><th>Описание</th></tr>
+        <tr><td><code>client_id</code><span class="req">обяз.</span></td><td>string</td><td>Ваш внутренний ID клиента. ФИО и ИИН не нужны.</td></tr>
+        <tr><td><code>amount</code><span class="req">обяз.</span></td><td>integer</td><td>Сумма в тенге.</td></tr>
+        <tr><td><code>recipient</code><span class="req">обяз.</span></td><td>object</td><td><code>{"type": "iban|card|phone", "value": "…"}</code>. Тип можно не указывать — определим сами.</td></tr>
+        <tr><td><code>purpose</code></td><td>string</td><td>Назначение платежа.</td></tr>
+        <tr><td><code>channel</code></td><td>string</td><td><code>mobile</code> · <code>web</code> · <code>branch</code> · <code>atm</code> · <code>api</code></td></tr>
+        <tr><td><code>on_call</code></td><td>boolean</td><td>Клиент сейчас говорит по телефону (если у вас нет сигнала от SDK).</td></tr>
+        <tr><td><code>client_profile</code></td><td>object</td><td><code>avg_transfer</code>, <code>balance</code>, <code>known_recipient</code> — точнее оценка.</td></tr>
+      </table></div>
+      <div class="two">
+<pre><code class="req">{
+  "client_id": "c-1042",
+  "amount": 450000,
+  "recipient": { "value": "KZ33 9KZT 0031 7702 4419" },
+  "purpose": "на безопасный счёт",
+  "channel": "mobile",
+  "client_profile": {
+    "avg_transfer": 35000,
+    "balance": 610000,
+    "known_recipient": false
+  }
+}</code></pre>
+<pre><code class="res">{
+  "ok": true,
+  "data": {
+    "transfer_id": "trf_9c1e…",
+    "decision": "hold",
+    "risk_score": 97,
+    "recommended_action": "Удержать перевод…",
+    "reasons": [
+      { "code": "stoplist_hit", "weight": 80,
+        "title": "Получатель в стоп-листе NEXUS…" }
+    ],
+    "call": { "active": false, "risk_score": 0 },
+    "incident_id": "inc_4f2a…"
+  },
+  "request_id": "req_…"
+}</code></pre>
+      </div>
+      <h3>Что делать с решением</h3>
+      <div class="table dec">
+        <div class="tr"><span class="tag ok">allow</span><span>Риск &lt; 30</span><span>Провести как обычно.</span></div>
+        <div class="tr"><span class="tag warn">confirm</span><span>30–59, звонок или реквизит «на проверке»</span><span>Пауза и подтверждение клиентом <b>вне звонка</b>: push и вопрос «вас кто-то просит перевести?». Затем повторная оценка.</span></div>
+        <div class="tr"><span class="tag bad">hold</span><span>60+, стоп-лист или опасный звонок</span><span>Не проводить. Инцидент аналитику, уведомление доверенного лица. Итог — в <code>/outcome</code>.</span></div>
+      </div>
+      <h3>Коды причин <code>reasons[].code</code></h3>
+      <div class="codes">
+        <span><code>stoplist_hit</code> получатель в стоп-листе</span>
+        <span><code>stoplist_suspected</code> на проверке</span>
+        <span><code>active_call</code> идёт опасный звонок</span>
+        <span><code>new_recipient</code> новый получатель</span>
+        <span><code>unusual_amount</code> сумма в 4+ раза выше обычной</span>
+        <span><code>half_balance</code> больше половины баланса</span>
+        <span><code>suspicious_purpose</code> «безопасный счёт», «проверка»</span>
+        <span><code>recent_scam_message</code> мошенническое SMS за час</span>
+        <span><code>burst</code> серия переводов за 15 минут</span>
+        <span><code>night</code> ночное время</span>
+        <span><code>checksum_failed</code> IBAN или карта с ошибкой</span>
+      </div>
+    </article>
+  </section>
+
+  <section id="m-outcome">
+    <h2>Итог перевода</h2>
+    <article class="method card">
+      <div class="mh"><span class="m post">POST</span><code>/v1/transfers/{transfer_id}/outcome</code></div>
+      <p>Обратная связь, на которой система учится. <code>fraud_confirmed</code> автоматически отправляет получателя в стоп-лист от имени банка; <code>false_positive</code> сохраняется для сверки точности в пилоте.</p>
+<pre><code class="req">{ "outcome": "fraud_confirmed",   // executed | cancelled_by_client | fraud_confirmed | false_positive
+  "comment": "Клиент подтвердил звонок «службы безопасности»" }</code></pre>
+    </article>
+  </section>
+
+  <section id="calls">
+    <h2>Как подключить звонок</h2>
+    <p>Главное отличие NEXUS — решение по переводу учитывает, что клиент <b>прямо сейчас</b> говорит с мошенником. Сигнал о звонке можно передавать тремя способами; они совмещаются.</p>
+    <div class="ways">
+      <div class="card way"><span class="tagline">Способ 1 · рекомендуем</span><b>SDK в приложении банка</b><p>Приложение замечает активный звонок от незнакомого номера и отправляет <code>started</code> / <code>ended</code>. На Android с согласия клиента — ещё и распознанную речь собеседника.</p><div class="meta"><span class="tag">Android</span><span class="tag">iOS</span><span class="tag">2–3 дня</span></div></div>
+      <div class="card way"><span class="tagline">Способ 2</span><b>Оператор связи</b><p>Оператор передаёт метаданные: клиенту звонят с подменённого или нового номера, звонок длится уже 12 минут. Без доступа к содержанию разговора.</p><div class="meta"><span class="tag">source: operator</span><span class="tag">договор с оператором</span></div></div>
+      <div class="card way"><span class="tagline">Способ 3</span><b>Колл-центр и IVR банка</b><p>Если клиент перезванивает в банк, система записи разговоров отправляет транскрипт фрагментами — NEXUS подсвечивает оператору сценарий мошенника.</p><div class="meta"><span class="tag">source: call_center</span><span class="tag">ivr</span></div></div>
+    </div>
+    <h3>Последовательность</h3>
+    <div class="diagram">
+      <div class="nd"><b>1 · started</b><small>звонок начался</small></div><div class="ar">→</div>
+      <div class="nd"><b>2 · transcript</b><small>фразы звонящего</small></div><div class="ar">→</div>
+      <div class="nd"><b>3 · transfers/score</b><small>перевод во время звонка → hold</small></div>
+    </div>
+    <p class="muted small">Звонок без обновлений 30 минут считается завершённым автоматически — если событие <code>ended</code> потерялось, переводы не останутся заблокированными.</p>
+  </section>
+
+  <section id="m-calls">
+    <h2>Сигнал о звонке</h2>
+    <article class="method card">
+      <div class="mh"><span class="m post">POST</span><code>/v1/calls/events</code></div>
+      <p>Простейшая интеграция: начало, обновление риска и конец звонка. Если детектор работает на телефоне, в банк уходит только индекс риска и название схемы — сама речь телефон не покидает.</p>
+      <div class="tbl-wrap"><table class="params">
+        <tr><th>Поле</th><th>Описание</th></tr>
+        <tr><td><code>client_id</code><span class="req">обяз.</span></td><td>ID клиента</td></tr>
+        <tr><td><code>event</code><span class="req">обяз.</span></td><td><code>started</code> · <code>risk_update</code> · <code>ended</code></td></tr>
+        <tr><td><code>risk_score</code></td><td>0–100. При 55+ переводы новым получателям удерживаются до конца звонка.</td></tr>
+        <tr><td><code>scheme</code></td><td>Название схемы, например «Ложная служба безопасности».</td></tr>
+        <tr><td><code>source</code></td><td><code>app</code> · <code>sdk</code> · <code>operator</code> · <code>ivr</code> · <code>call_center</code></td></tr>
+      </table></div>
+      <div class="two">
+<pre><code class="req">{ "client_id": "c-1042",
+  "event": "risk_update",
+  "risk_score": 82,
+  "scheme": "Ложная служба безопасности банка",
+  "source": "sdk" }</code></pre>
+<pre><code class="res">{ "ok": true, "data": {
+  "client_id": "c-1042",
+  "call": { "active": true, "risk_score": 82, … },
+  "transfers_policy": "Переводы новым получателям
+     будут удерживаться до конца звонка"
+} }</code></pre>
+      </div>
+      <p class="small muted">Также: <span class="m get">GET</span> <code>/v1/clients/{id}/call-state</code> — идёт ли сейчас опасный звонок; <span class="m get">GET</span> <code>/v1/calls/active</code> — все клиенты на звонке, для экрана аналитика.</p>
+    </article>
+  </section>
+
+  <section id="m-transcript">
+    <h2>Речь звонка (транскрипт)</h2>
+    <article class="method card">
+      <div class="mh"><span class="m post">POST</span><code>/v1/calls/transcript</code></div>
+      <p>Если у вас есть распознанная речь (Android SDK с согласия клиента, запись колл-центра), отправляйте её фрагментами по мере разговора. NEXUS сам ведёт историю звонка, узнаёт стадии давления и выставляет риск. <b>Реквизиты, которые продиктовал звонящий при высоком риске, сразу попадают в стоп-лист</b> — и защищают остальных клиентов.</p>
+      <div class="tbl-wrap"><table class="params">
+        <tr><th>Поле</th><th>Описание</th></tr>
+        <tr><td><code>client_id</code><span class="req">обяз.</span></td><td>ID клиента</td></tr>
+        <tr><td><code>call_id</code></td><td>ID звонка; новый <code>call_id</code> начинает историю заново.</td></tr>
+        <tr><td><code>speaker</code></td><td><code>caller</code> (звонящий, по умолчанию) или <code>client</code>. Риск считается по словам звонящего.</td></tr>
+        <tr><td><code>text</code><span class="req">обяз.</span></td><td>Фраза, до 1000 символов. Русский и казахский.</td></tr>
+      </table></div>
+      <div class="two">
+<pre><code class="req">{ "client_id": "c-1042",
+  "call_id": "call-77812",
+  "speaker": "caller",
+  "text": "Переведите всё на безопасный счёт
+           KZ12 9KZT 0000 1234 5678, срочно" }</code></pre>
+<pre><code class="res">{ "ok": true, "data": {
+  "risk_score": 88, "level": "danger",
+  "scheme": "Ложная служба безопасности",
+  "stages": [
+    { "code": "security", "title": "Представился службой безопасности" },
+    { "code": "safe_account", "title": "Просит перевести на «безопасный счёт»" }
+  ],
+  "reported_requisites": [
+    { "type": "iban", "value_masked": "KZ12 **** **** 5678",
+      "stoplist_status": "suspected" } ],
+  "client_warning": "Положите трубку…",
+  "transfers_policy": "Переводы новым получателям будут удерживаться…"
+} }</code></pre>
+      </div>
+      <div class="callout"><b>Попробуйте без кода:</b> в кабинете → «Звонки» есть симулятор — отправляйте фразы мошенника по одной и смотрите, как растёт риск и что происходит с переводом.</div>
+    </article>
+  </section>
+
+  <section id="sdk">
+    <h2>SDK: Android и iOS</h2>
+    <p>Приложение банка определяет звонок системными средствами и сообщает о нём <b>вашему backend</b>, а тот — в NEXUS с серверным ключом.</p>
+    <div class="tabs" data-tabs>
+      <div class="tl"><button class="on">Android (Kotlin)</button><button>iOS (Swift)</button><button>Backend-прокси (Node.js)</button></div>
+<div class="tp on pre-wrap"><pre><code>// AndroidManifest: &lt;uses-permission android:name="android.permission.READ_PHONE_STATE"/&gt;
+class CallWatcher(private val ctx: Context, private val api: BankBackend) {
+    private val tm = ctx.getSystemService(TelephonyManager::class.java)
+
+    private val cb = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
+        override fun onCallStateChanged(state: Int) {
+            when (state) {
+                TelephonyManager.CALL_STATE_OFFHOOK -&gt; api.callEvent("started")
+                TelephonyManager.CALL_STATE_IDLE    -&gt; api.callEvent("ended")
+            }
+        }
+    }
+    fun start() = tm.registerTelephonyCallback(ctx.mainExecutor, cb)
+    fun stop()  = tm.unregisterTelephonyCallback(cb)
+}
+
+// Пока звонок идёт, перед переводом приложение спрашивает свой backend,
+// а backend — NEXUS /v1/transfers/score. hold → экран «Перевод остановлен».</code></pre></div>
+<div class="tp pre-wrap"><pre><code>import CallKit
+
+final class CallWatcher: NSObject, CXCallObserverDelegate {
+    private let observer = CXCallObserver()
+    private let api: BankBackend
+
+    init(api: BankBackend) {
+        self.api = api
+        super.init()
+        observer.setDelegate(self, queue: nil)
+    }
+
+    func callObserver(_ o: CXCallObserver, callChanged call: CXCall) {
+        if call.hasEnded { api.callEvent("ended") }
+        else if call.hasConnected { api.callEvent("started") }
+    }
+}
+// iOS не даёт доступа к звуку звонка — передаётся только факт звонка.
+// Этого достаточно: перевод новому получателю во время звонка → confirm.</code></pre></div>
+<div class="tp pre-wrap"><pre><code>// Приложение → ваш backend (с токеном сессии клиента) → NEXUS (с ключом банка)
+app.post("/mobile/call-event", requireClientSession, async (req, res) =&gt; {
+  const r = await fetch("https://itudron.ru/bank-api/v1/calls/events", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.NEXUS_KEY}`,
+               "Content-Type": "application/json" },
+    body: JSON.stringify({
+      client_id: req.client.id,          // из сессии, не из тела запроса
+      event: req.body.event,             // started | ended
+      source: "sdk",
+    }),
+  });
+  res.status(r.ok ? 204 : 502).end();
+});</code></pre></div>
+    </div>
+  </section>
+
+  <section id="operator">
+    <h2>Оператор связи и колл-центр</h2>
+    <div class="two">
+      <div class="card"><b>Оператор связи</b><p>Оператор знает, что клиенту звонят с номера, подменённого под номер банка, или с номера, который за час обзвонил сотни абонентов. Он отправляет <code>calls/events</code> с <code>source: "operator"</code> и риском по своим правилам. Содержание разговора не передаётся.</p></div>
+      <div class="card"><b>Колл-центр банка</b><p>Система речевой аналитики отправляет фразы клиента в <code>calls/transcript</code> с <code>speaker: "client"</code>. Фразы вроде «мне звонили из полиции, сказали перевести» поднимают риск, и оператор видит подсказку до того, как клиент уйдёт переводить.</p></div>
+    </div>
+  </section>
+
+  <section id="m-stop">
+    <h2>Стоп-лист реквизитов</h2>
+    <article class="method card">
+      <div class="mh"><span class="m get">GET</span><code>/v1/stoplist/check?value=…</code> <span class="m get">GET</span><code>/v1/stoplist</code> <span class="m post">POST</span><code>/v1/stoplist/reports</code> <span class="m post">POST</span><code>/v1/stoplist/{id}/decision</code></div>
+      <p>Счета, карты и телефоны мошенников. Источники: робот-приманка, звонки (<code>call_shield</code>), жалобы клиентов, решения банков. <b>Защита от ложных жалоб:</b> один источник даёт только статус «на проверке», и он сам по себе перевод не удерживает.</p>
+      <div class="life"><span class="tag warn">suspected</span><span>→ 2+ независимых источника →</span><span class="tag bad">corroborated</span><span>→ две подписи аналитиков →</span><span class="tag bad">confirmed</span><span>· ошибка →</span><span class="tag">revoked</span></div>
+      <div class="two">
+<pre><code class="req">POST /v1/stoplist/reports
+{ "value": "+7 747 210 33 18",
+  "source": "decoy",   // decoy | client_report | bank | partner | call_shield
+  "reporter_id": "client-77",
+  "comment": "Назвал номер роботу-приманке" }</code></pre>
+<pre><code class="req">POST /v1/stoplist/{id}/decision
+{ "decision": "confirm",       // confirm | revoke
+  "analyst_id": "an-petrova" }
+// второй аналитик (другой analyst_id) → confirmed</code></pre>
+      </div>
+    </article>
+  </section>
+
+  <section id="m-msg">
+    <h2>Проверка SMS и мессенджеров</h2>
+    <article class="method card">
+      <div class="mh"><span class="m post">POST</span><code>/v1/messages/check</code></div>
+      <p>Текст SMS, WhatsApp, Telegram на русском и казахском: предлог, давление, просьба кода или перевода, подозрительные ссылки и реквизиты (сверяются со стоп-листом). С <code>client_id</code> мошенническое сообщение повышает риск переводов клиента в ближайший час.</p>
+<pre><code class="req">{ "text": "Ваша карта заблокирована. Срочно переведите остаток на защищённый счёт KZ33 9KZT 0031 7702 4419",
+  "channel": "whatsapp", "client_id": "c-1042" }</code></pre>
+    </article>
+  </section>
+
+  <section id="m-inc">
+    <h2>Инциденты</h2>
+    <article class="method card">
+      <div class="mh"><span class="m get">GET</span><code>/v1/incidents?limit=50</code></div>
+      <p>Лента для аналитиков: удержанные переводы и звонки с высоким риском. То же приходит вебхуком <code>incident.created</code>.</p>
+    </article>
+  </section>
+
+  <section id="webhooks">
+    <h2>Вебхуки</h2>
+    <p>NEXUS сам отправляет POST в вашу систему, когда что-то происходит. Подписаться удобнее в кабинете; через API — так:</p>
+    <div class="two">
+<pre><code class="req">POST /v1/webhooks
+{ "url": "https://antifraud.yourbank.kz/nexus",
+  "events": ["transfer.held", "call.high_risk"] }
+
+POST /v1/webhooks/{id}/test     # тестовая доставка
+GET  /v1/webhooks/deliveries    # журнал доставок
+DELETE /v1/webhooks/{id}</code></pre>
+      <div class="codes">
+        <span><code>transfer.held</code> перевод удержан</span>
+        <span><code>transfer.confirm_required</code> нужно подтверждение</span>
+        <span><code>call.high_risk</code> клиент на опасном звонке</span>
+        <span><code>call.ended</code> опасный звонок закончился</span>
+        <span><code>incident.created</code> новый инцидент</span>
+        <span><code>stoplist.status_changed</code> статус реквизита изменился</span>
+        <span><code>*</code> все события</span>
+      </div>
+    </div>
+    <p>Адрес — только <code>https://</code> и только публичный (внутренние адреса не принимаются). Таймаут 5 секунд; ответ 2xx — доставлено.</p>
+  </section>
+
+  <section id="wh-verify">
+    <h2>Проверка подписи вебхука</h2>
+    <pre><code>X-Nexus-Event: transfer.held
+X-Nexus-Timestamp: 1764000000
+X-Nexus-Signature: hex(HMAC-SHA256(whsec_…, timestamp + "." + raw_body))</code></pre>
+    <div class="tabs" data-tabs>
+      <div class="tl"><button class="on">Node.js</button><button>Python</button><button>PHP</button></div>
+<div class="tp on pre-wrap"><pre><code>import crypto from "node:crypto";
+import express from "express";
+
+app.post("/nexus", express.raw({ type: "application/json" }), (req, res) =&gt; {
+  const ts = req.get("X-Nexus-Timestamp");
+  const expected = crypto.createHmac("sha256", process.env.NEXUS_WHSEC)
+    .update(`${ts}.${req.body}`).digest("hex");
+  const ok = crypto.timingSafeEqual(Buffer.from(expected),
+                                    Buffer.from(req.get("X-Nexus-Signature") || ""));
+  if (!ok || Math.abs(Date.now() / 1000 - ts) &gt; 300) return res.sendStatus(401);
+
+  const event = JSON.parse(req.body);
+  if (event.event === "transfer.held") createAnalystTask(event.data);
+  res.sendStatus(204);
+});</code></pre></div>
+<div class="tp pre-wrap"><pre><code>import hmac, hashlib, time
+from flask import request, abort
+
+@app.post("/nexus")
+def nexus_hook():
+    ts = request.headers.get("X-Nexus-Timestamp", "")
+    raw = request.get_data()
+    expected = hmac.new(WHSEC.encode(), ts.encode() + b"." + raw,
+                        hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, request.headers.get("X-Nexus-Signature", "")) \
+       or abs(time.time() - int(ts or 0)) &gt; 300:
+        abort(401)
+    event = request.get_json()
+    return "", 204</code></pre></div>
+<div class="tp pre-wrap"><pre><code>$raw = file_get_contents('php://input');
+$ts  = $_SERVER['HTTP_X_NEXUS_TIMESTAMP'] ?? '';
+$sig = $_SERVER['HTTP_X_NEXUS_SIGNATURE'] ?? '';
+$expected = hash_hmac('sha256', $ts . '.' . $raw, getenv('NEXUS_WHSEC'));
+if (!hash_equals($expected, $sig) || abs(time() - (int)$ts) > 300) {
+    http_response_code(401);
+    exit;
+}
+$event = json_decode($raw, true);
+http_response_code(204);</code></pre></div>
+    </div>
+  </section>
+
+  <section id="errors">
+    <h2>Ошибки</h2>
+    <p>Формат любой ошибки: <code>{"ok": false, "error": {"code": "…", "message": "…"}, "request_id": "req_…"}</code>. Сообщение — на русском и говорит, какое поле исправить.</p>
+    <div class="table">
+      <div class="tr th"><span>HTTP</span><span>error.code</span><span>Что значит</span></div>
+      <div class="tr"><span>401</span><code>missing_api_key · invalid_api_key · signature_required · stale_timestamp · bad_signature</code><span>Нет ключа, ключ отозван, нет или не совпала подпись</span></div>
+      <div class="tr"><span>422</span><code>missing_field · invalid_field · invalid_requisite · out_of_range</code><span>Ошибка во входных данных</span></div>
+      <div class="tr"><span>404</span><code>not_found</code><span>Нет такого метода или объекта</span></div>
+      <div class="tr"><span>413</span><code>payload_too_large</code><span>Тело запроса больше 64 КБ</span></div>
+      <div class="tr"><span>429</span><code>rate_limited</code><span>Превышен лимит — повторите через <code>Retry-After</code> секунд</span></div>
+      <div class="tr"><span>503</span><code>storage_unavailable</code><span>Временная ошибка — повторите с тем же <code>Idempotency-Key</code></span></div>
+    </div>
+  </section>
+
+  <section id="limits">
+    <h2>Лимиты</h2>
+    <div class="tbl-wrap"><table class="params">
+      <tr><th>Что</th><th>Лимит</th></tr>
+      <tr><td>Запросов в минуту на ключ</td><td>120 (тест и песочница); для боевого ключа — по договору. Заголовки <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>.</td></tr>
+      <tr><td>Размер тела запроса</td><td>64 КБ</td></tr>
+      <tr><td>Фраза транскрипта</td><td>1000 символов; история звонка — последние 4000 символов</td></tr>
+      <tr><td>Активных ключей на аккаунт</td><td>10</td></tr>
+      <tr><td>Хранение ответов по Idempotency-Key</td><td>24 часа</td></tr>
+    </table></div>
+  </section>
+
+  <section id="security">
+    <h2>Данные и безопасность</h2>
+    <div class="grid3">
+      <div class="card"><b>Минимум персональных данных</b><p>Нужен только ваш внутренний ID клиента — без ФИО и ИИН. Реквизиты в ответах маскируются.</p></div>
+      <div class="card"><b>Защищённый канал</b><p>Только HTTPS, HMAC-подпись боевых запросов, окно ±5 минут против повтора, лимиты на ключ, отзыв ключа в один клик.</p></div>
+      <div class="card"><b>Решение — за банком</b><p>NEXUS советует и объясняет причины. Пороги и обязательные удержания настраиваются под политику банка.</p></div>
+    </div>
+  </section>
+
+  <section id="golive">
+    <h2>Переход в боевой режим</h2>
+    <ol class="steps">
+      <li><b>Пилот в тени (30 дней).</b> Вызывайте <code>transfers/score</code> с тестовым или боевым ключом, но не применяйте решение — только записывайте.</li>
+      <li><b>Сверка.</b> Сравните решения NEXUS с подтверждённым мошенничеством: сколько поймано, сколько честных переводов задержано зря.</li>
+      <li><b>Боевой ключ.</b> Кабинет → «Ключи API» → «Создать» → окружение <span class="tag ok">live</span>. Включите подпись запросов.</li>
+      <li><b>Включение по группам клиентов.</b> Начните с 5% клиентов, затем расширяйте.</li>
+    </ol>
+  </section>
+
+  <section id="changelog">
+    <h2>История версий</h2>
+    <div class="list">
+      <div class="row"><div><div class="t">1.1.0 · ноябрь 2026</div><div class="s">Кабинет банка, свои ключи test/live, журнал запросов, <code>calls/transcript</code>, <code>calls/active</code>, тестовая доставка вебхуков, событие <code>call.ended</code>, источник звонка <code>source</code>.</div></div></div>
+      <div class="row"><div><div class="t">1.0.0 · ноябрь 2026</div><div class="s">Первый выпуск: оценка переводов, сигнал о звонке, стоп-лист, проверка сообщений, инциденты, вебхуки.</div></div></div>
+    </div>
+  </section>
+
+  <section id="try">
+    <h2>Песочница в браузере</h2>
+    <p class="sub">Запросы уходят в общую публичную песочницу с ключом <code>nx_test_sandbox_2026</code>. Свои тестовые данные — в <a href="console.html">кабинете</a>.</p>
+    <div class="console card">
+      <div class="presets" id="presets"></div>
+      <div class="req-line">
+        <select id="cMethod" aria-label="Метод"><option>POST</option><option>GET</option><option>DELETE</option></select>
+        <span class="base">/bank-api/v1</span><input id="cPath" aria-label="Адрес метода" value="/transfers/score">
+        <button class="btn primary" id="cSend" type="button">Отправить</button>
+      </div>
+      <div class="two">
+        <div><div class="lbl">Тело запроса (JSON)</div><textarea id="cBody" spellcheck="false" aria-label="Тело запроса"></textarea></div>
+        <div><div class="lbl">Ответ <span id="cStatus" class="status"></span></div><pre class="out" id="cOut">Нажмите «Отправить»</pre></div>
+      </div>
+      <details class="curl"><summary>Этот же запрос через curl</summary><pre id="cCurl"></pre></details>
+      <div class="row-end"><button class="btn sm" id="cReset" type="button">Сбросить данные песочницы</button></div>
+    </div>
+  </section>
+
+  <footer>
+    <p><b>NEXUS AI</b> — концепт команды для кейса «Инновации в банкинге и кибербезопасность». Данные в тестовых окружениях вымышленные.</p>
+    <p><a href="./">Главная</a> · <a href="console.html">Кабинет</a> · <a href="openapi.json">OpenAPI 3.0</a> · <a href="v1/health">Статус API</a> · <a href="https://htu.itudron.ru/">Сайт проекта</a></p>
+  </footer>
+</main>
+</div>
+<button class="btn primary docs-toc-btn" type="button" id="tocBtn">☰ Разделы</button>
+<script src="assets/site.js?v=1"></script>
+<script src="assets/bank-api.js?v=2"></script>
+</body>
+</html>

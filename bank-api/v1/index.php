@@ -7,11 +7,12 @@ define('NXB', 1);
 require __DIR__ . '/lib/risk.php';
 require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/engine.php';
+require __DIR__ . '/lib/platform.php';
 
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Headers: Authorization, Content-Type, Idempotency-Key, X-Nexus-Key, X-Nexus-Timestamp, X-Nexus-Signature');
+header('Access-Control-Allow-Headers: Authorization, Content-Type, Idempotency-Key, X-Nexus-Key, X-Nexus-Timestamp, X-Nexus-Signature, X-Nexus-Console, X-Nexus-Env');
 header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
 header('Access-Control-Expose-Headers: X-Request-Id, X-RateLimit-Limit, X-RateLimit-Remaining, Retry-After');
 
@@ -43,8 +44,24 @@ if ($route === '/health' || $route === '/') {
         'docs' => 'https://itudron.ru/bank-api/', 'openapi' => 'https://itudron.ru/bank-api/openapi.json']);
 }
 
+// кабинет банка (сессия по cookie)
+if (strpos($route, '/account/') === 0) {
+    nxp_routes($route, $method, $in);
+}
+
+$t0 = microtime(true);
 [$apiKey, $keyCfg] = nxa_auth($method, $path, $body);
 $env = (string)$keyCfg['env'];
+// журнал запросов для кабинета (запросы самого кабинета не пишем)
+if (empty($keyCfg['console'])) {
+    register_shutdown_function(function () use ($env, $method, $path, $apiKey, $t0, $in) {
+        $qs = preg_replace('/(^|&)route=[^&]*&?/', '$1', (string)($_SERVER['QUERY_STRING'] ?? ''));
+        nxp_log_request($env, ['id' => nxa_request_id(), 'at' => nxa_now(), 'method' => $method,
+            'path' => $path . ($qs !== '' ? '?' . $qs : ''),
+            'status' => http_response_code(), 'ms' => (int)round((microtime(true) - $t0) * 1000),
+            'key' => substr($apiKey, 0, 12) . '…' . substr($apiKey, -4), 'client_id' => is_array($in) ? substr((string)($in['client_id'] ?? ''), 0, 64) : '']);
+    });
+}
 nxa_rate($env, $apiKey);
 nxa_seed($env);
 header('X-Nexus-Environment: ' . $env);
@@ -76,14 +93,10 @@ if ($seg[0] === 'transfers' && count($seg) === 3 && $seg[2] === 'outcome' && $me
     $respond(nxa_transfer_outcome($env, $seg[1], $outcome, nxa_str($in, 'comment', 300)));
 }
 
-// POST /v1/calls/events — сигнал о звонке из приложения банка (детектор NEXUS работает на телефоне)
-if ($route === '/calls/events' && $method === 'POST') {
-    $client = nxa_str($in, 'client_id', 64, true);
-    $event = nxa_enum($in, 'event', ['started', 'risk_update', 'ended']);
-    $risk = nxa_int($in, 'risk_score', 0, 100, 0);
-    $scheme = nxa_str($in, 'scheme', 120);
+/* Обновить состояние звонка клиента; при переходе через порог 55 — сигнал call.high_risk и инцидент */
+$callUpdate = function (string $client, string $event, int $risk, string $scheme, string $source = 'app') use ($env): array {
     $prev = nxa_call_state($env, $client);
-    nxa_tx($env, 'calls', function (array &$d) use ($client, $event, $risk, $scheme) {
+    nxa_tx($env, 'calls', function (array &$d) use ($client, $event, $risk, $scheme, $source) {
         $c = $d[$client] ?? ['active' => false, 'since' => null, 'risk_score' => 0, 'scheme' => null];
         if ($event === 'started') {
             $c = ['active' => true, 'since' => nxa_now(), 'risk_score' => $risk, 'scheme' => $scheme ?: null];
@@ -97,6 +110,7 @@ if ($route === '/calls/events' && $method === 'POST') {
         } else {
             $c['active'] = false;
         }
+        $c['source'] = $source;
         $c['updated'] = nxa_now();
         $d[$client] = $c;
     });
@@ -105,9 +119,102 @@ if ($route === '/calls/events' && $method === 'POST') {
         nxa_emit($env, 'call.high_risk', ['client_id' => $client, 'risk_score' => $state['risk_score'], 'scheme' => $state['scheme']]);
         nxa_incident($env, 'call_high_risk', 'Клиент на звонке с высоким риском мошенничества', ['client_id' => $client, 'risk_score' => $state['risk_score'], 'scheme' => $state['scheme']]);
     }
-    $respond(['client_id' => $client, 'call' => $state, 'transfers_policy' => $state['active']
+    if ($event === 'ended' && $prev['active']) {
+        nxa_emit($env, 'call.ended', ['client_id' => $client, 'max_risk_score' => $prev['risk_score'], 'scheme' => $prev['scheme']]);
+    }
+    return $state;
+};
+$policy = function (array $state): string {
+    return $state['active']
         ? ($state['risk_score'] >= 55 ? 'Переводы новым получателям будут удерживаться до конца звонка' : 'Переводы будут требовать подтверждения вне звонка')
-        : 'Обычный режим']);
+        : 'Обычный режим';
+};
+
+// POST /v1/calls/events — сигнал о звонке из приложения банка, SDK, оператора связи или колл-центра
+if ($route === '/calls/events' && $method === 'POST') {
+    $client = nxa_str($in, 'client_id', 64, true);
+    $event = nxa_enum($in, 'event', ['started', 'risk_update', 'ended']);
+    $risk = nxa_int($in, 'risk_score', 0, 100, 0);
+    $scheme = nxa_str($in, 'scheme', 120);
+    $source = nxa_enum($in, 'source', ['app', 'sdk', 'operator', 'ivr', 'call_center'], 'app');
+    $state = $callUpdate($client, $event, $risk, $scheme, $source);
+    $respond(['client_id' => $client, 'call' => $state, 'transfers_policy' => $policy($state)]);
+}
+
+// POST /v1/calls/transcript — фрагменты речи звонка (распознанный текст). NEXUS сам считает риск,
+// а реквизиты, которые продиктовал мошенник, отправляет в стоп-лист (источник call_shield).
+if ($route === '/calls/transcript' && $method === 'POST') {
+    $client = nxa_str($in, 'client_id', 64, true);
+    $callId = nxa_str($in, 'call_id', 64) ?: 'call';
+    $speaker = nxa_enum($in, 'speaker', ['caller', 'client'], 'caller');
+    $text = nxa_str($in, 'text', 1000, true);
+    $tr = nxa_tx($env, 'transcripts', function (array &$d) use ($client, $callId, $speaker, $text) {
+        $t = $d[$client] ?? null;
+        if (!$t || $t['call_id'] !== $callId) {
+            $t = ['call_id' => $callId, 'started' => nxa_now(), 'caller' => '', 'turns' => 0, 'reported' => []];
+        }
+        if ($speaker === 'caller') {
+            $t['caller'] = mb_substr(trim($t['caller'] . ' ' . $text), -4000);
+        }
+        $t['turns']++;
+        $t['updated'] = nxa_now();
+        $d[$client] = $t;
+        if (count($d) > 500) {
+            $d = array_slice($d, -400, null, true);
+        }
+        return $t;
+    });
+    $res = $tr['caller'] !== '' ? scan_text($tr['caller']) : ['score' => 0, 'level' => 'safe', 'category' => null, 'reasons' => [], 'requisites' => [], 'advice' => []];
+    $prev = nxa_call_state($env, $client);
+    $risk = max((int)$res['score'], $prev['active'] ? (int)$prev['risk_score'] : 0);
+    $state = $callUpdate($client, $prev['active'] ? 'risk_update' : 'started', $risk, (string)($res['category'] ?? ''), 'transcript');
+    $STAGES = ['security' => 'Представился службой безопасности', 'block' => 'Пугает блокировкой', 'urgency' => 'Торопит',
+        'codes' => 'Просит код из SMS', 'safe_account' => 'Просит перевести на «безопасный счёт»', 'prize' => 'Обещает выигрыш или компенсацию'];
+    $stages = [];
+    foreach ($res['reasons'] as $r) {
+        if (isset($STAGES[$r['id'] ?? ''])) {
+            $stages[] = ['code' => $r['id'], 'title' => $STAGES[$r['id']]];
+        }
+    }
+    $reported = [];
+    if ($risk >= 55) {
+        foreach ($res['requisites'] ?? [] as $q) {
+            $k = $q['kind'] . ':' . $q['value'];
+            if (in_array($k, $tr['reported'], true)) {
+                continue;
+            }
+            [$r, $changed] = nxa_ioc_report($env, $q['kind'], $q['value'], 'call_shield', 'call-' . substr(nxp_hash($client . $callId), 0, 10), 'Продиктован во время звонка с высоким риском');
+            if ($changed) {
+                nxa_emit($env, 'stoplist.status_changed', nxa_ioc_public($r));
+            }
+            $reported[] = ['type' => $q['kind'], 'value_masked' => nxa_mask($q['kind'], $q['value']), 'stoplist_status' => $r['status'], 'id' => $r['id']];
+            nxa_tx($env, 'transcripts', function (array &$d) use ($client, $k) {
+                $d[$client]['reported'][] = $k;
+            });
+        }
+    }
+    $respond(['client_id' => $client, 'call_id' => $callId, 'risk_score' => $risk, 'level' => $res['level'], 'scheme' => $res['category'],
+        'stages' => $stages, 'signals' => array_map(function ($r) {
+            return ['weight' => $r['w'], 'title' => $r['why']];
+        }, array_slice($res['reasons'], 0, 6)),
+        'reported_requisites' => $reported, 'advice' => $res['advice'] ?? [],
+        'client_warning' => $risk >= 55 ? 'Положите трубку. Банк никогда не просит коды и не переводит деньги на «безопасный счёт».' : null,
+        'call' => $state, 'transfers_policy' => $policy($state)]);
+}
+
+// GET /v1/calls/active — клиенты, которые сейчас на звонке (экран аналитика)
+if ($route === '/calls/active' && $method === 'GET') {
+    $items = [];
+    foreach (nxa_read($env, 'calls') as $cid => $c) {
+        $st = nxa_call_state($env, (string)$cid);
+        if ($st['active']) {
+            $items[] = ['client_id' => (string)$cid, 'source' => $c['source'] ?? 'app'] + $st;
+        }
+    }
+    usort($items, function ($a, $b) {
+        return $b['risk_score'] <=> $a['risk_score'];
+    });
+    $respond(['items' => $items, 'total' => count($items)]);
 }
 
 // GET /v1/clients/{id}/call-state
@@ -223,7 +330,7 @@ if ($route === '/webhooks' && $method === 'POST') {
         $d[] = $hook;
         $d = array_slice($d, -20);
     });
-    $respond($hook + ['note' => $env === 'sandbox' ? 'Песочница: доставки не уходят наружу, а записываются в GET /v1/webhooks/deliveries' : 'Секрет показан один раз — сохраните его'], 201);
+    $respond($hook + ['note' => $env === 'sandbox' ? 'Публичная песочница: доставки не уходят наружу, а записываются в GET /v1/webhooks/deliveries' : 'Секрет показан один раз — сохраните его. Проверить доставку: POST /v1/webhooks/' . $hook['id'] . '/test'], 201);
 }
 if ($route === '/webhooks' && $method === 'GET') {
     $respond(['items' => array_map(function ($h) {
@@ -245,16 +352,31 @@ if ($seg[0] === 'webhooks' && count($seg) === 2 && $seg[1] !== 'deliveries' && $
     }
     $respond(['deleted' => $id]);
 }
+if ($seg[0] === 'webhooks' && count($seg) === 3 && $seg[2] === 'test' && $method === 'POST') {
+    $id = $seg[1];
+    $hook = null;
+    foreach (nxa_read($env, 'webhooks') as $h) {
+        if ($h['id'] === $id) {
+            $hook = $h;
+        }
+    }
+    if (!$hook) {
+        nxa_fail(404, 'not_found', 'Вебхук ' . $id . ' не найден');
+    }
+    nxa_emit($env, 'webhook.test', ['message' => 'Тестовое событие NEXUS: проверка подписи и доступности адреса', 'webhook_id' => $id], $id);
+    $last = nxa_read($env, 'deliveries')[0] ?? null;
+    $respond(['delivery' => $last]);
+}
 if ($route === '/webhooks/deliveries' && $method === 'GET') {
     $respond(['items' => array_slice(nxa_read($env, 'deliveries'), 0, max(1, min(100, (int)($_GET['limit'] ?? 20))))]);
 }
 
 // POST /v1/sandbox/reset — только песочница: вернуть демо-данные
 if ($route === '/sandbox/reset' && $method === 'POST') {
-    if ($env !== 'sandbox') {
-        nxa_fail(403, 'forbidden', 'Сброс доступен только в песочнице');
+    if ($env !== 'sandbox' && substr($env, -5) !== '-test') {
+        nxa_fail(403, 'forbidden', 'Сброс доступен только в тестовом окружении');
     }
-    foreach (['stoplist', 'transfers', 'calls', 'messages', 'incidents', 'webhooks', 'deliveries', 'idempotency'] as $t) {
+    foreach (['stoplist', 'transfers', 'calls', 'transcripts', 'messages', 'incidents', 'webhooks', 'deliveries', 'idempotency'] as $t) {
         @unlink(nxa_dir($env) . '/' . $t . '.json');
     }
     nxa_seed($env);

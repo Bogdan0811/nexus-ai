@@ -8,7 +8,7 @@ if (!defined('NXB')) {
     exit;
 }
 
-const NXA_VERSION = '1.0.0';
+const NXA_VERSION = '1.1.0';
 const NXA_MAX_BODY = 65536;          // 64 КБ на запрос
 const NXA_RATE_PER_MIN = 120;        // запросов в минуту на ключ
 const NXA_SIG_WINDOW = 300;          // подпись действительна ±5 минут
@@ -144,6 +144,18 @@ function nxa_header(string $name): string
    Подпись: X-Nexus-Timestamp (unix-секунды) и X-Nexus-Signature = hex(HMAC-SHA256(secret, ts.METHOD.path.body)). */
 function nxa_auth(string $method, string $path, string $body): array
 {
+    // кабинет банка: вошедший пользователь работает со своими окружениями без ключа
+    if (nxa_header('X-Nexus-Console') === '1' && isset($_COOKIE['nxs'])) {
+        $acc = nxp_session();
+        if (!$acc) {
+            nxa_fail(401, 'not_signed_in', 'Сессия кабинета истекла — войдите снова');
+        }
+        if ($method !== 'GET' && !nxp_same_origin()) {
+            nxa_fail(403, 'forbidden_origin', 'Запросы кабинета — только со страницы кабинета');
+        }
+        $mode = nxa_header('X-Nexus-Env') === 'live' ? 'live' : 'test';
+        return ['console:' . $acc['id'], ['env' => nxp_env_of($acc, $mode), 'name' => 'Кабинет', 'require_signature' => false, 'console' => true, 'mode' => $mode]];
+    }
     $key = nxa_header('X-Nexus-Key');
     $auth = nxa_header('Authorization');
     if ($key === '' && preg_match('/^Bearer\s+(\S+)$/i', $auth, $m)) {
@@ -153,10 +165,10 @@ function nxa_auth(string $method, string $path, string $body): array
         nxa_fail(401, 'missing_api_key', 'Нужен API-ключ: заголовок «Authorization: Bearer <ключ>»');
     }
     $keys = nxa_keys();
-    if (!isset($keys[$key])) {
-        nxa_fail(401, 'invalid_api_key', 'Неизвестный API-ключ');
+    $cfg = $keys[$key] ?? nxp_lookup_key($key);
+    if (!$cfg) {
+        nxa_fail(401, 'invalid_api_key', 'Неизвестный или отозванный API-ключ');
     }
-    $cfg = $keys[$key];
     $ts = nxa_header('X-Nexus-Timestamp');
     $sig = strtolower(nxa_header('X-Nexus-Signature'));
     if ($sig !== '' || !empty($cfg['require_signature'])) {

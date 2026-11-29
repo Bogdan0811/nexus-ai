@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NEXUS API">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex">
+<title>Кабинет банка — NEXUS Bank API</title>
+<meta name="theme-color" content="#050907">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/bank-api.css?v=3">
+<link rel="stylesheet" href="assets/portal.css?v=2">
+</head>
+<body class="app">
+<div class="aurora" aria-hidden="true"></div>
+
+<!-- вход / регистрация -->
+<div class="auth" id="auth" hidden>
+  <div class="box">
+    <a class="brand" href="./"><span class="logo">N</span><span><b>NEXUS</b> Bank API</span></a>
+    <div class="card">
+      <h1 id="authTitle">Вход в кабинет</h1>
+      <p class="sub" id="authSub">Ключи, вебхуки, журнал запросов и симулятор звонка</p>
+      <div class="seg2" role="tablist"><button type="button" data-auth="login" class="on">Вход</button><button type="button" data-auth="signup">Регистрация</button></div>
+      <form id="loginForm" autocomplete="on">
+        <div class="field"><label for="lEmail">Рабочая почта</label><input id="lEmail" name="email" type="email" autocomplete="username" required></div>
+        <div class="field"><label for="lPass">Пароль</label><input id="lPass" name="password" type="password" autocomplete="current-password" required></div>
+        <div class="form-err" id="loginErr" role="alert"></div>
+        <button class="btn primary full" type="submit">Войти</button>
+      </form>
+      <form id="signupForm" hidden autocomplete="on">
+        <div class="field"><label for="sOrg">Банк или организация</label><input id="sOrg" name="org" required maxlength="120" placeholder="АО «Пример Банк»"></div>
+        <div class="field"><label for="sName">Ваше имя</label><input id="sName" name="name" required maxlength="80" autocomplete="name"></div>
+        <div class="field"><label for="sEmail">Рабочая почта</label><input id="sEmail" name="email" type="email" required autocomplete="email"></div>
+        <div class="field"><label for="sPass">Пароль</label><input id="sPass" name="password" type="password" minlength="8" required autocomplete="new-password"><span class="hint">Не меньше 8 символов</span></div>
+        <div class="field"><label for="sBin">БИН (необязательно)</label><input id="sBin" name="bin" inputmode="numeric" maxlength="12" placeholder="12 цифр"></div>
+        <div class="form-err" id="signupErr" role="alert"></div>
+        <button class="btn primary full" type="submit">Создать аккаунт</button>
+        <p class="small muted" style="margin:12px 0 0;text-align:center">Сразу получите тестовое окружение с демо-данными и тестовый ключ.</p>
+      </form>
+    </div>
+    <p class="small muted" style="text-align:center;margin-top:14px"><a href="./">← На главную</a> · <a href="docs.html">Документация</a></p>
+  </div>
+</div>
+
+<!-- приложение -->
+<div class="shell" id="shell" hidden>
+  <nav class="side" aria-label="Разделы кабинета">
+    <a class="brand" href="./"><span class="logo">N</span><span><b>NEXUS</b> API</span></a>
+    <a class="nav" href="#overview" data-v="overview"><span class="ic">◎</span>Обзор</a>
+    <a class="nav" href="#keys" data-v="keys"><span class="ic">🔑</span>Ключи</a>
+    <a class="nav" href="#calls" data-v="calls"><span class="ic">📞</span>Звонки</a>
+    <a class="nav" href="#webhooks" data-v="webhooks"><span class="ic">🔔</span>Вебхуки</a>
+    <a class="nav" href="#logs" data-v="logs"><span class="ic">☰</span>Журнал</a>
+    <div class="g">Данные</div>
+    <a class="nav" href="#incidents" data-v="incidents"><span class="ic">⚑</span>Инциденты</a>
+    <a class="nav" href="#stoplist" data-v="stoplist"><span class="ic">⛔</span>Стоп-лист</a>
+    <a class="nav" href="#explorer" data-v="explorer"><span class="ic">⌘</span>Запросы</a>
+    <div class="g">Аккаунт</div>
+    <a class="nav" href="#settings" data-v="settings"><span class="ic">⚙</span>Настройки</a>
+    <a class="nav" href="docs.html" target="_blank" rel="noopener"><span class="ic">📘</span>Документация</a>
+    <div class="foot"><b id="sideOrg">—</b><span id="sideEmail"></span></div>
+  </nav>
+  <div>
+    <header class="appbar">
+      <h1 id="viewTitle">Обзор</h1>
+      <div class="envsw" role="group" aria-label="Окружение"><button type="button" data-env="test">Тест</button><button type="button" data-env="live">Боевое</button></div>
+    </header>
+    <div class="envbanner" id="envBanner"></div>
+    <div class="view" id="view"></div>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<script src="assets/site.js?v=1"></script>
+<script src="assets/console.js?v=2"></script>
+</body>
+</html>
