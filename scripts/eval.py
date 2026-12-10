@@ -423,6 +423,8 @@ def main():
                    ROOT / 'tests/fixtures/callguard-v3-ref.json')
         out['export'] = {'model': name, 'quantization': q['quantization']}
         (ROOT / 'reports/ml-eval.json').write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
+    from ml_eval_js import main as write_page_data
+    write_page_data()  # assets/data/ml-eval.js для results.html — те же числа, что в отчёте
 
 
 if __name__ == '__main__':

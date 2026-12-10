@@ -66,18 +66,25 @@
 <body>
 <header class="rn"><div class="rn-in">
   <a class="brand" href="index.html">NEXUS AI · Результаты</a>
-  <nav><a href="#model">Модель звонка</a><a href="#arena">Приманка</a><a href="#try">Попробовать</a><a href="#privacy">Приватность</a><a href="#external">Внешний тест</a><a href="#limits">Ограничения</a><a href="pilot.html">Пилот</a><a href="https://itudron.ru/bank-api/">Bank API</a></nav>
+  <nav><a href="#v3">Модель звонка</a><a href="#model">История v2</a><a href="#arena">Приманка</a><a href="#try">Попробовать</a><a href="#privacy">Приватность</a><a href="#external">Внешний тест</a><a href="#limits">Ограничения</a><a href="pilot.html">Пилот</a><a href="https://itudron.ru/bank-api/">Bank API</a></nav>
 </div></header>
 <div class="w">
   <section class="hero">
     <h1>Цифры, которые можно пересчитать прямо в этом браузере</h1>
-    <p>Две вещи, на которых держится NEXUS: <b>модель звонка CallGuard</b> предупреждает клиента до того, как у него попросят код или перевод, а <b>робот-приманка</b> выманивает у мошенника реквизит, который потом удерживает перевод следующей жертвы. Ниже — замеры обеих, с ошибками и слепыми пятнами. Данные синтетические, это не записи реальных разговоров.</p>
+    <p>Две вещи, на которых держится NEXUS: <b>модель звонка CallGuard</b> предупреждает клиента во время разговора, по тактикам давления, а <b>робот-приманка</b> выманивает у мошенника реквизит, который потом удерживает перевод следующей жертвы. Ниже — замеры обеих, с ошибками и слепыми пятнами. Данные синтетические, это не записи реальных разговоров.</p>
     <div class="big" id="big"></div>
   </section>
 
+  <section class="blk" id="v3">
+    <h2>Модель звонка в приложении: CallGuard v3</h2>
+    <p class="lead">Среднее двух моделей: хешированные n-граммы со смысловыми признаками и модель тактик давления (легенда, деньги, код, срочность, изоляция, удалённый доступ, страх, выгода — по каждой реплике). Текст переводится в каноническую латиницу, поэтому кириллица, казахский и транслит попадают в одни признаки. Веса в int8, 322 КБ, работает в браузере без сети и выдаёт оценку после каждой реплики; тот же код — в Bank API на PHP. Модель и порог выбраны только по кросс-валидации на обучающих шаблонах, до взгляда на проверочные наборы.</p>
+    <div class="card"><div class="scroll"><table class="t" id="tV3"></table></div>
+      <p class="small muted mt">Все числа этой таблицы — из <code>reports/ml-eval.json</code>, их пересчитывает <code>python scripts/eval.py</code>. «v2» — прежняя модель приложения: она обучалась на шаблонах, которые есть в тесте, поэтому её числа на тесте завышены. Внешний набор — 120 звонков, которые писал не наш автор; v3 на нём не обучалась и порог по нему не подбирался, но после прогона v1 мы дорабатывали генератор, поэтому это уже не полностью «слепая» проверка. В скобках — 95% доверительный интервал Уилсона; интервалы v2 и v3 пересекаются, разница — тенденция, а не доказанное улучшение. Честный минус v3: тревога в среднем звучит позже, доля звонков с тревогой до просьбы кода ниже, чем у v2.</p></div>
+  </section>
+
   <section class="blk" id="model">
-    <h2>Модель звонка CallGuard</h2>
-    <p class="lead">Логистическая регрессия на 16 384 хешированных n-граммах и 32 смысловых признаках («представился банком», «просит код», «безопасный счёт», «никому не говорите»…). Текст переводится в каноническую латиницу, поэтому кириллица, казахский и транслит попадают в одни признаки. Модель весит 24 КБ, работает на телефоне без сети и выдаёт оценку после каждой реплики. В Bank API работает тот же код на PHP, расхождение с обучающим Python — меньше 10⁻⁶.</p>
+    <h2>История: модель v2 (была в приложении до 10.12.2026)</h2>
+    <p class="lead">Разбор по схемам, языкам и итерациям ниже — для прежней модели v2. Логистическая регрессия на 16 384 хешированных n-граммах и 32 смысловых признаках («представился банком», «просит код», «безопасный счёт», «никому не говорите»…). Текст переводится в каноническую латиницу, поэтому кириллица, казахский и транслит попадают в одни признаки. Модель весит 24 КБ, работает на телефоне без сети и выдаёт оценку после каждой реплики. В Bank API работает тот же код на PHP, расхождение с обучающим Python — меньше 10⁻⁶.</p>
     <div class="card"><div class="scroll"><table class="t" id="tMain"></table></div>
       <p class="small muted mt">Тревога звонка засчитывается, если сработал движок хотя бы на одной реплике. «До просьбы» — тревога прозвучала раньше первой реплики с просьбой кода, доступа к телефону, данных карты или перевода. В скобках — 95% доверительный интервал Уилсона.</p></div>
     <div class="g2 mt">
@@ -97,7 +104,7 @@
     <div class="card mt" id="external"><div class="card-h"><h3>Внешний слепой тест: звонки, которые писали не мы</h3></div>
       <p class="small muted">Отдельный автор, не видевший ни корпуса, ни правил, ни модели, написал 120 звонков (60 мошеннических, 60 трудных честных: настоящий банк, участковый, ЦОН, курьер, коллектор) по 27 публичным описаниям схем — МВД, НБРК, АРРФР, банки, новости. 23 схемы, RU/KZ/смешанный/транслит. Модель v1 прогнали один раз, без дообучения и подбора порога. Потом исправили слабые места на <b>своём</b> генераторе и прогнали v2 — для v2 этот тест уже не слепой. <a href="assets/data/external-set.json">Набор целиком</a>.</p>
       <div class="scroll"><table class="t" id="tExt"></table></div>
-      <div class="g2 mt"><div><h4 class="small muted">По схемам (v2, правила + модель)</h4><div class="scroll"><table class="t" id="tExtK"></table></div></div>
+      <div class="g2 mt"><div><h4 class="small muted">По схемам (прежняя модель v2, правила + модель)</h4><div class="scroll"><table class="t" id="tExtK"></table></div></div>
       <div><h4 class="small muted">Ошибки v2 — все</h4><div class="scroll" style="max-height:420px;overflow:auto"><table class="t" id="tExtE"></table></div></div></div></div>
   </section>
 
@@ -127,7 +134,7 @@
   <section class="blk" id="privacy">
     <h2>Приватность и право</h2>
     <ul class="lim">
-      <li><b>Звонок не покидает телефон.</b> Модель CallGuard (24 КБ) работает на устройстве без интернета. В банк уходит только уровень риска, без записи и текста разговора.</li>
+      <li><b>Звонок не покидает телефон.</b> Модель CallGuard работает на устройстве без интернета. В банк уходит только уровень риска, без записи и текста разговора.</li>
       <li><b>Банки обмениваются только хэшами.</b> В сеть NEXUS попадает HMAC-SHA256 реквизита и псевдоним участника. Счета, клиенты и комментарии остаются в своём банке.</li>
       <li><b>Удержание опирается на закон.</b> Закон РК «О платежах и платёжных системах», ст. 25-1 «Антифрод-центр», п. 3-1 (<a href="https://adilet.zan.kz/rus/docs/Z1600000011" target="_blank" rel="noopener">проверено на adilet.zan.kz</a> 10.12.2026): при признаках мошенничества банк приостанавливает исполнение указания или блокирует сумму перевода на срок не более пяти рабочих дней и сообщает клиенту причины и основания; если мошенничество не подтвердилось, перевод проводится. Сведения о таких платежах уходят в Антифрод-центр Нацбанка, обмен идёт в реальном времени и без согласия клиента (п. 10–11); Правила центра — постановление Правления НБРК от 25.08.2025 № 54 (ред. от 10.06.2026 № 58), меры — не позднее 1 часа после сигнала центра. Важно для банка: по п. 7 банк, проведший перевод получателю, который уже был в базе центра, возмещает клиенту деньги. Операторы связи по ст. 15-4 Закона «О связи» сообщают центру номера мошеннических звонков.</li>
       <li><b>Решение за человеком.</b> Один источник только просит подтверждение клиента; удержание — от двух независимых банков; окончательный статус счёта — подписи двух аналитиков.</li>
@@ -146,7 +153,8 @@
       <li><b>Что нужно для пилота:</b> 1–2 тысячи обезличенных расшифровок звонков-обращений пострадавших и столько же обычных звонков колл-центра, свежий holdout, замер в фиксированной доле ложных тревог 0,1%.</li>
     </ul>
     <h3 class="mt">Как воспроизвести</h3>
-<pre class="cmd">python tools/gen_calls.py      # корпус: assets/data/call-corpus.js (сид 2026)
+<pre class="cmd">python scripts/eval.py         # модель v3 и все сравнения: reports/ml-eval.md, данные этой страницы
+python tools/gen_calls.py      # корпус: assets/data/call-corpus.js (сид 2026)
 python tools/run_rules.py      # словарные правила NEXUS в headless-браузере
 python tools/train_model.py    # обучение, порог по CV «новая схема», метрики, экспорт JS/PHP
 python tools/parity_js.py      # сверка JS-порта с Python
@@ -163,16 +171,18 @@ python tools/run_arena.py      # приманка против 500 ботов</p
 <script src="assets/data/callguard-v3.js?v=20261210c"></script>
 <script src="assets/js/callguard.js?v=20261210c"></script>
 <script src="assets/data/callguard-report.js?v=20261210c"></script>
+<script src="assets/data/ml-eval.js?v=20261210e"></script>
 <script>
 (function () {
   'use strict';
   const R = window.NX_CALLGUARD_REPORT;
+  const E = window.NX_ML_EVAL;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pct = (x, d) => (x * 100).toFixed(d == null ? 0 : d).replace('.', ',') + '%';
   function wilson(k, n) { if (!n) return [0, 0]; const z = 1.96, p = k / n, d = 1 + z * z / n, c = p + z * z / (2 * n), m = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [(c - m) / d, (c + m) / d]; }
   const ci = (k, n) => { const w = wilson(k, n); return ' <span class="muted small">(' + pct(w[0]) + '–' + pct(w[1]) + ')</span>'; };
-  const ENG = { rules: 'Словарные правила NEXUS (было)', ml: 'Модель CallGuard', ens: 'Правила + модель (в продукте)' };
+  const ENG = { rules: 'Словарные правила NEXUS', ml: 'Модель CallGuard v2', ens: 'Правила + модель v2' };
   const KIND = { fake_bank_support: '«Служба безопасности банка»', fake_police: 'Лжеполиция / КНБ', relative_in_trouble: '«Родственник в беде»', remote_access: 'Удалённый доступ', drop_recruitment: 'Вербовка дропа', gov_service: '«Налоговая / ЦОН»', seller_prepay: 'Предоплата продавцу', bank_real: 'Настоящий банк', family: 'Семья', service: 'Сервис, такси, ЖКХ', employer: 'Работодатель' };
   const NEW = ['drop_recruitment', 'gov_service', 'seller_prepay'];
   const LANG = { ru: 'Русский', kz: 'Казахский', mix: 'Смешанный RU+KZ', translit: 'Транслит' };
@@ -234,12 +244,29 @@ python tools/run_arena.py      # приманка против 500 ботов</p
     $('#tryOut').innerHTML = sc.map((s, i) => '<div class="ln"><div class="p ' + (s.alert ? 'bad' : s.risk >= 40 ? 'wa' : 'ok') + '">' + s.risk + '%</div><div>' + esc(lines[i]) + (s.why.length ? '<div class="why">' + (s.alert ? 'Тревога · ' : '') + esc(s.why.join(', ')) + '</div>' : '') + '</div></div>').join('');
   }
 
+  const SPL = { test: 'Тест: новые шаблоны тех же схем', holdout: 'Holdout: другой стиль и схемы', external: 'Внешний набор: 120 звонков писали не мы' };
+  const MOD = { rules: 'Только правила', v2: 'v2 + правила (было)', v3: 'v3 + правила (сейчас)' };
+  const ci2 = (c) => ' <span class="muted small">(' + pct(c[0]) + '–' + pct(c[1]) + ')</span>';
+  function renderV3() {
+    if (!E) return;
+    let h = '<tr><th>Набор</th><th>Движок</th><th>Поймано мошенничества</th><th>Ложные тревоги</th><th>Тревога до просьбы кода</th><th>Средняя реплика тревоги</th></tr>';
+    ['external', 'holdout', 'test'].forEach((s) => {
+      ['rules', 'v2', 'v3'].forEach((m, i) => {
+        const x = E.results[s][m];
+        h += '<tr' + (m === 'v3' ? ' class="hl"' : '') + '><td>' + (i ? '' : '<b>' + esc(SPL[s]) + '</b><br><span class="muted small">' + x.scam + ' мошеннических, ' + x.honest + ' честных</span>') + '</td><td>' + MOD[m] +
+          '</td><td>' + x.tp + ' из ' + x.scam + ' · ' + pct(x.recall) + ci2(x.recall_ci95) + '</td><td>' + x.fp + ' из ' + x.honest + ' · ' + pct(x.fpr) + ci2(x.fpr_ci95) +
+          '</td><td>' + pct(x.before_code) + '</td><td>' + (x.mean_alert_line == null ? '—' : x.mean_alert_line.toFixed(1).replace('.', ',')) + '</td></tr>';
+      });
+    });
+    $('#tV3').innerHTML = h;
+  }
+
   function renderBig() {
-    const H = R && R.splits.holdout.metrics;
+    const X3 = E && E.results.external.v3, H3 = E && E.results.holdout.v3, HR = E && E.results.holdout.rules;
     $('#big').innerHTML =
-      (H ? '<div class="card"><div class="v ok">' + pct(H.ens.recall) + '</div><div class="l">мошеннических звонков поймано на нашем holdout</div><div class="s">при ' + pct(H.ens.fpr) + ' ложных тревог; новые схемы и стиль. Одни правила ловили ' + pct(H.rules.recall) + '</div></div>' +
-      (R.external ? '<div class="card"><div class="v ok">' + pct(R.external.metrics.ens.recall) + '</div><div class="l">поймано на внешнем тесте: 120 звонков писали не мы</div><div class="s">ложных тревог ' + pct(R.external.metrics.ens.fpr) + '; 27 публичных источников о реальных схемах в Казахстане. <a href="#external">Подробно и все ошибки</a></div></div>' : '') +
-      '<div class="card"><div class="v ok">' + pct(H.ens.before_code) + '</div><div class="l">звонков: тревога до просьбы кода или перевода</div><div class="s">у словарных правил — ' + pct(H.rules.before_code) + '. Предупредить надо до того, как клиент что-то сделал</div></div>' : '') +
+      (X3 ? '<div class="card"><div class="v ok">' + X3.tp + ' из ' + X3.scam + '</div><div class="l">мошеннических звонков поймано на внешнем наборе: 120 звонков писали не мы</div><div class="s">ложных тревог — ' + X3.fp + ' из ' + X3.honest + ' честных звонков; модель v3 + правила</div></div>' : '') +
+      (H3 ? '<div class="card"><div class="v ok">' + pct(H3.recall) + '</div><div class="l">поймано на holdout: другой стиль и схемы</div><div class="s">при ' + pct(H3.fpr) + ' ложных тревог; одни правила — ' + pct(HR.recall) + '</div></div>' : '') +
+      (X3 ? '<div class="card"><div class="v ok">' + X3.mean_alert_line.toFixed(1).replace('.', ',') + '</div><div class="l">реплика мошенника, на которой в среднем звучит тревога</div><div class="s">внешний набор; до просьбы кода — в ' + pct(X3.before_code) + ' звонков, это слабое место</div></div>' : '') +
       (A ? '<div class="card"><div class="v ok">' + pct(A.rate, 1) + '</div><div class="l">мошенников продиктовали реквизит роботу</div><div class="s">' + A.accs + ' реквизитов в стоп-лист из ' + A.n + ' разговоров, утечек — ' + A.leaks + '</div></div>' : '');
   }
 
@@ -249,12 +276,14 @@ python tools/run_arena.py      # приманка против 500 ботов</p
     let h = '<tr><th>Модель</th><th>Поймано мошенничества</th><th>Ложные тревоги</th><th>Тревога до просьбы кода</th></tr>';
     const row = (name, m, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + name + '</td><td>' + pct(m.recall, 1) + ci(m.tp, m.scam) + '</td><td>' + pct(m.fpr, 1) + ci(m.fp, m.honest) + '</td><td>' + pct(m.before_code) + '</td></tr>';
     if (V) { h += row('v1, слепой прогон · только правила', V.metrics.rules); h += row('v1, слепой прогон · правила + модель', V.metrics.ens); }
-    h += row('v2 · правила + модель (сейчас в продукте)', X.metrics.ens, 'hl');
+    h += row('v2 · правила + модель (было в приложении)', X.metrics.ens);
+    if (E) { const m = E.results.external.v3; h += row('v3 · правила + модель (сейчас в приложении)', m, 'hl'); }
     $('#tExt').innerHTML = h;
     const S = X.by_scheme;
     $('#tExtK').innerHTML = '<tr><th>Схема</th><th>Поймано</th></tr>' + Object.keys(S).sort((a, b) => S[a].hit / S[a].scam - S[b].hit / S[b].scam).map((k) => '<tr><td>' + esc(k.replace(/_/g, ' ')) + '</td><td class="' + (S[k].hit === S[k].scam ? 'ok' : S[k].hit ? 'wa' : 'bad') + '">' + S[k].hit + ' из ' + S[k].scam + '</td></tr>').join('');
     $('#tExtE').innerHTML = '<tr><th>Звонок</th><th>Ошибка</th></tr>' + X.errors.map((e) => '<tr><td style="white-space:normal;text-align:left"><span class="muted small">' + esc(e.id + ' · ' + e.scheme.replace(/_/g, ' ') + ' · ' + e.lang) + '</span><br>' + esc(e.lines.join(' / ')) + '</td><td class="' + (e.label ? 'bad' : 'wa') + '">' + (e.label ? 'пропуск' : 'ложная') + '<br><span class="muted small">p=' + e.maxp + '</span></td></tr>').join('');
   }
+  try { renderV3(); } catch (e) { console.error(e); }
   try { renderModel(); } catch (e) { console.error(e); }
   try { renderExternal(); } catch (e) { console.error(e); }
   try { renderArena(); } catch (e) { console.error(e); }
