@@ -1,7 +1,7 @@
 /* СОБРАНО из src/client/ командой `npm run build` — не редактировать вручную. */
 "use strict";
 (() => {
-  // src/client/main.js
+  // src/client/base.js
   var NX = window.NX;
   var $ = (s, r) => (r || document).querySelector(s);
   var $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -126,6 +126,9 @@
     const src = (ioc.sources && ioc.sources.length ? ioc.sources : [ioc.source]).filter(Boolean).map(srcLabel).join(", ");
     return '<div class="notice ' + (suspected ? "" : "warn") + ' mt">Реквизит в стоп-листе NEXUS: <b>' + esc(ioc.label || NX.iocs.label(ioc.status)) + "</b> · источник: " + esc(src) + (ioc.firstSeen ? " · получен " + esc(sinceClock(ioc.firstSeen)) : "") + (suspected ? "<br>Один источник: сам по себе реквизит перевод не удерживает — только усиленная проверка (защита от отравления стоп-листа). Удержать может другое правило, например активный звонок." : "") + "</div>";
   }
+  var MOM = { name: "Гульнара Сапарова", short: "Гульнара", age: 63, label: "Гульнара С., 63" };
+
+  // src/client/main.js
   var SECTIONS = {
     home: { t: "Главная", sub: "Счёт и защита в одном месте" },
     call: { t: "Звонок", sub: "NEXUS слушает звонящего и предупреждает до просьбы кода" },
@@ -351,7 +354,6 @@
     const f = $("#assistantFab");
     if (f) f.classList.toggle("hidden", shown("banker"));
   }
-  var MOM = { name: "Гульнара Сапарова", short: "Гульнара", age: 63, label: "Гульнара С., 63" };
   var persona = "self";
   var personaBase = null;
   function applyPersona() {
