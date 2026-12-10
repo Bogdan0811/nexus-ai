@@ -3,7 +3,8 @@
 import { $, B, F, KEYS, NX, PAL, cnt, dispAcc, esc, saveB } from './state.js';
 import { active, current, factorText } from './ioc.js';
 import { closeBtn, liveState, renderAlerts, renderKpis, renderLive } from './overview.js';
-import { bmodal, clientFromState, logCycle, openIncident, renderIncidents, renderTc, tcAdd, tcResolve } from './main.js';
+import { bmodal } from './monitor.js';
+import { clientFromState, logCycle, openIncident, renderIncidents, renderTc, tcAdd, tcResolve } from './main.js';
 
 /* ================= ФИНАНСОВАЯ КОНСТИТУЦИЯ КЛИЕНТА ================= */
 // Персональные правила защиты от манипуляций, которые клиент установил сам (NX.Constitution в кабинете).
