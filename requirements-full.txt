@@ -1,0 +1,7 @@
+# Полный прогон python scripts/eval.py: + энкодер multilingual-e5-small (ONNX) и прогон JS приложения в headless-браузере
+-r requirements.txt
+onnxruntime==1.32.0
+tokenizers==0.23.3
+huggingface_hub==2.6.0
+# tools/eval_external.py и tools/run_baselines.py
+playwright

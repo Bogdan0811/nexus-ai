@@ -1,10 +1,5 @@
-# Python-зависимости для обучения и оценки моделей (scripts/eval.py, tools/*.py). Приложению они не нужны.
+# Python-зависимости для обучения, оценки и тестов модели звонка (scripts/, tools/, tests/py). Приложению они не нужны.
 numpy==2.5.5
 scipy==1.18.1
 scikit-learn==1.10.0
-# энкодер multilingual-e5-small (ONNX) для сравнения в scripts/eval.py: tools/embed_lines.py
-onnxruntime==1.32.0
-tokenizers==0.23.3
-huggingface_hub==2.6.0
-# tools/eval_external.py и tools/run_baselines.py гоняют JS приложения в headless-браузере
-playwright
+pytest==9.0.2
