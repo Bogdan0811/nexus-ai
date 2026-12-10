@@ -3,7 +3,7 @@ import { $, FL, NO_INJECT, clamp, MQ, isMobile, waitFor, toast, errToast, PHONE_
 import { S } from './state.js';
 import { checkScene } from './bus.js';
 import { enterStep, applyLayout } from './nav.js';
-import { onKey } from './main.js';
+import { onKey } from './input.js';
 
 /* ---------------- iframe ---------------- */
 const FR = {
