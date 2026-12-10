@@ -12,275 +12,11 @@
    Все данные синтетические. Инновации в банкинге и кибербезопасность · концепт команды, не продукт банка-организатора.
    ===================================================================== */
 'use strict'; // модули и так строгие; директива сохраняет строгий режим в собранном IIFE
-import { $, $$, DEMO, EMBED, EXTRA_ICONS, FLAGS, FULL, LLM_TIMEOUT, LVL_COLOR, MOM, NX, S, catFallback, esc, factorList, hashStr, initials, iocHitChip, iocNotice, iocStatusBadge, levelIcon, maskAcc, reasonList, safeIocs, setHtml, setText, sinceClock, sleep, srcLabel, toggleHidden, wDot, withTimeout } from './base.js';
+import { $, $$, EMBED, EXTRA_ICONS, FLAGS, FULL, LLM_TIMEOUT, LVL_COLOR, MOM, NX, S, catFallback, esc, factorList, hashStr, initials, iocHitChip, iocNotice, iocStatusBadge, levelIcon, maskAcc, reasonList, safeIocs, setHtml, setText, sinceClock, sleep, srcLabel, toggleHidden, wDot, withTimeout } from './base.js';
+import { Consent, applyPersona, consentBox, consentGate, consentPending, persona, personaBase, renderPersonaChrome, setPersona } from './persona.js';
+import { VIEWS, VIEW_ALIAS, applyLayout, current, go, initAssistant, onSecNav, refreshAll, shown, wrapSafeDeal } from './nav.js';
 
-
-/* ================= НАВИГАЦИЯ: 5 разделов поверх старых видов =================
-   Разделы: Главная · Звонок · Платежи · Правила · Помощь. Каждый режим (старый id вида) показывает
-   один или несколько блоков #view-*. Старые адреса (#transfer, #deal, #leak …) и Stage.goto(...)
-   идут через ту же таблицу MODES, поэтому RPC сцены не меняются. */
-const SECTIONS = {
-  home: { t: 'Главная', sub: 'Счёт и защита в одном месте' },
-  call: { t: 'Звонок', sub: 'NEXUS слушает звонящего и предупреждает до просьбы кода' },
-  pay: { t: 'Платежи', sub: 'Перевод, покупка у частного лица и проверка сообщений' },
-  rules: { t: 'Правила', sub: 'Ваши правила действуют, даже когда вас торопят по телефону' },
-  help: { t: 'Помощь', sub: 'Если что-то пошло не так — действуйте отсюда' },
-};
-const HELP_VIEWS = ['helpsos', 'recover', 'security', 'helpmore'];
-const MODES = {
-  overview: { sec: 'home', views: ['overview'] },
-  finance: { sec: 'home', views: ['finance'], t: 'Финансы', sub: 'Аналитика расходов (вне основного демо)' },
-  shield: { sec: 'call', views: ['shield'] },
-  decoy: { sec: 'call', views: ['decoy'], t: 'Робот-приманка', sub: 'Мошенник говорит с роботом банка, а не с вами' },
-  transfer: { sec: 'pay', views: ['transfer'], tab: 'transfer' },
-  deal: { sec: 'pay', views: ['transfer'], tab: 'deal' },
-  scam: { sec: 'pay', views: ['scam'], tab: 'scam' },
-  constitution: { sec: 'rules', views: ['constitution'], tab: 'constitution' },
-  credit: { sec: 'rules', views: ['credit'], tab: 'credit' },
-  family: { sec: 'rules', views: ['family'], tab: 'family' },
-  leak: { sec: 'rules', views: ['leak'], tab: 'leak' },
-  recover: { sec: 'help', views: HELP_VIEWS },
-  security: { sec: 'help', views: HELP_VIEWS, focus: 'view-security' },
-  banker: { sec: 'help', views: ['banker'], t: 'Спросить NEXUS', sub: 'Почему NEXUS так решил и что делать дальше' },
-  voice: { sec: 'help', views: ['voice'], t: 'Голос: эксперимент', sub: 'Признаки синтеза речи — не доказательство мошенничества' },
-};
-const SEC_TABS = {
-  pay: [['transfer', 'Перевод'], ['deal', 'Покупка у частного лица'], ['scam', 'Проверить сообщение']],
-  rules: [['constitution', 'Правила'], ['credit', 'Кредиты'], ['family', 'Близкие'], ['leak', 'Карты']],
-};
-// finance и голос — только с ?full=1
-const FULL_ONLY = { finance: 'overview', voice: 'recover' };
-// старые и короткие адреса → режим
-const VIEW_ALIAS = { home: 'overview', call: 'shield', pay: 'transfer', payments: 'transfer', rules: 'constitution', credits: 'credit', cards: 'leak', help: 'recover', sos: 'recover', score: 'security', ask: 'banker' };
-const VIEWS = MODES; // совместимость: проверки «есть ли такой вид»
-let current = 'overview';
-let shownViews = ['overview'];
-let inited = false;
-const shown = (v) => shownViews.indexOf(v) >= 0 || current === v;
-function modeOf(view) {
-  let v = VIEW_ALIAS[view] || view;
-  if (!MODES[v]) v = 'overview';
-  if (FULL_ONLY[v] && !FULL) v = FULL_ONLY[v];
-  return v;
-}
-function renderSecNav() {
-  const el = $('#secNav'); if (!el) return;
-  const m = MODES[current];
-  let tabs = SEC_TABS[m.sec];
-  // на сцене (?embed=1) «Покупка у частного лица» видна только когда сцена её включила
-  if (tabs && m.sec === 'pay' && EMBED && m.tab !== 'deal') tabs = tabs.filter((t) => t[0] !== 'deal');
-  if (!tabs) { el.classList.add('hidden'); el.innerHTML = ''; return; }
-  el.classList.remove('hidden');
-  const active = m.sec === 'pay' && m.tab !== 'scam' ? (NX.SafeDeal && NX.SafeDeal.mode && NX.SafeDeal.mode() === 'deal' ? 'deal' : 'transfer') : m.tab;
-  if (m.sec === 'pay' && current !== 'scam') current = active;
-  const html = NX.ui && NX.ui.seg ? NX.ui.seg(tabs.map((t) => ({ id: t[0], label: t[1] })), active, { label: SECTIONS[m.sec].t })
-    : '<div class="seg">' + tabs.map((t) => '<button type="button" data-seg="' + t[0] + '"' + (t[0] === active ? ' class="on"' : '') + '>' + esc(t[1]) + '</button>').join('') + '</div>';
-  if (el.innerHTML !== html) el.innerHTML = html;
-}
-function go(view) {
-  const mode = modeOf(view);
-  const m = MODES[mode];
-  current = mode;
-  shownViews = m.views.slice();
-  $$('.view').forEach((v) => v.classList.toggle('active', shownViews.indexOf(v.id.replace(/^view-/, '')) >= 0));
-  document.body.setAttribute('data-sec', m.sec);
-  $$('.nav-btn[data-sec]').forEach((b) => { const on = b.dataset.sec === m.sec; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  setText('#viewTitle', m.t || SECTIONS[m.sec].t);
-  setText('#viewSub', m.sub || SECTIONS[m.sec].sub);
-  // «Платежи → Перевод» — обычный перевод; «Покупка» — безопасная сделка (safe-deal.js)
-  if (NX.SafeDeal && typeof NX.SafeDeal.setMode === 'function' && (mode === 'transfer' || mode === 'deal')) {
-    try { sdSetMode(mode === 'deal' ? 'deal' : 'normal'); } catch (e) { console.error('[client] SafeDeal.setMode', e); }
-  }
-  renderSecNav();
-  setTimeout(() => safe('secnav', renderSecNav), 0); // safe-deal.js может сразу после go() включить «Покупку»
-  const hash = view === 'deal' ? 'deal' : mode;
-  try { if (window.location.hash !== '#' + hash) window.history.replaceState(null, '', '#' + hash); } catch (e) { /* ignore */ }
-  if (NX.closeSidebar) NX.closeSidebar();
-  try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
-  render(mode);
-  updateFab();
-  if (m.focus) setTimeout(() => { const f = document.getElementById(m.focus); if (f && f.scrollIntoView) { try { f.scrollIntoView({ block: 'start' }); } catch (e) { /* ignore */ } } }, 30);
-  if (mode === 'banker' && !EMBED) setTimeout(() => { const ci = $('#chatInput'); if (ci) ci.focus(); }, 50);
-  if (mode === 'shield') maybeAskConsentOnEntry();
-  return mode;
-}
-// обёртка над NX.SafeDeal.setMode: переключатель «Перевод | Покупка» в #secNav остаётся в согласии с модулем
-let sdRawSetMode = null;
-function sdSetMode(m) { const f = sdRawSetMode || (NX.SafeDeal && NX.SafeDeal.setMode); return f ? f(m) : 'normal'; }
-function wrapSafeDeal() {
-  const SD = NX.SafeDeal;
-  if (!SD || typeof SD.setMode !== 'function' || SD.setMode._nx) return;
-  sdRawSetMode = SD.setMode;
-  const w = function (m) {
-    const r = sdRawSetMode(m);
-    if (MODES[current] && MODES[current].sec === 'pay' && current !== 'scam') {
-      current = r === 'deal' ? 'deal' : 'transfer'; renderSecNav();
-      // адрес следует за режимом: после перезагрузки #deal снова откроет «Покупку»
-      try { if (window.location.hash !== '#' + current) window.history.replaceState(null, '', '#' + current); } catch (e) { /* ignore */ }
-    }
-    return r;
-  };
-  w._nx = true;
-  SD.setMode = w;
-}
-function onSecNav(e) {
-  const b = e.target && e.target.closest ? e.target.closest('#secNav [data-seg]') : null;
-  if (!b) return;
-  e.preventDefault();
-  go(b.getAttribute('data-seg'));
-}
-
-function render(mode) {
-  const map = { overview: renderOverview, transfer: renderTransfer, security: renderSecurity, family: renderFamily, constitution: renderConstitution, recover: renderRecover,
-    leak: () => { if (NX.LeakRadar) NX.LeakRadar.renderClient($('#view-leak')); }, helpsos: mountEmergency,
-    credit: () => { if (NX.CreditLock) NX.CreditLock.renderClient($('#view-credit')); } };
-  if (FULL) map.finance = renderFinance;
-  const views = (MODES[mode] && MODES[mode].views) || [mode];
-  views.forEach((v) => { try { if (map[v]) map[v](); } catch (e) { console.error('[client] render ' + v, e); } });
-  renderCorePill();
-  try { renderCxChrome(); } catch (e) { console.error('[client] constitution chrome', e); }
-}
-function refreshAll() { render(current); }
-
-function applyLayout() {
-  // одна вкладка банка вместо новой на каждый клик
-  $$('a[href^="bank.html"]').forEach((a) => { if (!a.target || a.target === '_blank') a.target = 'nexus_bank'; });
-  // демо-кнопки — только с ?demo=1 (сцена вызывает NX.Stage.runDemoCore)
-  const demoBtn = $('#demoBtn');
-  if (demoBtn) {
-    if (DEMO) demoBtn.onclick = () => { if (NX.closeSidebar) NX.closeSidebar(); runDemo(); };
-    else demoBtn.classList.add('hidden');
-  }
-  $$('[data-demo-run]').forEach((b) => { if (DEMO) b.onclick = () => runDemo(); else b.classList.add('hidden'); });
-  // шапка: «демо-данные» (поповер «Что работает в прототипе») и SOS
-  const ht = $('#honestyTagMount');
-  if (ht && NX.ui && typeof NX.ui.honestyTag === 'function') ht.innerHTML = NX.ui.honestyTag('демо-данные');
-  const sos = $('#sosBtn');
-  if (sos) sos.onclick = () => {
-    go('recover');
-    setTimeout(() => { const m = $('#emergencyMount'); const b = m && m.querySelector('button'); if (m && m.scrollIntoView) { try { m.scrollIntoView({ block: 'start' }); } catch (e) { /* ignore */ } } if (b) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }, 40);
-  };
-}
-
-/* ---------- плавающий ассистент (AI-банкир) ---------- */
-// AI-банкир вынесен из главного сценария в «Дополнительные модули»: плавающей кнопки больше нет
-// (если её вернут в разметку — она продолжит работать)
-function initAssistant() {
-  const fab = $('#assistantFab');
-  if (!fab) return;
-  fab.onclick = () => go('banker');
-  updateFab();
-}
-function updateFab() { const f = $('#assistantFab'); if (f) f.classList.toggle('hidden', shown('banker')); }
-let persona = 'self';
-let personaBase = null; // сохранённые имя/короткое имя владельца кабинета
-function applyPersona() {
-  const u = S() && S().user;
-  if (!u || persona !== 'mom') return;
-  if (u.name !== MOM.name) { personaBase = { name: u.name, short: u.short }; u.name = MOM.name; u.short = MOM.short; }
-}
-function restorePersona() {
-  const u = S() && S().user;
-  if (u && personaBase && u.name === MOM.name) { u.name = personaBase.name; u.short = personaBase.short; }
-  personaBase = null;
-}
-function renderPersonaChrome() {
-  const u = S().user;
-  const av = $('#avatar');
-  if (av) { av.textContent = initials(u.name); av.title = persona === 'mom' ? MOM.label : u.name; }
-  const sub = $('.sidebar .brand-sub');
-  if (sub) sub.textContent = persona === 'mom' ? 'Кабинет клиента · ' + MOM.label : 'Кабинет клиента';
-  try { document.title = 'NEXUS AI — Кабинет клиента' + (persona === 'mom' ? ' · ' + MOM.short : ''); } catch (e) { /* ignore */ }
-  if (document.body) document.body.classList.toggle('nx-persona-mom', persona === 'mom');
-}
-function setPersona(p, silent) {
-  const next = p === 'mom' ? 'mom' : 'self';
-  if (next !== persona) {
-    if (next === 'mom') { persona = 'mom'; applyPersona(); } else { restorePersona(); persona = 'self'; }
-    if (!silent) NX.bus.emit('persona', { persona, client: S().user.name });
-  }
-  // доверенное лицо и сообщение по умолчанию в конституции зависят от персоны
-  try { if (NX.Constitution && typeof NX.Constitution.setPersona === 'function') NX.Constitution.setPersona(persona); } catch (e) { console.error('[client] constitution.setPersona', e); }
-  renderPersonaChrome();
-  if (inited) refreshAll();
-  return persona;
-}
-
-/* ================= СОГЛАСИЕ НА АНАЛИЗ ЗВОНКА ================= */
-const CONSENT_KEY = (NX && NX.KEYS && NX.KEYS.consent) || 'nexus_ai_consent';
-const CONSENT_ASKED = 'nexus_ai_consent_asked';
-let memConsent = false;
-let consentPending = null;
-let consentBox = null; // открытое окно согласия (если есть)
-const Consent = {
-  has() { let v = null; try { v = window.localStorage.getItem(CONSENT_KEY); } catch (e) { v = null; } return !!v || memConsent; },
-  grant(by) {
-    memConsent = true;
-    try { window.localStorage.setItem(CONSENT_KEY, '1'); } catch (e) { /* ignore */ }
-    NX.bus.emit('consent', { granted: true, by: by || 'client' });
-    // согласие дано (сценой, автопилотом или кнопкой) — открытое окно согласия закрывается, ожидающий ask() получает true
-    if (consentPending && consentBox && consentBox.isConnected) { try { NX.closeModal(); } catch (e) { /* ignore */ } }
-    if (shown('security')) renderSecurity();
-    return true;
-  },
-  revoke() {
-    memConsent = false;
-    try { window.localStorage.removeItem(CONSENT_KEY); } catch (e) { /* ignore */ }
-    try { if (NX.Shield && typeof NX.Shield.stop === 'function') NX.Shield.stop('Анализ звонка выключен'); } catch (e) { /* ignore */ }
-    NX.bus.emit('consent', { granted: false });
-    if (shown('security')) renderSecurity();
-    return false;
-  },
-  // Promise<boolean>: показывает экран согласия (один раз на запрос)
-  ask() {
-    if (Consent.has()) return Promise.resolve(true);
-    if (consentPending) return consentPending;
-    try { window.sessionStorage.setItem(CONSENT_ASKED, '1'); } catch (e) { /* ignore */ }
-    consentPending = new Promise((resolve) => {
-      let granted = false;
-      const box = NX.modal('<div class="row gap-s"><span style="color:var(--accent-ink)">' + NX.icon('shieldCheck', '', 28) + '</span><h3>Защита звонка: согласие на анализ разговора</h3></div>' +
-        '<p class="small muted mt-s">NEXUS распознаёт сценарий мошенника по речи звонящего и предупреждает до просьбы кода.</p>' +
-        '<ul class="reasons mt">' +
-        '<li><span class="ri">' + NX.icon('info', '', 14) + '</span><span>В прототипе речь распознаёт облачный сервис браузера (Web Speech API в Chrome / Edge). В продукте — распознавание на устройстве.</span></li>' +
-        '<li><span class="ri">' + NX.icon('lock', '', 14) + '</span><span>Аудио не сохраняется, текст разговора не уходит в банк.</span></li>' +
-        '<li><span class="ri">' + NX.icon('building', '', 14) + '</span><span>В банк передаются только индекс риска и реквизиты, которые назвал звонящий.</span></li>' +
-        '<li><span class="ri">' + NX.icon('reset', '', 14) + '</span><span>Анализ можно выключить в любой момент в разделе «Помощь → Проверка защиты».</span></li>' +
-        '</ul><div class="row wrap mt" style="justify-content:flex-end"><button class="btn" type="button" data-close>Не сейчас</button><button class="btn primary" type="button" data-consent-yes>Согласен, включить защиту</button></div>',
-        { onClose: () => { consentPending = null; consentBox = null; resolve(granted || Consent.has()); } });
-      consentBox = box || null;
-      const yes = box && box.querySelector('[data-consent-yes]');
-      if (yes) yes.onclick = () => {
-        granted = true;
-        Consent.grant('client'); // закрывает окно согласия
-        NX.toast('Защита звонка включена', 'Анализ звонка разрешён — выключить можно в «Безопасности»', 'ok');
-        if (box.isConnected) NX.closeModal();
-      };
-    });
-    return consentPending;
-  },
-  require(fn) {
-    if (Consent.has()) { if (typeof fn === 'function') fn(); return Promise.resolve(true); }
-    return Consent.ask().then((ok) => { if (ok && typeof fn === 'function') fn(); return ok; });
-  },
-};
-// кнопки микрофона без согласия сначала показывают экран согласия
-const CONSENT_GATED = '#shieldMic, [data-needs-consent]';
-function consentGate(e) {
-  const t = e.target;
-  const b = t && t.closest ? t.closest(CONSENT_GATED) : null;
-  if (!b || b.disabled || Consent.has()) return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-  Consent.ask().then((ok) => { if (ok && b.isConnected && !b.disabled) b.click(); });
-}
-function maybeAskConsentOnEntry() {
-  if (EMBED) return; // на сцене (?embed=1) согласие даёт ведущий или автопилот — окно не перекрывает телефон
-  if (Consent.has()) return;
-  let asked = false;
-  try { asked = !!window.sessionStorage.getItem(CONSENT_ASKED); } catch (e) { asked = false; }
-  if (asked) return;
-  setTimeout(() => { if (shown('shield') && !Consent.has() && !(NX.isModalOpen && NX.isModalOpen())) Consent.ask(); }, 200);
-}
+export let inited = false;
 
 /* ================= ОБЩИЕ ЭЛЕМЕНТЫ ================= */
 function txRow(t) {
@@ -315,7 +51,7 @@ function eventItem(e, old) {
   const sty = (old ? 'animation:none;' : '') + (e.manual || e.resolved ? 'opacity:.75' : '');
   return '<div class="tl-item ' + sev + '"' + (sty ? ' style="' + sty + '"' : '') + '><div class="row between"><div class="t">' + esc(e.title) + tag + '</div><span class="tiny muted">' + NX.ago(e.ts) + '</span></div><div class="s">' + esc(e.source) + ' · ' + esc(e.details || '') + '</div></div>';
 }
-function renderCorePill() {
+export function renderCorePill() {
   const a = NX.Core.assess();
   const pill = $('#corePillText'), d = $('#corePill .dot');
   if (pill) pill.textContent = a.score >= 60 ? 'атака · индекс ' + a.score : a.score >= 30 ? 'внимание · индекс ' + a.score : 'угроз нет';
@@ -357,7 +93,7 @@ function renderHomeStatus() {
     : '<button type="button" class="status-go" data-goto="' + esc(s.link.goto || 'overview') + '">' + esc(s.link.text) + ' →</button>') : '';
   cxSetStable(el, '<div class="status-line ' + kind + '" role="status"><span class="status-dot" aria-hidden="true"></span><span class="status-t">' + esc(s.text) + '</span>' + link + '</div>');
 }
-function renderOverview() {
+export function renderOverview() {
   const st = S();
   setText('#balance', NX.fmt(st.user.balance));
   setText('#cardNum', st.user.card);
@@ -1300,7 +1036,7 @@ function trInput() {
     purpose: ($('#trPurpose') || { value: '' }).value, onCall: cb ? cb.checked : callActive, thirdParty: th ? th.checked : false,
   };
 }
-function renderTransfer() {
+export function renderTransfer() {
   setText('#trBalance', NX.fmt(S().user.balance));
   renderHints();
   updateRisk();
@@ -1717,7 +1453,7 @@ function releaseHeld(txId, inp, r) {
 }
 
 /* ================= ФИНАНСЫ (только ?full=1) ================= */
-function renderFinance() {
+export function renderFinance() {
   const f = NX.finance();
   const st = S();
   const delta = f.spendPrev30 ? Math.round((f.spend30 / f.spendPrev30 - 1) * 100) : 0;
@@ -1956,7 +1692,7 @@ function onSecClick(e) {
   const b = e.target && e.target.closest ? e.target.closest('[data-sec-all]') : null;
   if (b) enableRecommended();
 }
-function renderSecurity() {
+export function renderSecurity() {
   const st = S();
   renderSecScore();
   safe('device check', () => runDeviceCheck(true));
@@ -2038,7 +1774,7 @@ function guardianPush(p) {
   if (shown('family')) renderFamily();
   return payload;
 }
-function renderFamily() {
+export function renderFamily() {
   const st = S();
   let head = '';
   if (persona === 'mom') {
@@ -2381,7 +2117,7 @@ function renderWhyNow(inp, r, d) {
 /* ================= МЕНЯ ОБМАНУЛИ — ЗАБЛОКИРОВАТЬ ВСЁ + «МЕНЯ ОБМАНУЛИ» (rescue.js) ================= */
 // rescue.js сам монтирует #emergencyMount, [data-emergency-mount] и #view-recover; здесь — страховка порядка
 // загрузки и честное поведение, если модуль не загрузился
-function mountEmergency() {
+export function mountEmergency() {
   const E = NX.Emergency && typeof NX.Emergency.mount === 'function' ? NX.Emergency : null;
   ['#emergencyMount', '#emergencyTop'].forEach((sel) => {
     const el = $(sel); if (!el) return;
@@ -2410,7 +2146,7 @@ function emergencyActivate(actions) {
   refreshAll();
   return { actions: a, at };
 }
-function renderRecover() {
+export function renderRecover() {
   const el = $('#view-recover'); if (!el) return;
   const SR = NX.SafeReturn;
   if (SR && typeof SR.render === 'function') {
@@ -2737,7 +2473,7 @@ function cxEnterProtectiveManual() {
 }
 
 /* ---------- шапка, обзор, бейдж, плашка ---------- */
-function renderCxChrome() {
+export function renderCxChrome() {
   const s = cxGet();
   const ov = $('#constOverview');
   if (ov) {
@@ -2823,7 +2559,7 @@ function cxSetStable(el, html) {
   CX_KEYS.set(el, k);
   return true;
 }
-function renderConstitution() {
+export function renderConstitution() {
   const s = cxGet();
   const doc = $('#cxDoc'); if (!doc) return;
   const parts = ['#cxPending', '#cxArticles', '#cxNl', '#cxHistory', '#cxCrash', '#cxAnchor', '#cxGuardian', '#cxPlans', '#cxProtectCard'];
@@ -3484,7 +3220,7 @@ function smsPopup(text, from) {
   setTimeout(() => { el.style.transition = '0.4s'; el.style.opacity = '0'; setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 400); }, 5200);
 }
 // Реалистичная ATO: SMS → ссылка → новое устройство → перевод со сбережений на карту → попытка поднять лимит → удержание до перевода
-function runDemo() {
+export function runDemo() {
   if (demoRunning && NX.isModalOpen && NX.isModalOpen()) return false;
   clearDemoTimers();
   demoRunning = true;
@@ -3788,7 +3524,7 @@ function bindChrome() {
   const dc = $('#devCheckBtn'); if (dc) dc.onclick = () => runDeviceCheck(false);
   const ks = $('#killSessions'); if (ks) ks.onclick = () => { const n = killOtherSessions(); NX.toast('Готово', n ? 'Завершено: ' + NX.countOf(n, ['сеанс', 'сеанса', 'сеансов']) : 'Других недоверенных сеансов нет', 'ok'); };
 }
-function safe(name, fn) { try { fn(); } catch (e) { console.error('[client] ' + name, e); } }
+export function safe(name, fn) { try { fn(); } catch (e) { console.error('[client] ' + name, e); } }
 
 /* ================= «ЗВОНИТ НАСТОЯЩИЙ БАНК» =================
    bank.js → bus 'bank_call' {client, callId, employeeId, topic, ts, ttl}. Отметка хранится в состоянии кабинета

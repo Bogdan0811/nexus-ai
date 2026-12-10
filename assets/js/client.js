@@ -128,7 +128,7 @@
   }
   var MOM = { name: "Гульнара Сапарова", short: "Гульнара", age: 63, label: "Гульнара С., 63" };
 
-  // src/client/main.js
+  // src/client/nav.js
   var SECTIONS = {
     home: { t: "Главная", sub: "Счёт и защита в одном месте" },
     call: { t: "Звонок", sub: "NEXUS слушает звонящего и предупреждает до просьбы кода" },
@@ -163,7 +163,6 @@
   var VIEWS = MODES;
   var current = "overview";
   var shownViews = ["overview"];
-  var inited = false;
   var shown = (v) => shownViews.indexOf(v) >= 0 || current === v;
   function modeOf(view) {
     let v = VIEW_ALIAS[view] || view;
@@ -354,6 +353,8 @@
     const f = $("#assistantFab");
     if (f) f.classList.toggle("hidden", shown("banker"));
   }
+
+  // src/client/persona.js
   var persona = "self";
   var personaBase = null;
   function applyPersona() {
@@ -519,6 +520,9 @@
       if (shown("shield") && !Consent.has() && !(NX.isModalOpen && NX.isModalOpen())) Consent.ask();
     }, 200);
   }
+
+  // src/client/main.js
+  var inited = false;
   function txRow(t) {
     const c = NX.CATEGORIES[t.category] || { color: catFallback() };
     const ic = NX.iconFor ? NX.iconFor(t.category, { amount: t.amount, size: 20 }) : NX.icon(c.icon || "card", "", 20);
