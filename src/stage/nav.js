@@ -6,7 +6,8 @@ import { runCall, renderPush, trustAnswer } from './call.js';
 import { setRibbon, openDecoy, closeDecoy, startJudgeAuto } from './decoy.js';
 import { runBank, runSecond } from './bank.js';
 import { runAnchor } from './ato.js';
-import { runFusion, showRecover, runVerified, renderResult, renderMetrics, refreshDynamicSlides, renderSlides } from './main.js';
+import { runFusion, showRecover, runVerified } from './fusion.js';
+import { renderResult, renderMetrics, refreshDynamicSlides, renderSlides } from './main.js';
 
 /* ---------------- навигация по шагам ---------------- */
 function goStep(n, sub, o) {

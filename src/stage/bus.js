@@ -6,7 +6,8 @@ import { goStep } from './nav.js';
 import { onShieldAlert, onManipUpdate, onGuardianPush, trustAnswer } from './call.js';
 import { closeDecoy, stopJudgeAuto, updateJudgeUi, onIocExternal, onIocReceived, onIocUpdate } from './decoy.js';
 import { onConstChange, onGuardianRequest, onProtective, onAttackStep } from './ato.js';
-import { onEmergencyBus, onSafeReturnCase, onBankCall, renderResult, cancelAuto } from './main.js';
+import { onEmergencyBus, onSafeReturnCase, onBankCall } from './fusion.js';
+import { renderResult, cancelAuto } from './main.js';
 
 /* ---------------- шина ---------------- */
 function onBus(msg, local) {
