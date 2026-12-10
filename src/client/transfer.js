@@ -4,7 +4,9 @@ import { $, $$, NX, S, esc, factorList, iocNotice, levelIcon, maskAcc, safeIocs,
 import { shown } from './nav.js';
 import { renderCorePill } from './home.js';
 import { openWhy, rememberWhy, whySnapshot } from './banker.js';
-import { CX, TC, anchorLineHtml, bankFactors, bindGuardianBlock, cxArt, cxGet, cxGuardian, cxHits, cxHitsHtml, cxIsProtHit, cxProtective, cxRequestGuardian, cxSchedule, cxSetStable, cxTry, dnaFor, dnaProfile, emergencyActive, guardianBlockHtml, hh, nameAcc, renderTc, syncCxCall, tcRound, tcText, tcWard, whyNowFor } from './main.js';
+import { TC, renderTc, tcRound, tcText, tcWard } from './family.js';
+import { dnaFor, dnaProfile, emergencyActive, hh, whyNowFor } from './dna.js';
+import { CX, anchorLineHtml, bankFactors, bindGuardianBlock, cxArt, cxGet, cxGuardian, cxHits, cxHitsHtml, cxIsProtHit, cxProtective, cxRequestGuardian, cxSchedule, cxSetStable, cxTry, guardianBlockHtml, nameAcc, syncCxCall } from './main.js';
 
 
 /* ================= ПЕРЕВОД / SMART ANTI-FRAUD ================= */

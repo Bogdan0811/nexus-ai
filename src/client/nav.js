@@ -3,7 +3,10 @@ import { $, $$, DEMO, EMBED, FULL, NX, esc, setText } from './base.js';
 import { maybeAskConsentOnEntry } from './persona.js';
 import { renderCorePill, renderFinance, renderOverview } from './home.js';
 import { renderTransfer } from './transfer.js';
-import { mountEmergency, renderConstitution, renderCxChrome, renderFamily, renderRecover, renderSecurity, runDemo, safe } from './main.js';
+import { renderSecurity } from './security.js';
+import { renderFamily } from './family.js';
+import { mountEmergency, renderRecover } from './dna.js';
+import { renderConstitution, renderCxChrome, runDemo, safe } from './main.js';
 
 
 /* ================= НАВИГАЦИЯ: 5 разделов поверх старых видов =================

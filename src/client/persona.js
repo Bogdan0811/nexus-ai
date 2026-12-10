@@ -1,7 +1,8 @@
 // Персона (mom — клиентка, которой звонят) и согласие на анализ звонка (NX.Consent).
 import { $, EMBED, MOM, NX, S, initials } from './base.js';
 import { refreshAll, shown } from './nav.js';
-import { inited, renderSecurity } from './main.js';
+import { renderSecurity } from './security.js';
+import { inited } from './main.js';
 
 export let persona = 'self';
 export let personaBase = null; // сохранённые имя/короткое имя владельца кабинета

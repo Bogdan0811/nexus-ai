@@ -1,7 +1,10 @@
 // Общие элементы (строка операции, лента событий, индикатор ядра), «Главная» и «Финансы» (только ?full=1).
 import { $, $$, FULL, NX, S, catFallback, esc, setHtml, setText } from './base.js';
 import { callActive } from './transfer.js';
-import { cxGet, cxSetStable, emergencyActive, protection, renderEmergencyChrome, renderTcBadge } from './main.js';
+import { protection } from './security.js';
+import { renderTcBadge } from './family.js';
+import { emergencyActive, renderEmergencyChrome } from './dna.js';
+import { cxGet, cxSetStable } from './main.js';
 
 
 /* ================= ОБЩИЕ ЭЛЕМЕНТЫ ================= */

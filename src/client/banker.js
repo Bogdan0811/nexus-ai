@@ -6,7 +6,8 @@ import { go } from './nav.js';
 import { renderCorePill } from './home.js';
 import { lastScan, runTextScan, startDecoy, switchScamTab } from './scam.js';
 import { DEC_VIEW, callActive, prefillTransfer } from './transfer.js';
-import { bankFactors, cxHitsHtml, killOtherSessions, protection, setCardBlocked } from './main.js';
+import { killOtherSessions, protection, setCardBlocked } from './security.js';
+import { bankFactors, cxHitsHtml } from './main.js';
 
 
 /* ================= AI-БАНКИР ================= */
