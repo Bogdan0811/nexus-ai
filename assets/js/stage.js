@@ -80,337 +80,6 @@
     });
   }
 
-  // src/stage/call.js
-  var CODE_RE = /(^|[^а-яё])(код|кода|коды|смс|пароль)|sms/i;
-  function runCall() {
-    if (!bothReady()) {
-      setState("Ждём загрузку кабинета и панели банка…", "warn");
-      waitFor(bothReady, 8e3).then((ok) => {
-        if (ok) runCall();
-        else setState("Экраны не загрузились — нажмите R", "bad");
-      });
-      return;
-    }
-    S.ran[1] = true;
-    markUsed();
-    call("client", "Stage.setPersona", ["mom"], { quiet: true });
-    call("client", "Stage.goto", ["shield"]);
-    call("bank", "BankStage.go", ["overview"], { quiet: true });
-    if (!has("client", "Shield.runDemo")) {
-      setState("Защита звонка недоступна в кабинете — переходите к шагу 2", "bad");
-      renderStepCard();
-      return;
-    }
-    const start = () => {
-      if (S.call.poll) clearInterval(S.call.poll);
-      S.call = freshCall();
-      S.call.started = true;
-      S.call.t0 = Date.now();
-      S.metrics.tta = null;
-      S.metrics.lead = null;
-      S.metrics.stagesAtAlert = null;
-      S.metrics.stagesOf = null;
-      S.metrics.stagesSrc = "";
-      S.manip = freshManip();
-      call("client", "Shield.runDemo");
-      renderStepCard();
-      setState("Идёт демо-звонок · детектор манипуляций разбирает речь звонящего…", "");
-      S.call.poll = setInterval(pollCall, 200);
-      if (S.manipPoll) clearInterval(S.manipPoll);
-      S.manipPoll = setInterval(manipTick, 500);
-      renderResult();
-    };
-    const cnx = fnx("client");
-    const consent = cnx && cnx.Consent;
-    let hasConsent = true;
-    try {
-      hasConsent = !consent || typeof consent.has !== "function" || consent.has();
-    } catch (e) {
-      hasConsent = true;
-    }
-    if (hasConsent) return start();
-    if (S.auto) {
-      call("client", "Stage.consent", [true], { quiet: true });
-      call("client", "closeModal", [], { quiet: true });
-      toast("Согласие на анализ звонка", "В автопилоте согласие дано ведущим (демо)", "info", "shieldCheck");
-      return start();
-    }
-    if (typeof consent.require !== "function") return start();
-    S.call.consentWait = true;
-    renderStepCard();
-    setState("В телефоне — экран согласия на анализ звонка. Нажмите «Согласен, включить защиту».", "warn");
-    try {
-      consent.require(start).then((ok) => {
-        if (!ok) setState("Согласие не дано — анализ звонка не запущен. Space — спросить ещё раз.", "warn");
-      });
-    } catch (e) {
-      start();
-    }
-    return void 0;
-  }
-  function pollCall() {
-    const c = S.call;
-    const d = fdoc("client");
-    if (!d) return;
-    const lines = d.querySelectorAll("#transcript .tline.s");
-    let finals = 0;
-    for (let i = 0; i < lines.length; i++) {
-      const el = lines[i];
-      const interim = el.classList.contains("interim");
-      if (!interim) finals++;
-      if (!c.codeAt) {
-        const who = el.querySelector(".who");
-        let t = el.textContent || "";
-        if (who) t = t.slice((who.textContent || "").length);
-        if (CODE_RE.test(t)) {
-          c.codeAt = Date.now();
-          c.codePhrase = interim ? finals + 1 : finals;
-          computeLead();
-          renderResult();
-          renderMetrics();
-        }
-      }
-    }
-    c.finals = finals;
-    const pcard = d.querySelector(".phone-card");
-    const live = !!(pcard && pcard.classList.contains("live"));
-    if (Date.now() - c.t0 > 2500 && !live || Date.now() - c.t0 > 9e4) {
-      clearInterval(c.poll);
-      c.poll = null;
-      c.ended = true;
-      c.total = finals;
-      manipTick();
-      if (S.manipPoll) {
-        clearInterval(S.manipPoll);
-        S.manipPoll = null;
-      }
-      if (c.alertAt) setState("Звонок завершён. Тревога " + (S.metrics.lead != null && S.metrics.lead > 0 ? "за " + secTxt(S.metrics.lead) + " до просьбы кода" : "зафиксирована") + ". Space — номер-ловушка.", "ok", 1);
-      else setState("Звонок завершён без тревоги. Space — повторить.", "warn", 1);
-      renderStepCard();
-      renderResult();
-      renderMetrics();
-    }
-  }
-  function computeLead() {
-    const c = S.call;
-    if (c.alertAt && c.codeAt) S.metrics.lead = c.codeAt - c.alertAt;
-  }
-  function onShieldAlert(p) {
-    const c = S.call;
-    if (!c || c.alertAt) return;
-    c.alertAt = Date.now();
-    c.score = p.score != null ? Math.round(Number(p.score) || 0) : null;
-    c.category = String(p.category || "");
-    const d = fdoc("client");
-    if (d) {
-      const lines = d.querySelectorAll("#transcript .tline.s");
-      let finals = 0, interim = false;
-      for (let i = 0; i < lines.length; i++) {
-        if (lines[i].classList.contains("interim")) interim = true;
-        else finals++;
-      }
-      c.phrase = interim ? finals + 1 : Math.max(1, finals);
-    }
-    if (c.t0) S.metrics.tta = c.alertAt - c.t0;
-    computeLead();
-    manipTick();
-    captureStagesAtAlert();
-    setState("Тревога: индекс риска " + (c.score != null ? c.score : "—") + (c.phrase ? " на фразе " + c.phrase : "") + (S.metrics.stagesAtAlert != null ? " · " + NX.countOf(S.metrics.stagesAtAlert, ["стадия", "стадии", "стадий"]) + " манипуляции" : "") + ". Айгерим получает пуш.", "bad", 1);
-    renderStepCard();
-    renderResult();
-    renderMetrics();
-  }
-  var STAGE_RU = { authority: "Имитация авторитета", fear: "Манипуляция страхом", urgency: "Искусственная срочность", isolation: "Изоляция жертвы", access: "Попытка получить доступ", app: "Просьба открыть банковское приложение", money: "Перевод денег" };
-  function stageLabel(id) {
-    try {
-      const st = NX.Manip && NX.Manip.STAGES || [];
-      const f = st.find((x) => x.id === id);
-      if (f && f.label) return String(f.label);
-    } catch (e) {
-    }
-    return STAGE_RU[id] || String(id || "");
-  }
-  function normManip(p) {
-    if (!p || typeof p !== "object") return null;
-    const stages = (Array.isArray(p.stages) ? p.stages : []).filter(Boolean).map((s) => typeof s === "string" ? { id: s, label: stageLabel(s), quote: "", line: null } : { id: String(s.id || ""), label: String(s.label || stageLabel(s.id)), quote: String(s.quote || ""), line: s.line != null ? Number(s.line) : null });
-    const at = p.attackType && typeof p.attackType === "object" ? p.attackType : null;
-    const sc = p.scenario && typeof p.scenario === "object" ? p.scenario : null;
-    const pr = p.pressure && typeof p.pressure === "object" ? p.pressure : null;
-    const nx = p.next && typeof p.next === "object" && p.next.label ? p.next : null;
-    return {
-      attackType: at && (at.label || at.en) ? { id: String(at.id || ""), label: String(at.label || at.en), en: String(at.en || "") } : null,
-      stages,
-      pressure: pr ? { level: String(pr.level || ""), score: Math.round(Number(pr.score) || 0) } : null,
-      scenario: sc ? { template: String(sc.template || ""), matched: Math.round(Number(sc.matched) || 0), of: Math.round(Number(sc.of) || 0), inOrder: !!sc.inOrder } : null,
-      riskIndex: p.riskIndex != null && isFinite(Number(p.riskIndex)) ? Math.round(Number(p.riskIndex)) : null,
-      next: nx ? { id: String(nx.id || ""), label: String(nx.label), advice: String(nx.advice || "") } : null,
-      recommendation: String(p.recommendation || "")
-    };
-  }
-  function setManip(res, src) {
-    if (!res) return;
-    const M = S.manip;
-    if (src === "scene" && M.src === "client" && Date.now() - M.at < 4e3) return;
-    if (src === "scene" && !res.stages.length && !M.res) return;
-    M.res = res;
-    M.src = src;
-    M.at = Date.now();
-    if (M.pendingAlert && res.stages.length) captureStagesAtAlert();
-    renderResult();
-    renderMetrics();
-  }
-  function onManipUpdate(p) {
-    if (!S.call || !S.call.started) return;
-    if (p && p.client && /сауле/i.test(String(p.client))) return;
-    setManip(normManip(p), "client");
-  }
-  function callerLines() {
-    const d = fdoc("client");
-    if (!d) return [];
-    const out = [];
-    d.querySelectorAll("#transcript .tline.s").forEach((el) => {
-      if (el.classList.contains("interim")) return;
-      const who = el.querySelector(".who");
-      let t = el.textContent || "";
-      if (who) t = t.slice((who.textContent || "").length);
-      t = t.replace(/\s+/g, " ").trim();
-      if (t) out.push(t);
-    });
-    return out;
-  }
-  function manipTick() {
-    if (!S.call || !S.call.started) return;
-    const r = call("client", "Stage.manip", [], { quiet: true });
-    if (r && typeof r === "object" && typeof r.then !== "function") {
-      const n = normManip(r);
-      if (n && (n.stages.length || n.attackType)) {
-        setManip(n, "client");
-        return;
-      }
-    }
-    if (!NX.Manip || typeof NX.Manip.analyze !== "function") return;
-    const lines = callerLines();
-    const key = lines.join("\n");
-    if (!lines.length || key === S.manip.lastLocal) return;
-    S.manip.lastLocal = key;
-    let res = null;
-    try {
-      res = normManip(NX.Manip.analyze(lines));
-    } catch (e) {
-      console.error("[stage] manip", e);
-      res = null;
-    }
-    setManip(res, "scene");
-  }
-  function captureStagesAtAlert() {
-    const M = S.metrics, R = S.manip.res;
-    if (M.stagesAtAlert != null) return;
-    if (!R || !R.stages.length) {
-      S.manip.pendingAlert = !!(S.call && S.call.alertAt);
-      return;
-    }
-    if (S.call && S.call.alertAt && S.manip.at - S.call.alertAt > 1500) {
-      S.manip.pendingAlert = false;
-      return;
-    }
-    M.stagesAtAlert = R.stages.length;
-    M.stagesOf = R.scenario && R.scenario.of ? R.scenario.of : null;
-    M.stagesSrc = S.manip.src;
-    S.manip.pendingAlert = false;
-  }
-  var riskWordOf = (score) => {
-    try {
-      if (NX.ui && NX.ui.riskWord) return NX.ui.riskWord(score).word;
-    } catch (e) {
-    }
-    const s = Number(score) || 0;
-    return s >= 55 ? "высокий" : s >= 25 ? "средний" : "низкий";
-  };
-  function manipHtml() {
-    const R = S.manip.res;
-    if (!R) return "";
-    const track = R.stages.map((s, i) => '<span class="st-stage on" title="' + esc(s.quote ? "«" + s.quote + "»" : s.label) + '"><i>' + (i + 1) + "</i>" + esc(s.label) + "</span>").join("");
-    return '<div class="title indigo">' + ic("brain", 18) + esc(R.attackType && R.attackType.label ? R.attackType.label : "Схема давления") + "</div>" + (track ? '<div class="st-stages">' + track + "</div>" : '<p class="st-sub">Этапов давления пока нет — NEXUS слушает дальше.</p>') + (R.next ? '<p class="st-next">' + ic("target", 14) + "<span><b>Дальше попросят:</b> " + esc(R.next.label) + "</span></p>" : "");
-  }
-  function onGuardianPush(p) {
-    S.push = { ward: String(p.ward || CLIENT_LABEL), guardian: String(p.guardian || "Айгерим Нурланова"), score: p.score, category: String(p.category || ""), quote: String(p.quote || ""), at: Date.now() };
-    renderPush();
-  }
-  function syncCollapse() {
-    const sc = $("#stepCard");
-    if (sc) sc.classList.toggle("st-collapsed", pushActive());
-  }
-  function renderPush() {
-    const box = $("#pushCard");
-    if (!box) return;
-    if (S.step === 4) {
-      renderTrustPush(box);
-      syncCollapse();
-      return;
-    }
-    if (!S.push || S.step !== 1) {
-      box.classList.add("hidden");
-      syncCollapse();
-      return;
-    }
-    const p = S.push;
-    const g = p.guardian.split(" ")[0] || "Опекун";
-    const html = '<div class="st-push-app"><span>' + ic("users", 12) + " Телефон дочери</span><span>" + esc(NX.hm(p.at)) + "</span></div><b>" + esc(g) + ", маме звонит мошенник</b><p>Риск: " + esc(riskWordOf(p.score)) + (S.metrics.lead != null ? S.metrics.lead > 0 ? " · за " + secTxt(S.metrics.lead) + " до кода" : " · после кода" : "") + '</p><div class="st-actions"><button type="button" class="btn sm primary" data-act="toDecoy">Звонок → номер-ловушка</button></div>';
-    if (box.innerHTML !== html) box.innerHTML = html;
-    box.classList.remove("hidden");
-    syncCollapse();
-  }
-  function renderTrustPush(box) {
-    const r = S.second, T = S.trust;
-    if (!r || !r.ok || !T.at) {
-      box.classList.add("hidden");
-      box.innerHTML = "";
-      return;
-    }
-    const amtTxt = "≈ " + Math.max(10, Math.round((Number(r.amount) || SECOND.amount) / 1e4) * 10) + " тыс ₸";
-    let foot;
-    if (!T.answer) foot = '<div class="st-actions"><button type="button" class="btn sm primary" data-act="trustCheck">Нужна проверка</button><button type="button" class="btn sm" data-act="trustOk">Я рядом</button></div>';
-    else if (T.answer === "check") foot = '<p class="st-trust-ans ok">' + ic("check", 14) + "<span>" + esc(SON) + ": «Нужна проверка» — перевод остаётся удержанным" + (T.by === "автопилот" ? " (ответил автопилот)" : T.by === "судья с телефона" ? " — ответ пришёл с телефона судьи" : "") + ".</span></p>";
-    else foot = '<p class="st-trust-ans">' + ic("info", 14) + "<span>" + esc(SON) + ": «Всё в порядке, я рядом». Решение всё равно за банком.</span></p>";
-    const html = T.answer ? foot : '<div class="st-push-app"><span>' + ic("users", 12) + " Телефон сына</span><span>" + esc(NX.hm(T.at)) + "</span></div><b>" + esc(SON) + ", маме звонит мошенник?</b><p>" + esc(amtTxt) + " новому получателю во время звонка — удержано.</p>" + foot;
-    if (box.innerHTML !== html) box.innerHTML = html;
-    box.classList.remove("hidden");
-  }
-  async function waitPhoneAnswer(alive) {
-    if (!NX.StagePhone || !NX.StagePhone.connected()) return;
-    const t0 = Date.now();
-    while (alive() && S.trust.at && !S.trust.answer && Date.now() - t0 < 25e3) await new Promise((r) => setTimeout(r, 250));
-  }
-  function trustAnswer(v, by) {
-    const T = S.trust;
-    if (!T.at || T.answer) return;
-    T.answer = v === "ok" ? "ok" : "check";
-    T.answeredAt = Date.now();
-    T.by = by || "судья";
-    if (NX.StagePhone) {
-      try {
-        NX.StagePhone.answered(T.answer, T.by);
-      } catch (e) {
-        console.error("[stage-phone]", e);
-      }
-    }
-    if (by !== "банк") {
-      if (has("bank", "BankStage.trustCircleRespond")) call("bank", "BankStage.trustCircleRespond", [T.answer === "ok" ? "ok" : "hold", T.bankId || null], { quiet: true });
-    }
-    renderPush();
-    renderStepCard();
-    renderResult();
-    if (T.answer === "check") setState(esc(SON) + " попросил проверку: удержание подтверждено, перевод ждёт решения аналитика. Space — дальше.", "ok", 4);
-    else setState(esc(SON) + " рядом с мамой — но решение остаётся за банком: реквизит в стоп-листе. Space — дальше.", "ok", 4);
-    toast("Близкие · " + SON, T.answer === "check" ? "Нужна проверка — удержание подтверждено" : "Всё в порядке — я рядом · решение за банком", "ok", "users");
-  }
-  function setupCall() {
-    NX.StageApi = Object.assign(NX.StageApi || {}, {
-      trustAnswer: (v, by) => trustAnswer(v, by),
-      trustPending: () => !!(S.trust && S.trust.at && !S.trust.answer)
-    });
-  }
-
   // src/stage/bank.js
   function runBank() {
     if (!bothReady()) {
@@ -1052,6 +721,604 @@
     let h = '<div class="title">' + ic("shield", 18) + 'Цикл защиты этого показа</div><ul class="st-cycle">' + rowR(0, !!S.call.alertAt, det) + rowR(1, !!(R && R.attackType), und) + rowR(2, !!(R && R.next) || !!C, pre) + rowR(3, pro.length > 0, pro.length ? pro.join(" · ") : "ещё не запускали") + rowR(4, S.iocs.length > 0, inv) + rowR(5, F.recoverShown || !!F.caseId, rec) + "</ul>";
     if (F.shield && !F.shield.ok) h += '<p class="st-sub">«Заблокировать всё» в этой сборке кабинета недоступно.</p>';
     return h;
+  }
+
+  // src/stage/results.js
+  var lastResultHtml = "";
+  var resultScrollT = 0;
+  var lastResultStep = -1;
+  function renderResult() {
+    const box = $("#resultCard");
+    if (!box) return;
+    let html = "", cls = "st-card st-result";
+    const st = S.step;
+    if (st === 1 && S.push) renderPush();
+    if (st === 1 && S.call && (S.call.alertAt || S.manip.res)) {
+      const c = S.call, lead = S.metrics.lead;
+      if (c.alertAt && !S.push) {
+        html = '<div class="title bad">' + ic("alert", 18) + "Тревога " + (lead != null && lead > 0 ? "до просьбы кода" : "во время звонка") + "</div>";
+      }
+      const mh = manipHtml();
+      if (mh) html += (html ? '<div class="sep"></div>' : "") + mh;
+    } else if (st === 3 && S.bankFocus) {
+      const f = S.bankFocus;
+      if (!f.t) html = '<div class="title">' + ic("info", 18) + "Стоп-лист пуст</div><p>Сначала шаг 2: судья должен назвать счёт, номер или карту.</p>";
+      else if (S.chain) html = chainHtml();
+      else {
+        const r = f.r || {};
+        const ppr = (r.ppr || []).slice(0, 3);
+        html = '<div class="title">' + ic("graph", 18) + 'Реквизит в графе связей</div><p><span class="mono">' + esc(f.t.raw) + "</span> " + stBadge(f.status) + "</p>" + (r.path ? '<p><span class="st-sub">Путь в графе:</span> ' + esc(r.path) + "</p>" : "") + (ppr.length ? '<p class="st-sub">Связанные счета по графу:</p><ul class="st-list">' + ppr.map((x) => '<li><span class="m">' + esc(x.account || "") + "</span><span>" + esc(ROLE_RU[x.role] || x.role || "") + (x.label ? " · " + esc(x.label) : "") + "</span></li>").join("") + "</ul>" : "") + '<p class="st-sub">Одно подозрение счёт не замораживает: решают аналитик и старший. История счёта в демо сгенерирована.</p>';
+      }
+    } else if (st === 4 && S.second) {
+      const r = S.second;
+      if (!r.ok) html = '<div class="title">' + ic("info", 18) + "Перевод не выполнен</div><p>Нет реквизита из ловушки в стоп-листе. Вернитесь на шаг 2.</p>";
+      else {
+        const held = r.decision === "hold";
+        cls += held ? " held" : r.decision === "stepup" ? " stepup" : "";
+        html = '<div class="title ' + (held ? "ok" : "warn") + '">' + ic(held ? "shieldCheck" : "alert", 18) + esc((held ? "Удержано до потери: " : r.decision === "stepup" ? "Проверка перевода: " : "Не удержано: ") + NX.fmt(r.amount || SECOND.amount)) + "</div><p>" + esc(SECOND.short) + " → реквизит из ловушки " + stBadge(r.status) + "</p>" + dnaHtml(r.dna) + (STEPS[LAST].slides.indexOf("roi") >= 0 ? '<div class="st-actions"><button type="button" class="btn sm" data-act="roiCase">В ROI-калькулятор</button></div>' : "");
+      }
+    } else if (st === 6 && SHORT && S.vcall.started) {
+      html = verifiedHtml();
+      if (S.vcall.bus) cls += " held";
+    } else if (st === 6 && S.ran[6]) {
+      html = fusionHtml();
+      if (S.fusion.shield && S.fusion.shield.ok) cls += " held";
+    } else if (isMore(st)) {
+      html = NX.StageMore.resultHtml();
+      if (html && /class="title/.test(html)) cls += " held";
+    } else if (st === 5 && (S.anchor.started || S.ato.requested || S.ato.started)) {
+      const A = S.anchor;
+      if (A.started) {
+        html = anchorHtml();
+        if (A.done && A.refused) cls += " anchor";
+      }
+      if (S.ato.requested || S.ato.started) html += (html ? '<div class="sep"></div>' : "") + atoHtml();
+    }
+    const changed = html !== lastResultHtml;
+    lastResultHtml = html;
+    box.className = cls + (html ? "" : " hidden");
+    if (changed || html && !box.firstChild || !html && box.firstChild) box.innerHTML = html;
+    const sameStep = lastResultStep === st;
+    lastResultStep = st;
+    if (html && changed && isMobile() && sameStep) {
+      if (resultScrollT) clearTimeout(resultScrollT);
+      resultScrollT = setTimeout(() => {
+        resultScrollT = 0;
+        if (box.classList.contains("hidden")) return;
+        const r = box.getBoundingClientRect();
+        const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+        if (r.top >= 0 && r.top < vh - 120) return;
+        try {
+          box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        } catch (e) {
+          try {
+            box.scrollIntoView(false);
+          } catch (e2) {
+          }
+        }
+      }, 350);
+    } else if (html && changed) {
+      const mid = $("#paneMid");
+      if (mid && mid.scrollHeight > mid.clientHeight + 4) {
+        const top = box.offsetTop - mid.offsetTop - 8;
+        if (top > mid.scrollTop + mid.clientHeight - 120 || top < mid.scrollTop) {
+          try {
+            mid.scrollTo({ top: Math.max(0, top - 60), behavior: "smooth" });
+          } catch (e) {
+            mid.scrollTop = Math.max(0, top - 60);
+          }
+        }
+      }
+    }
+  }
+  var lastMetricsJson = "";
+  function saveMetrics() {
+    try {
+      const M = S.metrics || {}, c = S.call || {}, R = S.manip && S.manip.res || null;
+      const decTxt = { hold: "удержан для проверки", stepup: "дополнительная проверка", pass: "пропущен" };
+      const snap = {};
+      const put = (k, v) => {
+        if (v != null && v !== "" && !(typeof v === "number" && !isFinite(v))) snap[k] = v;
+      };
+      put("alertMs", M.tta);
+      put("alertLine", c.phrase);
+      put("codeLine", c.codePhrase);
+      if (c.phrase != null && c.codePhrase != null) put("leadLines", c.codePhrase - c.phrase);
+      put("manipStages", M.stagesAtAlert);
+      put("manipOf", M.stagesOf);
+      if (R && R.attackType && R.attackType.id !== "none") put("attackType", R.attackType.label);
+      put("iocLatencyMs", M.iocLat);
+      put("secondDecisionMs", M.secondMs);
+      if (M.secondDecision) put("secondDecision", decTxt[M.secondDecision] || String(M.secondDecision));
+      put("dnaIndex", M.dnaIndex);
+      put("dnaTier", M.dnaTier);
+      if (!Object.keys(snap).length) return;
+      const j = JSON.stringify(snap);
+      if (j === lastMetricsJson) return;
+      lastMetricsJson = j;
+      snap.ts = Date.now();
+      window.localStorage.setItem("nexus_ai_stage_metrics_v1", JSON.stringify(snap));
+    } catch (e) {
+    }
+  }
+  function renderMetrics() {
+    const box = $("#metricsCard");
+    if (!box || !S.metrics) return;
+    saveMetrics();
+    const M = S.metrics;
+    const m = (label, val, sub, hit, extra) => '<div class="st-m' + (hit ? " hit" : "") + (extra ? " " + extra : "") + '"><div class="l">' + esc(label) + '</div><div class="v">' + esc(val) + '</div><div class="s">' + esc(sub || "") + "</div></div>";
+    const A = S.anchor;
+    const aOn = A.started && !A.skipped;
+    const aVal = !aOn ? "—" : !A.done && !A.refused ? "проверка…" : A.refused ? "отклонено" : "не сработал";
+    const aSub = A.skipped ? "конституция в кабинете недоступна" : A.refused ? "ослабление статьи " + (A.articleN || 1) + " во время звонка" + (A.ms != null ? " · " + msTxt(A.ms) : "") : "попытка ослабить конституцию";
+    const c = S.call || {};
+    const dec = M.secondDecision === "hold" ? "удержан" : M.secondDecision === "stepup" ? "проверка" : M.secondDecision === "pass" ? "пропущен" : "—";
+    const stVal = M.stagesAtAlert != null ? String(M.stagesAtAlert) + (M.stagesOf ? " из " + M.stagesOf : "") : "—";
+    const stSub = M.stagesAtAlert != null ? "распознано к моменту тревоги" + (M.stagesSrc === "scene" ? " · разбор сцены" : "") : "детектор манипуляций, шаг 1";
+    const html3 = '<h3>Живые замеры · в этом браузере</h3><div class="st-mstrip">' + m("До кода", M.lead != null ? M.lead > 0 ? secTxt(M.lead) : "после кода" : "—", "", M.lead != null && M.lead > 0) + m("В банке", M.iocLat != null ? msTxt(M.iocLat) : "—", "", M.iocLat != null) + m("2-й перевод", dec, "", M.secondDecision === "hold") + "</div>";
+    if (html3) {
+      if (box._h !== html3) {
+        box.innerHTML = html3;
+        box._h = html3;
+      }
+      return;
+    }
+    const html = '<h3>Живые замеры <small>в этом браузере, не сценарий</small></h3><div class="st-mgrid">' + m("Время до тревоги", M.tta != null ? secTxt(M.tta) : "—", c.phrase ? "фраза " + c.phrase + " звонящего · от начала звонка" : "от начала звонка", M.tta != null) + m("Стадий манипуляции до тревоги", stVal, stSub, M.stagesAtAlert != null) + m("Запас до просьбы кода", M.lead != null ? M.lead > 0 ? secTxt(M.lead) : "после кода" : "—", M.lead != null && M.lead <= 0 ? "тревога через " + secTxt(-M.lead) + " после" : "тревога раньше просьбы кода", M.lead != null && M.lead > 0) + m("В банке", M.iocLat != null ? msTxt(M.iocLat) : "—", (M.iocLatSrc || "BroadcastChannel") + " · в проде Kafka", M.iocLat != null) + m("Реплик до реквизита", M.linesToIoc != null ? String(M.linesToIoc) : "—", "реплик мошенника до первого реквизита", M.linesToIoc != null) + m("Индекс DNA второго перевода", M.dnaIndex != null ? M.dnaIndex + " / 100" : "—", M.dnaIndex != null ? M.dnaTier || "«Обычный перевод»" : SECOND.short + " · «Обычный перевод»", M.dnaIndex != null) + m("Перевод второго клиента", dec, M.secondMs != null ? "решение за " + msTxt(M.secondMs) + (M.secondAge != null ? " · через " + mmss(M.secondAge) + " после реквизита" : "") : SECOND.label, M.secondDecision === "hold") + (SHORT ? "" : m("Правило 24 часов", aVal, aSub + (aOn && A.guardian ? " · " + GUARDIAN + " уведомлена" : ""), aOn && !!A.refused, "anchor")) + "</div>";
+    if (box._h !== html) {
+      box.innerHTML = html;
+      box._h = html;
+    }
+  }
+
+  // src/stage/call.js
+  var CODE_RE = /(^|[^а-яё])(код|кода|коды|смс|пароль)|sms/i;
+  function runCall() {
+    if (!bothReady()) {
+      setState("Ждём загрузку кабинета и панели банка…", "warn");
+      waitFor(bothReady, 8e3).then((ok) => {
+        if (ok) runCall();
+        else setState("Экраны не загрузились — нажмите R", "bad");
+      });
+      return;
+    }
+    S.ran[1] = true;
+    markUsed();
+    call("client", "Stage.setPersona", ["mom"], { quiet: true });
+    call("client", "Stage.goto", ["shield"]);
+    call("bank", "BankStage.go", ["overview"], { quiet: true });
+    if (!has("client", "Shield.runDemo")) {
+      setState("Защита звонка недоступна в кабинете — переходите к шагу 2", "bad");
+      renderStepCard();
+      return;
+    }
+    const start = () => {
+      if (S.call.poll) clearInterval(S.call.poll);
+      S.call = freshCall();
+      S.call.started = true;
+      S.call.t0 = Date.now();
+      S.metrics.tta = null;
+      S.metrics.lead = null;
+      S.metrics.stagesAtAlert = null;
+      S.metrics.stagesOf = null;
+      S.metrics.stagesSrc = "";
+      S.manip = freshManip();
+      call("client", "Shield.runDemo");
+      renderStepCard();
+      setState("Идёт демо-звонок · детектор манипуляций разбирает речь звонящего…", "");
+      S.call.poll = setInterval(pollCall, 200);
+      if (S.manipPoll) clearInterval(S.manipPoll);
+      S.manipPoll = setInterval(manipTick, 500);
+      renderResult();
+    };
+    const cnx = fnx("client");
+    const consent = cnx && cnx.Consent;
+    let hasConsent = true;
+    try {
+      hasConsent = !consent || typeof consent.has !== "function" || consent.has();
+    } catch (e) {
+      hasConsent = true;
+    }
+    if (hasConsent) return start();
+    if (S.auto) {
+      call("client", "Stage.consent", [true], { quiet: true });
+      call("client", "closeModal", [], { quiet: true });
+      toast("Согласие на анализ звонка", "В автопилоте согласие дано ведущим (демо)", "info", "shieldCheck");
+      return start();
+    }
+    if (typeof consent.require !== "function") return start();
+    S.call.consentWait = true;
+    renderStepCard();
+    setState("В телефоне — экран согласия на анализ звонка. Нажмите «Согласен, включить защиту».", "warn");
+    try {
+      consent.require(start).then((ok) => {
+        if (!ok) setState("Согласие не дано — анализ звонка не запущен. Space — спросить ещё раз.", "warn");
+      });
+    } catch (e) {
+      start();
+    }
+    return void 0;
+  }
+  function pollCall() {
+    const c = S.call;
+    const d = fdoc("client");
+    if (!d) return;
+    const lines = d.querySelectorAll("#transcript .tline.s");
+    let finals = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const el = lines[i];
+      const interim = el.classList.contains("interim");
+      if (!interim) finals++;
+      if (!c.codeAt) {
+        const who = el.querySelector(".who");
+        let t = el.textContent || "";
+        if (who) t = t.slice((who.textContent || "").length);
+        if (CODE_RE.test(t)) {
+          c.codeAt = Date.now();
+          c.codePhrase = interim ? finals + 1 : finals;
+          computeLead();
+          renderResult();
+          renderMetrics();
+        }
+      }
+    }
+    c.finals = finals;
+    const pcard = d.querySelector(".phone-card");
+    const live = !!(pcard && pcard.classList.contains("live"));
+    if (Date.now() - c.t0 > 2500 && !live || Date.now() - c.t0 > 9e4) {
+      clearInterval(c.poll);
+      c.poll = null;
+      c.ended = true;
+      c.total = finals;
+      manipTick();
+      if (S.manipPoll) {
+        clearInterval(S.manipPoll);
+        S.manipPoll = null;
+      }
+      if (c.alertAt) setState("Звонок завершён. Тревога " + (S.metrics.lead != null && S.metrics.lead > 0 ? "за " + secTxt(S.metrics.lead) + " до просьбы кода" : "зафиксирована") + ". Space — номер-ловушка.", "ok", 1);
+      else setState("Звонок завершён без тревоги. Space — повторить.", "warn", 1);
+      renderStepCard();
+      renderResult();
+      renderMetrics();
+    }
+  }
+  function computeLead() {
+    const c = S.call;
+    if (c.alertAt && c.codeAt) S.metrics.lead = c.codeAt - c.alertAt;
+  }
+  function onShieldAlert(p) {
+    const c = S.call;
+    if (!c || c.alertAt) return;
+    c.alertAt = Date.now();
+    c.score = p.score != null ? Math.round(Number(p.score) || 0) : null;
+    c.category = String(p.category || "");
+    const d = fdoc("client");
+    if (d) {
+      const lines = d.querySelectorAll("#transcript .tline.s");
+      let finals = 0, interim = false;
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].classList.contains("interim")) interim = true;
+        else finals++;
+      }
+      c.phrase = interim ? finals + 1 : Math.max(1, finals);
+    }
+    if (c.t0) S.metrics.tta = c.alertAt - c.t0;
+    computeLead();
+    manipTick();
+    captureStagesAtAlert();
+    setState("Тревога: индекс риска " + (c.score != null ? c.score : "—") + (c.phrase ? " на фразе " + c.phrase : "") + (S.metrics.stagesAtAlert != null ? " · " + NX.countOf(S.metrics.stagesAtAlert, ["стадия", "стадии", "стадий"]) + " манипуляции" : "") + ". Айгерим получает пуш.", "bad", 1);
+    renderStepCard();
+    renderResult();
+    renderMetrics();
+  }
+  var STAGE_RU = { authority: "Имитация авторитета", fear: "Манипуляция страхом", urgency: "Искусственная срочность", isolation: "Изоляция жертвы", access: "Попытка получить доступ", app: "Просьба открыть банковское приложение", money: "Перевод денег" };
+  function stageLabel(id) {
+    try {
+      const st = NX.Manip && NX.Manip.STAGES || [];
+      const f = st.find((x) => x.id === id);
+      if (f && f.label) return String(f.label);
+    } catch (e) {
+    }
+    return STAGE_RU[id] || String(id || "");
+  }
+  function normManip(p) {
+    if (!p || typeof p !== "object") return null;
+    const stages = (Array.isArray(p.stages) ? p.stages : []).filter(Boolean).map((s) => typeof s === "string" ? { id: s, label: stageLabel(s), quote: "", line: null } : { id: String(s.id || ""), label: String(s.label || stageLabel(s.id)), quote: String(s.quote || ""), line: s.line != null ? Number(s.line) : null });
+    const at = p.attackType && typeof p.attackType === "object" ? p.attackType : null;
+    const sc = p.scenario && typeof p.scenario === "object" ? p.scenario : null;
+    const pr = p.pressure && typeof p.pressure === "object" ? p.pressure : null;
+    const nx = p.next && typeof p.next === "object" && p.next.label ? p.next : null;
+    return {
+      attackType: at && (at.label || at.en) ? { id: String(at.id || ""), label: String(at.label || at.en), en: String(at.en || "") } : null,
+      stages,
+      pressure: pr ? { level: String(pr.level || ""), score: Math.round(Number(pr.score) || 0) } : null,
+      scenario: sc ? { template: String(sc.template || ""), matched: Math.round(Number(sc.matched) || 0), of: Math.round(Number(sc.of) || 0), inOrder: !!sc.inOrder } : null,
+      riskIndex: p.riskIndex != null && isFinite(Number(p.riskIndex)) ? Math.round(Number(p.riskIndex)) : null,
+      next: nx ? { id: String(nx.id || ""), label: String(nx.label), advice: String(nx.advice || "") } : null,
+      recommendation: String(p.recommendation || "")
+    };
+  }
+  function setManip(res, src) {
+    if (!res) return;
+    const M = S.manip;
+    if (src === "scene" && M.src === "client" && Date.now() - M.at < 4e3) return;
+    if (src === "scene" && !res.stages.length && !M.res) return;
+    M.res = res;
+    M.src = src;
+    M.at = Date.now();
+    if (M.pendingAlert && res.stages.length) captureStagesAtAlert();
+    renderResult();
+    renderMetrics();
+  }
+  function onManipUpdate(p) {
+    if (!S.call || !S.call.started) return;
+    if (p && p.client && /сауле/i.test(String(p.client))) return;
+    setManip(normManip(p), "client");
+  }
+  function callerLines() {
+    const d = fdoc("client");
+    if (!d) return [];
+    const out = [];
+    d.querySelectorAll("#transcript .tline.s").forEach((el) => {
+      if (el.classList.contains("interim")) return;
+      const who = el.querySelector(".who");
+      let t = el.textContent || "";
+      if (who) t = t.slice((who.textContent || "").length);
+      t = t.replace(/\s+/g, " ").trim();
+      if (t) out.push(t);
+    });
+    return out;
+  }
+  function manipTick() {
+    if (!S.call || !S.call.started) return;
+    const r = call("client", "Stage.manip", [], { quiet: true });
+    if (r && typeof r === "object" && typeof r.then !== "function") {
+      const n = normManip(r);
+      if (n && (n.stages.length || n.attackType)) {
+        setManip(n, "client");
+        return;
+      }
+    }
+    if (!NX.Manip || typeof NX.Manip.analyze !== "function") return;
+    const lines = callerLines();
+    const key = lines.join("\n");
+    if (!lines.length || key === S.manip.lastLocal) return;
+    S.manip.lastLocal = key;
+    let res = null;
+    try {
+      res = normManip(NX.Manip.analyze(lines));
+    } catch (e) {
+      console.error("[stage] manip", e);
+      res = null;
+    }
+    setManip(res, "scene");
+  }
+  function captureStagesAtAlert() {
+    const M = S.metrics, R = S.manip.res;
+    if (M.stagesAtAlert != null) return;
+    if (!R || !R.stages.length) {
+      S.manip.pendingAlert = !!(S.call && S.call.alertAt);
+      return;
+    }
+    if (S.call && S.call.alertAt && S.manip.at - S.call.alertAt > 1500) {
+      S.manip.pendingAlert = false;
+      return;
+    }
+    M.stagesAtAlert = R.stages.length;
+    M.stagesOf = R.scenario && R.scenario.of ? R.scenario.of : null;
+    M.stagesSrc = S.manip.src;
+    S.manip.pendingAlert = false;
+  }
+  var riskWordOf = (score) => {
+    try {
+      if (NX.ui && NX.ui.riskWord) return NX.ui.riskWord(score).word;
+    } catch (e) {
+    }
+    const s = Number(score) || 0;
+    return s >= 55 ? "высокий" : s >= 25 ? "средний" : "низкий";
+  };
+  function manipHtml() {
+    const R = S.manip.res;
+    if (!R) return "";
+    const track = R.stages.map((s, i) => '<span class="st-stage on" title="' + esc(s.quote ? "«" + s.quote + "»" : s.label) + '"><i>' + (i + 1) + "</i>" + esc(s.label) + "</span>").join("");
+    return '<div class="title indigo">' + ic("brain", 18) + esc(R.attackType && R.attackType.label ? R.attackType.label : "Схема давления") + "</div>" + (track ? '<div class="st-stages">' + track + "</div>" : '<p class="st-sub">Этапов давления пока нет — NEXUS слушает дальше.</p>') + (R.next ? '<p class="st-next">' + ic("target", 14) + "<span><b>Дальше попросят:</b> " + esc(R.next.label) + "</span></p>" : "");
+  }
+  function onGuardianPush(p) {
+    S.push = { ward: String(p.ward || CLIENT_LABEL), guardian: String(p.guardian || "Айгерим Нурланова"), score: p.score, category: String(p.category || ""), quote: String(p.quote || ""), at: Date.now() };
+    renderPush();
+  }
+  function syncCollapse() {
+    const sc = $("#stepCard");
+    if (sc) sc.classList.toggle("st-collapsed", pushActive());
+  }
+  function renderPush() {
+    const box = $("#pushCard");
+    if (!box) return;
+    if (S.step === 4) {
+      renderTrustPush(box);
+      syncCollapse();
+      return;
+    }
+    if (!S.push || S.step !== 1) {
+      box.classList.add("hidden");
+      syncCollapse();
+      return;
+    }
+    const p = S.push;
+    const g = p.guardian.split(" ")[0] || "Опекун";
+    const html = '<div class="st-push-app"><span>' + ic("users", 12) + " Телефон дочери</span><span>" + esc(NX.hm(p.at)) + "</span></div><b>" + esc(g) + ", маме звонит мошенник</b><p>Риск: " + esc(riskWordOf(p.score)) + (S.metrics.lead != null ? S.metrics.lead > 0 ? " · за " + secTxt(S.metrics.lead) + " до кода" : " · после кода" : "") + '</p><div class="st-actions"><button type="button" class="btn sm primary" data-act="toDecoy">Звонок → номер-ловушка</button></div>';
+    if (box.innerHTML !== html) box.innerHTML = html;
+    box.classList.remove("hidden");
+    syncCollapse();
+  }
+  function renderTrustPush(box) {
+    const r = S.second, T = S.trust;
+    if (!r || !r.ok || !T.at) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    const amtTxt = "≈ " + Math.max(10, Math.round((Number(r.amount) || SECOND.amount) / 1e4) * 10) + " тыс ₸";
+    let foot;
+    if (!T.answer) foot = '<div class="st-actions"><button type="button" class="btn sm primary" data-act="trustCheck">Нужна проверка</button><button type="button" class="btn sm" data-act="trustOk">Я рядом</button></div>';
+    else if (T.answer === "check") foot = '<p class="st-trust-ans ok">' + ic("check", 14) + "<span>" + esc(SON) + ": «Нужна проверка» — перевод остаётся удержанным" + (T.by === "автопилот" ? " (ответил автопилот)" : T.by === "судья с телефона" ? " — ответ пришёл с телефона судьи" : "") + ".</span></p>";
+    else foot = '<p class="st-trust-ans">' + ic("info", 14) + "<span>" + esc(SON) + ": «Всё в порядке, я рядом». Решение всё равно за банком.</span></p>";
+    const html = T.answer ? foot : '<div class="st-push-app"><span>' + ic("users", 12) + " Телефон сына</span><span>" + esc(NX.hm(T.at)) + "</span></div><b>" + esc(SON) + ", маме звонит мошенник?</b><p>" + esc(amtTxt) + " новому получателю во время звонка — удержано.</p>" + foot;
+    if (box.innerHTML !== html) box.innerHTML = html;
+    box.classList.remove("hidden");
+  }
+  async function waitPhoneAnswer(alive) {
+    if (!NX.StagePhone || !NX.StagePhone.connected()) return;
+    const t0 = Date.now();
+    while (alive() && S.trust.at && !S.trust.answer && Date.now() - t0 < 25e3) await new Promise((r) => setTimeout(r, 250));
+  }
+  function trustAnswer(v, by) {
+    const T = S.trust;
+    if (!T.at || T.answer) return;
+    T.answer = v === "ok" ? "ok" : "check";
+    T.answeredAt = Date.now();
+    T.by = by || "судья";
+    if (NX.StagePhone) {
+      try {
+        NX.StagePhone.answered(T.answer, T.by);
+      } catch (e) {
+        console.error("[stage-phone]", e);
+      }
+    }
+    if (by !== "банк") {
+      if (has("bank", "BankStage.trustCircleRespond")) call("bank", "BankStage.trustCircleRespond", [T.answer === "ok" ? "ok" : "hold", T.bankId || null], { quiet: true });
+    }
+    renderPush();
+    renderStepCard();
+    renderResult();
+    if (T.answer === "check") setState(esc(SON) + " попросил проверку: удержание подтверждено, перевод ждёт решения аналитика. Space — дальше.", "ok", 4);
+    else setState(esc(SON) + " рядом с мамой — но решение остаётся за банком: реквизит в стоп-листе. Space — дальше.", "ok", 4);
+    toast("Близкие · " + SON, T.answer === "check" ? "Нужна проверка — удержание подтверждено" : "Всё в порядке — я рядом · решение за банком", "ok", "users");
+  }
+  function setupCall() {
+    NX.StageApi = Object.assign(NX.StageApi || {}, {
+      trustAnswer: (v, by) => trustAnswer(v, by),
+      trustPending: () => !!(S.trust && S.trust.at && !S.trust.answer)
+    });
+  }
+
+  // src/stage/slides.js
+  var roiInst = null;
+  var SRC_INFORMBURO = "https://informburo.kz/novosti/rekordnoe-kolicestvo-skolko-slucaev-mosennicestva-v-seti-zaregistrirovali-v-kazaxstane-v-2025-godu";
+  var a = (href, text) => '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + "</a>";
+  var CYCLE = [
+    ["search", "Обнаружить", "звонок и SMS"],
+    ["brain", "Понять", "схему давления"],
+    ["target", "Предсказать", "следующий шаг"],
+    ["shieldCheck", "Защитить", "удержать перевод"],
+    ["graph", "Расследовать", "найти дропов"],
+    ["folder", "Восстановить", "обращение за минуты"]
+  ];
+  var TOPICS = [
+    "Выявление мошенничества и антифрод",
+    "Защита клиентов и финансовых данных",
+    "Кибербезопасность банковских систем",
+    "Повышение безопасности финансовых операций",
+    "Новые цифровые сервисы и технологии для банков",
+    "Другие инновационные решения в сфере FinTech"
+  ];
+  var benchRes = null;
+  var benchState = "loading";
+  function loadScript(src) {
+    return new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = false;
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+  }
+  function loadBench() {
+    const need = [];
+    if (!Array.isArray(window.NX_CALLS)) need.push("assets/data/call-scenarios.js");
+    if (!NX.Bench) need.push("assets/js/bench.js");
+    need.reduce((p, src) => p.then((ok) => ok ? loadScript(src) : false), Promise.resolve(true)).then(() => {
+      const B = NX.Bench, calls = window.NX_CALLS;
+      if (!B || typeof B.evalCalls !== "function" || !Array.isArray(calls) || !calls.length) {
+        benchState = "fail";
+      } else {
+        try {
+          const t0 = perf();
+          const s = B.callSummary(B.evalCalls(calls, 55));
+          const v = typeof B.verifiedSummary === "function" ? B.verifiedSummary(calls, 55) : null;
+          benchRes = { s, v, n: calls.length, ms: perf() - t0 };
+          benchState = "ok";
+        } catch (e) {
+          console.error("[stage] bench", e);
+          benchState = "fail";
+        }
+      }
+      const el = document.querySelector('.st-slide[data-id="finale"]');
+      if (el) el.innerHTML = SLIDES.finale();
+    });
+  }
+  function benchCard() {
+    if (benchState === "loading") return "<li>Бенч считается…</li>";
+    if (benchState !== "ok" || !benchRes) return "<li>Бенч — в bench.html</li>";
+    const s = benchRes.s;
+    return "<li><b>Бенч:</b> тревога до кода — " + esc(s.withCode ? s.before + " из " + s.withCode : "—") + " звонков (" + a("bench.html", "bench.html") + ")</li>";
+  }
+  var SLIDES = {
+    title: () => '<div class="sl-kicker">Концепт команды NEXUS AI</div><h1 class="sl-h1">Атака на одного человека <span class="sl-grad">предотвращает потерю денег</span> другим</h1><p class="sl-lead">NEXUS слышит мошенника во время звонка и не даёт перевести деньги.</p><p class="sl-foot">Все данные синтетические. Не продукт банка-организатора.</p>',
+    problem: () => '<div class="sl-kicker">Проблема в РК</div><h2 class="sl-h2">Чаще всего звонят «из банка»</h2><div class="sl-grid sl-g2"><div class="sl-card"><div class="sl-num">26,3 тыс.</div><p>случаев интернет-мошенничества за январь–ноябрь 2025</p></div><div class="sl-card hl"><div class="sl-num acc">23,5%</div><p>из них — звонки и SMS от имени банков и полиции</p></div></div><div class="sl-src">Генпрокуратура РК через ' + a(SRC_INFORMBURO, "Informburo.kz, 31.12.2025") + '</div><div class="sl-thesis">Реквизиты дропов банк узнаёт после жертвы. <b>NEXUS — до неё.</b></div>',
+    cycle: () => '<div class="sl-kicker">Как работает</div><h2 class="sl-h2">Один цикл защиты</h2><div class="sl-icons">' + CYCLE.map((c) => '<div class="sl-ic"><span class="sl-ico">' + ic(c[0], 26) + "</span><div><b>" + esc(c[1]) + "</b><small>" + esc(c[2]) + "</small></div></div>").join("") + '</div><div class="sl-thesis">Реквизит из одного звонка <b>защищает следующего клиента.</b></div>',
+    topics: () => '<div class="sl-kicker">6 тем брифа</div><h2 class="sl-h2">Один цикл <span class="sl-grad">закрывает все шесть</span></h2><ol class="sl-topics">' + TOPICS.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ol>",
+    finale: () => '<div class="sl-kicker">Честно о прототипе</div><h2 class="sl-h2">' + (SHORT ? "Что работает и что дальше" : "Что работает и что нужно банку") + '</h2><ul class="sl-bul"><li><b>Работает:</b> детектор давления, приманка, стоп-лист, правила клиента.</li>' + (SHORT ? "" : "<li><b>Симуляция:</b> звонки, клиенты, счета.</li>") + "<li><b>Нужно от банка:</b> SDK, номер-ловушка, процессинг.</li>" + (SHORT ? "<li><b>Пилот:</b> 90 дней в тени, платит банк.</li>" : "") + benchCard() + "</ul>" + (SHORT ? '<p class="sl-foot">Данные синтетические.</p>' : ""),
+    newfeat: () => '<div class="sl-kicker">Ещё две защиты</div><h2 class="sl-h2">В кабинете клиента — и сразу в банке</h2><div class="sl-grid sl-g2"><div class="sl-card vi"><h4>Не стань дропом</h4><p>Счёт превращают в транзит — NEXUS показывает безопасный выход.</p></div><div class="sl-card vi"><h4>Кредитный замок</h4><p>Один переключатель — и заём на вас не оформить.</p></div></div><p class="sl-foot">Демо: Помощь и Правила → Кредиты. Данные синтетические.</p>',
+    pilot: () => '<div class="sl-kicker">Пилот</div><h2 class="sl-h2">90 дней в тени: <span class="sl-grad">сначала замеры</span></h2><div class="sl-card"><h4>Что просим</h4><ul class="sl-bul"><li>SDK в приложении банка</li><li>доступ «в тени» к решению по переводу</li><li>обезличенная история операций</li></ul></div><p class="sl-thesis">Платит банк, клиент — ничего.</p><p class="sl-new">Ещё две защиты: «Не стань дропом» и «Кредитный замок» — в кабинете.</p>',
+    roi: () => '<div class="sl-kicker">Экономика · допущения команды</div><h2 class="sl-h2">Сколько потерь клиентов не случится</h2><div id="roiMount"></div>'
+  };
+  function buildSlides() {
+    const body = $("#slidesBody");
+    if (!body) return;
+    const all = [];
+    STEPS.forEach((s, si) => {
+      (s.slides || []).forEach((id, i) => all.push({ si, i, id }));
+    });
+    body.innerHTML = all.map((x) => '<section class="st-slide' + (x.id === "roi" || x.id === "reality" ? " top" : "") + '" data-slide="' + x.si + "." + x.i + '" data-id="' + x.id + '">' + SLIDES[x.id]() + "</section>").join("");
+    mountRoi();
+  }
+  function mountRoi() {
+    const el = $("#roiMount");
+    if (!el || !NX.ROI || typeof NX.ROI.mount !== "function") {
+      if (el) el.innerHTML = '<p class="sl-foot">ROI-калькулятор не загрузился (assets/js/roi.js).</p>';
+      return;
+    }
+    roiInst = NX.ROI.mount(el, {
+      getDemoCase: () => S.lastCase,
+      toast: (t, x) => toast(t, x, "info", "info")
+    });
+  }
+  function refreshDynamicSlides() {
+    ["arch", "pilot", "finale"].forEach((id) => {
+      const el = document.querySelector('.st-slide[data-id="' + id + '"]');
+      if (el) el.innerHTML = SLIDES[id]();
+    });
+    if (roiInst && S.iocs.length && roiInst.setIocYield) roiInst.setIocYield(Math.max(1, S.iocs.length), "в демо: " + NX.countOf(S.iocs.length, ["реквизит", "реквизита", "реквизитов"]) + " за сессию");
+  }
+  function renderSlides() {
+    const layer = $("#slides");
+    if (!layer) return;
+    const s = STEPS[S.step];
+    if (!s.slides) {
+      layer.classList.add("hidden");
+      return;
+    }
+    layer.classList.remove("hidden");
+    const key = S.step + "." + S.sub;
+    const id = s.slides[S.sub];
+    if (id === "pilot" || id === "arch" || id === "finale") {
+      const el = document.querySelector('.st-slide[data-id="' + id + '"]');
+      if (el) el.innerHTML = SLIDES[id]();
+    }
+    document.querySelectorAll(".st-slide").forEach((el) => el.classList.toggle("active", el.getAttribute("data-slide") === key));
+    const dots = $("#slideDots");
+    if (dots) dots.innerHTML = s.slides.map((_, i) => '<i class="' + (i === S.sub ? "on" : "") + '"></i>').join("");
   }
 
   // src/stage/nav.js
@@ -2757,269 +3024,6 @@
   }
 
   // src/stage/main.js
-  var lastResultHtml = "";
-  var resultScrollT = 0;
-  var lastResultStep = -1;
-  function renderResult() {
-    const box = $("#resultCard");
-    if (!box) return;
-    let html = "", cls = "st-card st-result";
-    const st = S.step;
-    if (st === 1 && S.push) renderPush();
-    if (st === 1 && S.call && (S.call.alertAt || S.manip.res)) {
-      const c = S.call, lead = S.metrics.lead;
-      if (c.alertAt && !S.push) {
-        html = '<div class="title bad">' + ic("alert", 18) + "Тревога " + (lead != null && lead > 0 ? "до просьбы кода" : "во время звонка") + "</div>";
-      }
-      const mh = manipHtml();
-      if (mh) html += (html ? '<div class="sep"></div>' : "") + mh;
-    } else if (st === 3 && S.bankFocus) {
-      const f = S.bankFocus;
-      if (!f.t) html = '<div class="title">' + ic("info", 18) + "Стоп-лист пуст</div><p>Сначала шаг 2: судья должен назвать счёт, номер или карту.</p>";
-      else if (S.chain) html = chainHtml();
-      else {
-        const r = f.r || {};
-        const ppr = (r.ppr || []).slice(0, 3);
-        html = '<div class="title">' + ic("graph", 18) + 'Реквизит в графе связей</div><p><span class="mono">' + esc(f.t.raw) + "</span> " + stBadge(f.status) + "</p>" + (r.path ? '<p><span class="st-sub">Путь в графе:</span> ' + esc(r.path) + "</p>" : "") + (ppr.length ? '<p class="st-sub">Связанные счета по графу:</p><ul class="st-list">' + ppr.map((x) => '<li><span class="m">' + esc(x.account || "") + "</span><span>" + esc(ROLE_RU[x.role] || x.role || "") + (x.label ? " · " + esc(x.label) : "") + "</span></li>").join("") + "</ul>" : "") + '<p class="st-sub">Одно подозрение счёт не замораживает: решают аналитик и старший. История счёта в демо сгенерирована.</p>';
-      }
-    } else if (st === 4 && S.second) {
-      const r = S.second;
-      if (!r.ok) html = '<div class="title">' + ic("info", 18) + "Перевод не выполнен</div><p>Нет реквизита из ловушки в стоп-листе. Вернитесь на шаг 2.</p>";
-      else {
-        const held = r.decision === "hold";
-        cls += held ? " held" : r.decision === "stepup" ? " stepup" : "";
-        html = '<div class="title ' + (held ? "ok" : "warn") + '">' + ic(held ? "shieldCheck" : "alert", 18) + esc((held ? "Удержано до потери: " : r.decision === "stepup" ? "Проверка перевода: " : "Не удержано: ") + NX.fmt(r.amount || SECOND.amount)) + "</div><p>" + esc(SECOND.short) + " → реквизит из ловушки " + stBadge(r.status) + "</p>" + dnaHtml(r.dna) + (STEPS[LAST].slides.indexOf("roi") >= 0 ? '<div class="st-actions"><button type="button" class="btn sm" data-act="roiCase">В ROI-калькулятор</button></div>' : "");
-      }
-    } else if (st === 6 && SHORT && S.vcall.started) {
-      html = verifiedHtml();
-      if (S.vcall.bus) cls += " held";
-    } else if (st === 6 && S.ran[6]) {
-      html = fusionHtml();
-      if (S.fusion.shield && S.fusion.shield.ok) cls += " held";
-    } else if (isMore(st)) {
-      html = NX.StageMore.resultHtml();
-      if (html && /class="title/.test(html)) cls += " held";
-    } else if (st === 5 && (S.anchor.started || S.ato.requested || S.ato.started)) {
-      const A = S.anchor;
-      if (A.started) {
-        html = anchorHtml();
-        if (A.done && A.refused) cls += " anchor";
-      }
-      if (S.ato.requested || S.ato.started) html += (html ? '<div class="sep"></div>' : "") + atoHtml();
-    }
-    const changed = html !== lastResultHtml;
-    lastResultHtml = html;
-    box.className = cls + (html ? "" : " hidden");
-    if (changed || html && !box.firstChild || !html && box.firstChild) box.innerHTML = html;
-    const sameStep = lastResultStep === st;
-    lastResultStep = st;
-    if (html && changed && isMobile() && sameStep) {
-      if (resultScrollT) clearTimeout(resultScrollT);
-      resultScrollT = setTimeout(() => {
-        resultScrollT = 0;
-        if (box.classList.contains("hidden")) return;
-        const r = box.getBoundingClientRect();
-        const vh = window.innerHeight || document.documentElement.clientHeight || 0;
-        if (r.top >= 0 && r.top < vh - 120) return;
-        try {
-          box.scrollIntoView({ block: "nearest", behavior: "smooth" });
-        } catch (e) {
-          try {
-            box.scrollIntoView(false);
-          } catch (e2) {
-          }
-        }
-      }, 350);
-    } else if (html && changed) {
-      const mid = $("#paneMid");
-      if (mid && mid.scrollHeight > mid.clientHeight + 4) {
-        const top = box.offsetTop - mid.offsetTop - 8;
-        if (top > mid.scrollTop + mid.clientHeight - 120 || top < mid.scrollTop) {
-          try {
-            mid.scrollTo({ top: Math.max(0, top - 60), behavior: "smooth" });
-          } catch (e) {
-            mid.scrollTop = Math.max(0, top - 60);
-          }
-        }
-      }
-    }
-  }
-  var lastMetricsJson = "";
-  function saveMetrics() {
-    try {
-      const M = S.metrics || {}, c = S.call || {}, R = S.manip && S.manip.res || null;
-      const decTxt = { hold: "удержан для проверки", stepup: "дополнительная проверка", pass: "пропущен" };
-      const snap = {};
-      const put = (k, v) => {
-        if (v != null && v !== "" && !(typeof v === "number" && !isFinite(v))) snap[k] = v;
-      };
-      put("alertMs", M.tta);
-      put("alertLine", c.phrase);
-      put("codeLine", c.codePhrase);
-      if (c.phrase != null && c.codePhrase != null) put("leadLines", c.codePhrase - c.phrase);
-      put("manipStages", M.stagesAtAlert);
-      put("manipOf", M.stagesOf);
-      if (R && R.attackType && R.attackType.id !== "none") put("attackType", R.attackType.label);
-      put("iocLatencyMs", M.iocLat);
-      put("secondDecisionMs", M.secondMs);
-      if (M.secondDecision) put("secondDecision", decTxt[M.secondDecision] || String(M.secondDecision));
-      put("dnaIndex", M.dnaIndex);
-      put("dnaTier", M.dnaTier);
-      if (!Object.keys(snap).length) return;
-      const j = JSON.stringify(snap);
-      if (j === lastMetricsJson) return;
-      lastMetricsJson = j;
-      snap.ts = Date.now();
-      window.localStorage.setItem("nexus_ai_stage_metrics_v1", JSON.stringify(snap));
-    } catch (e) {
-    }
-  }
-  function renderMetrics() {
-    const box = $("#metricsCard");
-    if (!box || !S.metrics) return;
-    saveMetrics();
-    const M = S.metrics;
-    const m = (label, val, sub, hit, extra) => '<div class="st-m' + (hit ? " hit" : "") + (extra ? " " + extra : "") + '"><div class="l">' + esc(label) + '</div><div class="v">' + esc(val) + '</div><div class="s">' + esc(sub || "") + "</div></div>";
-    const A = S.anchor;
-    const aOn = A.started && !A.skipped;
-    const aVal = !aOn ? "—" : !A.done && !A.refused ? "проверка…" : A.refused ? "отклонено" : "не сработал";
-    const aSub = A.skipped ? "конституция в кабинете недоступна" : A.refused ? "ослабление статьи " + (A.articleN || 1) + " во время звонка" + (A.ms != null ? " · " + msTxt(A.ms) : "") : "попытка ослабить конституцию";
-    const c = S.call || {};
-    const dec = M.secondDecision === "hold" ? "удержан" : M.secondDecision === "stepup" ? "проверка" : M.secondDecision === "pass" ? "пропущен" : "—";
-    const stVal = M.stagesAtAlert != null ? String(M.stagesAtAlert) + (M.stagesOf ? " из " + M.stagesOf : "") : "—";
-    const stSub = M.stagesAtAlert != null ? "распознано к моменту тревоги" + (M.stagesSrc === "scene" ? " · разбор сцены" : "") : "детектор манипуляций, шаг 1";
-    const html3 = '<h3>Живые замеры · в этом браузере</h3><div class="st-mstrip">' + m("До кода", M.lead != null ? M.lead > 0 ? secTxt(M.lead) : "после кода" : "—", "", M.lead != null && M.lead > 0) + m("В банке", M.iocLat != null ? msTxt(M.iocLat) : "—", "", M.iocLat != null) + m("2-й перевод", dec, "", M.secondDecision === "hold") + "</div>";
-    if (html3) {
-      if (box._h !== html3) {
-        box.innerHTML = html3;
-        box._h = html3;
-      }
-      return;
-    }
-    const html = '<h3>Живые замеры <small>в этом браузере, не сценарий</small></h3><div class="st-mgrid">' + m("Время до тревоги", M.tta != null ? secTxt(M.tta) : "—", c.phrase ? "фраза " + c.phrase + " звонящего · от начала звонка" : "от начала звонка", M.tta != null) + m("Стадий манипуляции до тревоги", stVal, stSub, M.stagesAtAlert != null) + m("Запас до просьбы кода", M.lead != null ? M.lead > 0 ? secTxt(M.lead) : "после кода" : "—", M.lead != null && M.lead <= 0 ? "тревога через " + secTxt(-M.lead) + " после" : "тревога раньше просьбы кода", M.lead != null && M.lead > 0) + m("В банке", M.iocLat != null ? msTxt(M.iocLat) : "—", (M.iocLatSrc || "BroadcastChannel") + " · в проде Kafka", M.iocLat != null) + m("Реплик до реквизита", M.linesToIoc != null ? String(M.linesToIoc) : "—", "реплик мошенника до первого реквизита", M.linesToIoc != null) + m("Индекс DNA второго перевода", M.dnaIndex != null ? M.dnaIndex + " / 100" : "—", M.dnaIndex != null ? M.dnaTier || "«Обычный перевод»" : SECOND.short + " · «Обычный перевод»", M.dnaIndex != null) + m("Перевод второго клиента", dec, M.secondMs != null ? "решение за " + msTxt(M.secondMs) + (M.secondAge != null ? " · через " + mmss(M.secondAge) + " после реквизита" : "") : SECOND.label, M.secondDecision === "hold") + (SHORT ? "" : m("Правило 24 часов", aVal, aSub + (aOn && A.guardian ? " · " + GUARDIAN + " уведомлена" : ""), aOn && !!A.refused, "anchor")) + "</div>";
-    if (box._h !== html) {
-      box.innerHTML = html;
-      box._h = html;
-    }
-  }
-  var roiInst = null;
-  var SRC_INFORMBURO = "https://informburo.kz/novosti/rekordnoe-kolicestvo-skolko-slucaev-mosennicestva-v-seti-zaregistrirovali-v-kazaxstane-v-2025-godu";
-  var a = (href, text) => '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + "</a>";
-  var CYCLE = [
-    ["search", "Обнаружить", "звонок и SMS"],
-    ["brain", "Понять", "схему давления"],
-    ["target", "Предсказать", "следующий шаг"],
-    ["shieldCheck", "Защитить", "удержать перевод"],
-    ["graph", "Расследовать", "найти дропов"],
-    ["folder", "Восстановить", "обращение за минуты"]
-  ];
-  var TOPICS = [
-    "Выявление мошенничества и антифрод",
-    "Защита клиентов и финансовых данных",
-    "Кибербезопасность банковских систем",
-    "Повышение безопасности финансовых операций",
-    "Новые цифровые сервисы и технологии для банков",
-    "Другие инновационные решения в сфере FinTech"
-  ];
-  var benchRes = null;
-  var benchState = "loading";
-  function loadScript(src) {
-    return new Promise((resolve) => {
-      const s = document.createElement("script");
-      s.src = src;
-      s.async = false;
-      s.onload = () => resolve(true);
-      s.onerror = () => resolve(false);
-      document.head.appendChild(s);
-    });
-  }
-  function loadBench() {
-    const need = [];
-    if (!Array.isArray(window.NX_CALLS)) need.push("assets/data/call-scenarios.js");
-    if (!NX.Bench) need.push("assets/js/bench.js");
-    need.reduce((p, src) => p.then((ok) => ok ? loadScript(src) : false), Promise.resolve(true)).then(() => {
-      const B = NX.Bench, calls = window.NX_CALLS;
-      if (!B || typeof B.evalCalls !== "function" || !Array.isArray(calls) || !calls.length) {
-        benchState = "fail";
-      } else {
-        try {
-          const t0 = perf();
-          const s = B.callSummary(B.evalCalls(calls, 55));
-          const v = typeof B.verifiedSummary === "function" ? B.verifiedSummary(calls, 55) : null;
-          benchRes = { s, v, n: calls.length, ms: perf() - t0 };
-          benchState = "ok";
-        } catch (e) {
-          console.error("[stage] bench", e);
-          benchState = "fail";
-        }
-      }
-      const el = document.querySelector('.st-slide[data-id="finale"]');
-      if (el) el.innerHTML = SLIDES.finale();
-    });
-  }
-  function benchCard() {
-    if (benchState === "loading") return "<li>Бенч считается…</li>";
-    if (benchState !== "ok" || !benchRes) return "<li>Бенч — в bench.html</li>";
-    const s = benchRes.s;
-    return "<li><b>Бенч:</b> тревога до кода — " + esc(s.withCode ? s.before + " из " + s.withCode : "—") + " звонков (" + a("bench.html", "bench.html") + ")</li>";
-  }
-  var SLIDES = {
-    title: () => '<div class="sl-kicker">Концепт команды NEXUS AI</div><h1 class="sl-h1">Атака на одного человека <span class="sl-grad">предотвращает потерю денег</span> другим</h1><p class="sl-lead">NEXUS слышит мошенника во время звонка и не даёт перевести деньги.</p><p class="sl-foot">Все данные синтетические. Не продукт банка-организатора.</p>',
-    problem: () => '<div class="sl-kicker">Проблема в РК</div><h2 class="sl-h2">Чаще всего звонят «из банка»</h2><div class="sl-grid sl-g2"><div class="sl-card"><div class="sl-num">26,3 тыс.</div><p>случаев интернет-мошенничества за январь–ноябрь 2025</p></div><div class="sl-card hl"><div class="sl-num acc">23,5%</div><p>из них — звонки и SMS от имени банков и полиции</p></div></div><div class="sl-src">Генпрокуратура РК через ' + a(SRC_INFORMBURO, "Informburo.kz, 31.12.2025") + '</div><div class="sl-thesis">Реквизиты дропов банк узнаёт после жертвы. <b>NEXUS — до неё.</b></div>',
-    cycle: () => '<div class="sl-kicker">Как работает</div><h2 class="sl-h2">Один цикл защиты</h2><div class="sl-icons">' + CYCLE.map((c) => '<div class="sl-ic"><span class="sl-ico">' + ic(c[0], 26) + "</span><div><b>" + esc(c[1]) + "</b><small>" + esc(c[2]) + "</small></div></div>").join("") + '</div><div class="sl-thesis">Реквизит из одного звонка <b>защищает следующего клиента.</b></div>',
-    topics: () => '<div class="sl-kicker">6 тем брифа</div><h2 class="sl-h2">Один цикл <span class="sl-grad">закрывает все шесть</span></h2><ol class="sl-topics">' + TOPICS.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ol>",
-    finale: () => '<div class="sl-kicker">Честно о прототипе</div><h2 class="sl-h2">' + (SHORT ? "Что работает и что дальше" : "Что работает и что нужно банку") + '</h2><ul class="sl-bul"><li><b>Работает:</b> детектор давления, приманка, стоп-лист, правила клиента.</li>' + (SHORT ? "" : "<li><b>Симуляция:</b> звонки, клиенты, счета.</li>") + "<li><b>Нужно от банка:</b> SDK, номер-ловушка, процессинг.</li>" + (SHORT ? "<li><b>Пилот:</b> 90 дней в тени, платит банк.</li>" : "") + benchCard() + "</ul>" + (SHORT ? '<p class="sl-foot">Данные синтетические.</p>' : ""),
-    newfeat: () => '<div class="sl-kicker">Ещё две защиты</div><h2 class="sl-h2">В кабинете клиента — и сразу в банке</h2><div class="sl-grid sl-g2"><div class="sl-card vi"><h4>Не стань дропом</h4><p>Счёт превращают в транзит — NEXUS показывает безопасный выход.</p></div><div class="sl-card vi"><h4>Кредитный замок</h4><p>Один переключатель — и заём на вас не оформить.</p></div></div><p class="sl-foot">Демо: Помощь и Правила → Кредиты. Данные синтетические.</p>',
-    pilot: () => '<div class="sl-kicker">Пилот</div><h2 class="sl-h2">90 дней в тени: <span class="sl-grad">сначала замеры</span></h2><div class="sl-card"><h4>Что просим</h4><ul class="sl-bul"><li>SDK в приложении банка</li><li>доступ «в тени» к решению по переводу</li><li>обезличенная история операций</li></ul></div><p class="sl-thesis">Платит банк, клиент — ничего.</p><p class="sl-new">Ещё две защиты: «Не стань дропом» и «Кредитный замок» — в кабинете.</p>',
-    roi: () => '<div class="sl-kicker">Экономика · допущения команды</div><h2 class="sl-h2">Сколько потерь клиентов не случится</h2><div id="roiMount"></div>'
-  };
-  function buildSlides() {
-    const body = $("#slidesBody");
-    if (!body) return;
-    const all = [];
-    STEPS.forEach((s, si) => {
-      (s.slides || []).forEach((id, i) => all.push({ si, i, id }));
-    });
-    body.innerHTML = all.map((x) => '<section class="st-slide' + (x.id === "roi" || x.id === "reality" ? " top" : "") + '" data-slide="' + x.si + "." + x.i + '" data-id="' + x.id + '">' + SLIDES[x.id]() + "</section>").join("");
-    mountRoi();
-  }
-  function mountRoi() {
-    const el = $("#roiMount");
-    if (!el || !NX.ROI || typeof NX.ROI.mount !== "function") {
-      if (el) el.innerHTML = '<p class="sl-foot">ROI-калькулятор не загрузился (assets/js/roi.js).</p>';
-      return;
-    }
-    roiInst = NX.ROI.mount(el, {
-      getDemoCase: () => S.lastCase,
-      toast: (t, x) => toast(t, x, "info", "info")
-    });
-  }
-  function refreshDynamicSlides() {
-    ["arch", "pilot", "finale"].forEach((id) => {
-      const el = document.querySelector('.st-slide[data-id="' + id + '"]');
-      if (el) el.innerHTML = SLIDES[id]();
-    });
-    if (roiInst && S.iocs.length && roiInst.setIocYield) roiInst.setIocYield(Math.max(1, S.iocs.length), "в демо: " + NX.countOf(S.iocs.length, ["реквизит", "реквизита", "реквизитов"]) + " за сессию");
-  }
-  function renderSlides() {
-    const layer = $("#slides");
-    if (!layer) return;
-    const s = STEPS[S.step];
-    if (!s.slides) {
-      layer.classList.add("hidden");
-      return;
-    }
-    layer.classList.remove("hidden");
-    const key = S.step + "." + S.sub;
-    const id = s.slides[S.sub];
-    if (id === "pilot" || id === "arch" || id === "finale") {
-      const el = document.querySelector('.st-slide[data-id="' + id + '"]');
-      if (el) el.innerHTML = SLIDES[id]();
-    }
-    document.querySelectorAll(".st-slide").forEach((el) => el.classList.toggle("active", el.getAttribute("data-slide") === key));
-    const dots = $("#slideDots");
-    if (dots) dots.innerHTML = s.slides.map((_, i) => '<i class="' + (i === S.sub ? "on" : "") + '"></i>').join("");
-  }
   function sceneDirty() {
     if (S.used || Object.keys(S.ran || {}).length) return true;
     if (S.call && S.call.started || S.judge && (S.judge.open || S.judge.opened || S.judge.lines || S.judge.apIdx) || S.iocs && S.iocs.length) return true;

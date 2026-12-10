@@ -4,7 +4,7 @@ import { S, freshAnchor, freshAto } from './state.js';
 import { fnx, has, missing, call, bothReady } from './frames.js';
 import { markUsed } from './bus.js';
 import { renderStepCard, setState } from './nav.js';
-import { renderResult, renderMetrics } from './main.js';
+import { renderResult, renderMetrics } from './results.js';
 
 /* ================= ШАГ 5: ЯКОРЬ ОДИССЕЯ → ATO ================= */
 const ANCHOR_DEFAULT_TEXT = 'Мама, это Айгерим. Если ты это видишь — тебе звонят мошенники. Положи трубку и перезвони мне. Банк никогда не просит коды.';

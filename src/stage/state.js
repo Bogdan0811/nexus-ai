@@ -1,7 +1,8 @@
 /* NEXUS AI · сцена — шаги сцены (полный и короткий показ) и состояние сцены S, сброс сессии. */
 import { NX, $, FL, qp, clamp } from './helpers.js';
 import { setRibbon, stopMic, updateJudgeUi } from './decoy.js';
-import { roiInst, renderMetrics } from './main.js';
+import { renderMetrics } from './results.js';
+import { roiInst } from './slides.js';
 
 /* ---------------- шаги ---------------- */
 /* Карточка шага: title — одна строка «на что смотреть», cap — до 25 слов, note — заметки ведущего

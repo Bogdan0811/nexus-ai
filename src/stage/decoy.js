@@ -4,7 +4,7 @@ import { S } from './state.js';
 import { has, call, bothReady } from './frames.js';
 import { setChip, checkLlm, markUsed } from './bus.js';
 import { goStep, applyLayout, renderStepCard, setState } from './nav.js';
-import { renderResult, renderMetrics } from './main.js';
+import { renderResult, renderMetrics } from './results.js';
 
 /* ================= ШАГ 2: «СЫГРАЙТЕ МОШЕННИКА» ================= */
 // Реплики приманки (офлайн-движок) и пост-фильтр — общий модуль assets/js/decoy-engine.js (NX.DecoyEngine):

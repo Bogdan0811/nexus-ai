@@ -4,7 +4,7 @@ import { S, freshCall, freshManip } from './state.js';
 import { fnx, fdoc, has, call, bothReady } from './frames.js';
 import { markUsed } from './bus.js';
 import { renderStepCard, pushActive, setState } from './nav.js';
-import { renderResult, renderMetrics } from './main.js';
+import { renderResult, renderMetrics } from './results.js';
 
 /* ================= ШАГ 1: ЗВОНОК ================= */
 const CODE_RE = /(^|[^а-яё])(код|кода|коды|смс|пароль)|sms/i;

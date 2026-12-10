@@ -6,7 +6,7 @@ import { markUsed } from './bus.js';
 import { renderStepCard, setState } from './nav.js';
 import { renderPush } from './call.js';
 import { stBadge, statusOf, pickTarget, originTxt } from './decoy.js';
-import { renderResult, renderMetrics } from './main.js';
+import { renderResult, renderMetrics } from './results.js';
 
 /* ================= ШАГ 3: БАНК ================= */
 function runBank() {

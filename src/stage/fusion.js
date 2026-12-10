@@ -4,7 +4,7 @@ import { S } from './state.js';
 import { fnx, fdoc, has, call, bothReady } from './frames.js';
 import { markUsed } from './bus.js';
 import { renderStepCard, setState } from './nav.js';
-import { renderResult, renderMetrics } from './main.js';
+import { renderResult, renderMetrics } from './results.js';
 
 /* ================= ШАГ 6: FRAUD FUSION CENTER · EMERGENCY SHIELD · SAFE RETURN ================= */
 const EM_ACTIONS = [
