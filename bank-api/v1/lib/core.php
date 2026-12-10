@@ -153,7 +153,14 @@ function nxa_now(): string
 function nxa_header(string $name): string
 {
     $key = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
-    return trim((string)($_SERVER[$key] ?? ''));
+    $v = $_SERVER[$key] ?? ($_SERVER['REDIRECT_' . $key] ?? null);
+    // Apache не кладёт Authorization в $_SERVER (только Basic в PHP_AUTH_*): берём из заголовков запроса
+    if ($v === null && function_exists('getallheaders')) {
+        foreach ((array)getallheaders() as $k => $val) {
+            if (strcasecmp((string)$k, $name) === 0) { $v = $val; break; }
+        }
+    }
+    return trim((string)($v ?? ''));
 }
 
 /* Возвращает [keyId, keyCfg]. Ключ: «Authorization: Bearer <ключ>» или «X-Nexus-Key: <ключ>».
