@@ -150,7 +150,7 @@ Claude используется для объяснений и реплик пр
 ## Модель звонка (ML): как устроена и как воспроизвести метрики
 
 ```
-pip install -r requirements.txt
+pip install -r requirements-full.txt
 python scripts/eval.py            # ≈ 3 мин: reports/ml-eval.md и reports/ml-eval.json
 python scripts/eval.py --export   # то же + веса модели приложения и эталоны для тестов паритета
 ```
@@ -225,6 +225,10 @@ JS и PHP дают те же вероятности, что Python, с точн�
 - Хранилище: `nexus_ai_state_v1`, `nexus_ai_iocs_v1`, `nexus_ai_bank_v1`, `nexus_ai_constitution_v1`, `nexus_ai_muleexit_v1`, `nexus_ai_creditlock_v1` и др.; «Сбросить демо» и `?fresh=1` чистят всё.
 - Все строки из данных, событий и LLM выводятся через `NX.esc`. Дизайн-система — токены `:root` и шкалы `--s-*`, `--fs-*` в `assets/css/style.css`.
 - `node scripts/mask-parity.mjs` — паритет маски ПДн сервер/браузер (та же проверка идёт на `bench.html`, часть 3).
+- Тесты (их же запускает GitHub Actions, `.github/workflows/ci.yml`, на каждый push и pull request):
+  `npm install && npm test` — vitest + jsdom: разбор реквизитов, стоп-лист, оценка перевода, общий стоп-лист на сервере, модель звонка (`tests/js`);
+  `pip install -r requirements.txt && python -m pytest` — разбиение без утечки шаблонов, пороги, интервалы, экспорт модели (`tests/py`);
+  `php bank-api/tests/stoplist_test.php sqlite|json`, `php bank-api/tests/http_test.php`, `php bank-api/tests/callguard_parity_test.php` — Bank API.
 
 ```
 nexus-ai/

@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'improve/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  js:
+    name: JS (vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # package-lock.json не коммитим, пока не закреплена версия @anthropic-ai/sdk (см. package.json)
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: node scripts/mask-parity.mjs
+
+  python:
+    name: Python (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+
+  php:
+    name: PHP (bank-api)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, mbstring, json, openssl
+          coverage: none
+      - run: php -l bank-api/v1/index.php
+      - run: php bank-api/tests/stoplist_test.php sqlite
+      - run: php bank-api/tests/stoplist_test.php json
+      - run: php bank-api/tests/http_test.php
+      - run: php bank-api/tests/callguard_parity_test.php
