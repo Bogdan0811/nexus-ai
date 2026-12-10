@@ -1519,9 +1519,24 @@
       '<p class="tiny muted mt-s">Индекс 0–100 — оценка NEXUS, а не вероятность мошенничества. Профиль переводов — на синтетических данных. <button type="button" class="link-btn" data-why="last">Почему NEXUS так решил</button></p>');
   }
   let heldPanel = null; // { html, gid } — панель задержанного перевода остаётся, пока клиент её не закрыл
+  /* общий стоп-лист на сервере (stoplist-remote.js): номер нового получателя проверяется и там.
+     Ответ сервера кладётся в локальный кэш, после чего оценка перерисовывается; без сети — работаем по кэшу. */
+  let remoteAcc = '', remoteTimer = 0;
+  function remoteRecheck(acc) {
+    if (!NX.remoteStop || !acc || acc === remoteAcc) return;
+    remoteAcc = acc;
+    clearTimeout(remoteTimer);
+    remoteTimer = setTimeout(() => {
+      NX.remoteStop.ensure(acc).then((res) => {
+        const cur = ($('#trAccount') || { value: '' }).value.trim();
+        if (cur === acc && res.some((x) => x.entry)) updateRisk();
+      });
+    }, 400);
+  }
   function updateRisk() {
     const sel = $('#trRecipient'); if (!sel) return;
     const isNew = sel.value === 'new';
+    if (isNew) remoteRecheck(($('#trAccount') || { value: '' }).value.trim());
     toggleHidden('#trAccountWrap', !isNew);
     toggleHidden('#trMuleHints', !isNew);
     const box = $('#trRisk'); if (!box) return;
@@ -1566,10 +1581,21 @@
     if (d && d.tier === 'cooling') return 60;
     return coolingSecs();
   }
-  function submitTransfer() {
+  let remoteBusy = false;
+  function submitTransfer(remoteDone) {
     const inp = trInput();
     if (!inp.amount) return NX.toast('Укажите сумму', '', 'warn');
     if (!inp.recipientId && String(inp.account).trim().length < 6) return NX.toast('Укажите получателя', 'Номер телефона, карты или IBAN', 'warn');
+    // новый получатель: сначала общий стоп-лист на сервере (не дольше 2,5 с), затем прежняя проверка по кэшу
+    if (!remoteDone && !inp.recipientId && NX.remoteStop) {
+      if (remoteBusy) return;
+      remoteBusy = true;
+      const sub = $('#trForm [type="submit"]'); if (sub) sub.disabled = true;
+      NX.remoteStop.ensure(inp.account).then((res) => {
+        if (res.some((x) => x.entry === undefined)) NX.addEvent({ type: 'stoplist_offline', source: 'Общий стоп-лист', severity: 'low', title: 'Сервер стоп-листа недоступен', details: 'Получатель проверен по локальному кэшу этого устройства' });
+      }).finally(() => { remoteBusy = false; if (sub) sub.disabled = false; submitTransfer(true); });
+      return;
+    }
     if (S().user.cardBlocked) return NX.toast('Карта заблокирована', 'Разблокируйте её в разделе «Помощь → Проверка защиты»', 'warn');
     if (inp.amount > S().user.balance) return NX.toast('Недостаточно средств', 'Баланс: ' + NX.fmt(S().user.balance), 'warn');
     // «Не стань дропом»: пересылка только что пришедших чужих денег — пауза и лист выхода из схемы (mule-exit.js)

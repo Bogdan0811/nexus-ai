@@ -769,6 +769,35 @@
         return true;
       });
     },
+    // Запись из общего стоп-листа на сервере (stoplist-remote.js): кладём в локальный кэш и повышаем статус
+    // до серверного. Понижать не будем: локальное решение аналитика или снятие остаётся в силе.
+    mergeRemote(kind, value, entry) {
+      const v = NX.normIoc(kind, value);
+      if (!v || !entry || !IOC_STATUS[entry.status]) return null;
+      const now = Date.now();
+      const label = 'Общий стоп-лист NEXUS';
+      const why = 'Найден в общем стоп-листе на сервере: ' + (entry.status_label || IOC_STATUS[entry.status]) +
+        (entry.independent_sources ? ' · независимых источников: ' + entry.independent_sources : '');
+      const list = iocLoad();
+      let r = list.find((x) => x.kind === kind && x.value === v);
+      let fresh = false;
+      if (!r) {
+        r = upgradeIoc({ id: NX.uid('ioc'), kind, value: v, raw: String(value).trim(), ts: now, firstSeen: now, lastSeen: now, lastChange: now,
+          source: label, sources: [label], signals: [], srcMeta: [{ source: label, session: '', client: 'server' }],
+          status: 'suspected', alpha: 1, beta: 3, history: [{ ts: now, action: 'suspected', by: label, why }] });
+        list.unshift(r); fresh = true;
+      }
+      const prev = r.status;
+      const RANK = { suspected: 1, corroborated: 2, confirmed: 3 };
+      r.remote = { id: entry.id, status: entry.status, sources: entry.independent_sources || 0, at: now };
+      r.lastSeen = now;
+      if (r.status !== 'revoked' && (RANK[entry.status] || 0) > (RANK[effStatus(r, now)] || 0)) setIocStatus(r, entry.status, label, why, now);
+      else if (effStatus(r, now) === 'expired') setIocStatus(r, entry.status, label, why, now);
+      iocSave(list);
+      if (fresh) NX.bus.emit('ioc', { items: [r], source: label, client: '', t0: now, remote: true });
+      else if (prev !== r.status) NX.bus.emit('ioc_update', { item: r, action: 'remote', from: prev, t0: now });
+      return r;
+    },
     clear() { if (iocMem) iocMem.v = '[]'; else lsDel(IOC_KEY); },
     // Самопроверка (bench.html, часть 3): fn() работает с пустым стоп-листом в памяти, шина молчит.
     // Настоящий стоп-лист этого браузера и другие вкладки не затрагиваются. fn — синхронная.
