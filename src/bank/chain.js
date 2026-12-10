@@ -5,7 +5,7 @@ import { active, brief, current, dispIoc, effSt, findIoc, go, iocKey, iocList, s
 import { bmodal } from './monitor.js';
 import { renderRings, runDetect } from './graph.js';
 import { logCycle } from './live.js';
-import { focusGraphOnIoc } from './main.js';
+import { focusGraphOnIoc } from './stage-api.js';
 
 /* ---------- Scam Chain: цепочки счетов и распространение риска ---------- */
 let chainSel = null; // id стартового узла выбранной цепочки

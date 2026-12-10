@@ -7,7 +7,7 @@ import { consLiveHTML, consPinned, consRowHTML, renderConsPanel } from './consti
 import { immForce, renderImmunity } from './intel.js';
 import { openIncident, renderAnalytics, setIncFilter } from './incidents.js';
 import { KIND_ICON, KIND_RU, emHTML, isLeakKind, logCycle, manipHTML, renderCycle, renderTc, scoreBadge } from './live.js';
-import { holdCardHTML } from './main.js';
+import { holdCardHTML } from './stage-api.js';
 
 /* ================= OVERVIEW ================= */
 let kpiHtml = '';

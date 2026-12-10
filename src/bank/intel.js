@@ -10,7 +10,7 @@ import { nodePanel, renderRings, ringHoldStep } from './graph.js';
 import { openIncident, setStatus } from './incidents.js';
 import { logCycle } from './live.js';
 import { renderChainPanel } from './chain.js';
-import { focusGraphOnIoc } from './main.js';
+import { focusGraphOnIoc } from './stage-api.js';
 
 /* ================= АКТИВНАЯ ЗАЩИТА · РАЗВЕДКА УГРОЗ (IOC) ================= */
 function roleSwitchHTML() {
