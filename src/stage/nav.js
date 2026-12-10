@@ -2,8 +2,9 @@
 import { NX, $, esc, clamp, ic, isMobile, toast } from './helpers.js';
 import { SHORT, STEPS, LAST, MORE, isMore, BEATS, isSkip, stepFrom, S } from './state.js';
 import { call, bothReady, fitAll } from './frames.js';
-import { runCall, renderPush, trustAnswer, setRibbon, openDecoy, closeDecoy, startJudgeAuto, runBank, runSecond,
-  runAnchor, runFusion, showRecover, runVerified, renderResult, renderMetrics, refreshDynamicSlides, renderSlides } from './main.js';
+import { runCall, renderPush, trustAnswer } from './call.js';
+import { setRibbon, openDecoy, closeDecoy, startJudgeAuto, runBank, runSecond, runAnchor, runFusion, showRecover,
+  runVerified, renderResult, renderMetrics, refreshDynamicSlides, renderSlides } from './main.js';
 
 /* ---------------- навигация по шагам ---------------- */
 function goStep(n, sub, o) {
