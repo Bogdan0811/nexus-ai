@@ -75,12 +75,13 @@ function nxa_ioc_public(array $r, bool $full = false): array
     return $out;
 }
 
-/* независимые источники: разные пары «тип источника + кто сообщил» */
+/* независимые источники: разные «кто сообщил». Один и тот же сообщивший под разными типами источника
+   (приманка + жалоба с одного устройства) — один источник, иначе один человек поднял бы статус сам */
 function nxa_independent(array $r): int
 {
     $seen = [];
     foreach ($r['sources'] as $s) {
-        $seen[$s['source'] . '|' . $s['reporter']] = true;
+        $seen[(string)$s['reporter']] = true;
     }
     return count($seen);
 }

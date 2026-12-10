@@ -11,6 +11,7 @@ if (!defined('NXB')) {
 const NXA_VERSION = '1.3.0';
 const NXA_MAX_BODY = 65536;          // 64 КБ на запрос
 const NXA_RATE_PER_MIN = 120;        // запросов в минуту на ключ
+const NXA_RATE_CLIENT = 30;          // публичный клиентский ключ: запросов в минуту с одного IP
 const NXA_SIG_WINDOW = 300;          // подпись действительна ±5 минут
 const NXA_IDEM_TTL = 86400;          // ответы по Idempotency-Key хранятся 24 ч
 
@@ -25,6 +26,15 @@ function nxa_keys(): array
             'env' => 'sandbox',
             'name' => 'Песочница (публичный тестовый ключ)',
             'require_signature' => false,
+        ],
+        /* Публикуемый ключ клиентского приложения (как publishable key): виден в браузере, поэтому прав у него минимум —
+           только проверить реквизит и сообщить о мошеннике (scope client). Решения, списки, вебхуки — только ключами банка. */
+        'nx_pub_client_2026' => [
+            'secret' => '',
+            'env' => 'public',
+            'name' => 'Клиентское приложение NEXUS (публичный ключ)',
+            'require_signature' => false,
+            'scope' => 'client',
         ],
     ];
     $local = __DIR__ . '/../keys.local.php';
@@ -193,7 +203,7 @@ function nxa_auth(string $method, string $path, string $body): array
 }
 
 /* Лимит запросов: скользящее окно в минуту на ключ */
-function nxa_rate(string $env, string $key): void
+function nxa_rate(string $env, string $key, int $limit = NXA_RATE_PER_MIN): void
 {
     $minute = (int)floor(time() / 60);
     $count = nxa_tx($env, 'rate', function (array &$d) use ($key, $minute) {
@@ -204,11 +214,11 @@ function nxa_rate(string $env, string $key): void
         $d['n'][$k] = (int)($d['n'][$k] ?? 0) + 1;
         return $d['n'][$k];
     });
-    header('X-RateLimit-Limit: ' . NXA_RATE_PER_MIN);
-    header('X-RateLimit-Remaining: ' . max(0, NXA_RATE_PER_MIN - $count));
-    if ($count > NXA_RATE_PER_MIN) {
+    header('X-RateLimit-Limit: ' . $limit);
+    header('X-RateLimit-Remaining: ' . max(0, $limit - $count));
+    if ($count > $limit) {
         header('Retry-After: ' . (60 - time() % 60));
-        nxa_fail(429, 'rate_limited', 'Слишком много запросов: не больше ' . NXA_RATE_PER_MIN . ' в минуту на ключ');
+        nxa_fail(429, 'rate_limited', 'Слишком много запросов: не больше ' . $limit . ' в минуту');
     }
 }
 

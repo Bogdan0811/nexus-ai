@@ -65,7 +65,18 @@ if (empty($keyCfg['console'])) {
             'key' => substr($apiKey, 0, 12) . '…' . substr($apiKey, -4), 'client_id' => is_array($in) ? substr((string)($in['client_id'] ?? ''), 0, 64) : '']);
     });
 }
-nxa_rate($env, $apiKey);
+$clientScope = ($keyCfg['scope'] ?? 'full') === 'client';
+$clientIp = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+if ($clientScope) {
+    // публичный ключ приложения: только проверка реквизита и сообщение о мошеннике, лимит — на IP
+    $okRoute = ($route === '/stoplist/check' && $method === 'GET') || ($route === '/stoplist/reports' && $method === 'POST');
+    if (!$okRoute) {
+        nxa_fail(403, 'forbidden_scope', 'Публичный ключ приложения: доступны только GET /stoplist/check и POST /stoplist/reports. Остальное — по ключу банка.');
+    }
+    nxa_rate($env, $apiKey . '|' . $clientIp, NXA_RATE_CLIENT);
+} else {
+    nxa_rate($env, $apiKey);
+}
 nxa_seed($env);
 header('X-Nexus-Environment: ' . $env);
 
@@ -297,8 +308,15 @@ if ($route === '/stoplist' && $method === 'GET') {
 // POST /v1/stoplist/reports — сообщить о реквизите мошенника
 if ($route === '/stoplist/reports' && $method === 'POST') {
     $rq = nxa_requisite(['type' => $in['type'] ?? '', 'value' => $in['value'] ?? ''], 'value');
-    $source = nxa_enum($in, 'source', ['decoy', 'client_report', 'bank', 'partner', 'call_shield']);
-    $reporter = nxa_str($in, 'reporter_id', 64) ?: ('anon-' . substr(hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . $apiKey), 0, 10));
+    if ($clientScope) {
+        // из приложения — только приманка или жалоба клиента; независимость источника считается по IP,
+        // поэтому один человек с разными reporter_id не поднимет статус до «подтверждён корреляцией»
+        $source = nxa_enum($in, 'source', ['decoy', 'client_report']);
+        $reporter = 'ip-' . substr(hash_hmac('sha256', $clientIp, nxa_hmac_key()), 0, 12);
+    } else {
+        $source = nxa_enum($in, 'source', ['decoy', 'client_report', 'bank', 'partner', 'call_shield']);
+        $reporter = nxa_str($in, 'reporter_id', 64) ?: ('anon-' . substr(hash('sha256', $clientIp . $apiKey), 0, 10));
+    }
     [$r, $changed] = nxa_ioc_report($env, $rq['kind'], $rq['value'], $source, $reporter, nxa_str($in, 'comment', 300));
     if ($changed) {
         nxa_emit($env, 'stoplist.status_changed', nxa_ioc_public($r));
