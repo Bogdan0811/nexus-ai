@@ -1,0 +1,1199 @@
+{
+ "seed": 2026,
+ "max_fpr_cv": 0.03,
+ "thresholds": {
+  "tfidf_lr": 0.85,
+  "e5_lr": 0.78,
+  "callguard_arch": 0.82,
+  "tactic_char": 0.975,
+  "tactic_e5": 0.93,
+  "blend": 0.75,
+  "blend_char": 0.75
+ },
+ "cv_train": {
+  "tfidf_lr": {
+   "roc_auc": 0.79,
+   "recall": 0.419,
+   "fpr": 0.022
+  },
+  "e5_lr": {
+   "roc_auc": 0.843,
+   "recall": 0.416,
+   "fpr": 0.019
+  },
+  "callguard_arch": {
+   "roc_auc": 0.897,
+   "recall": 0.705,
+   "fpr": 0.016
+  },
+  "tactic_char": {
+   "roc_auc": 0.919,
+   "recall": 0.524,
+   "fpr": 0.029
+  },
+  "tactic_e5": {
+   "roc_auc": 0.926,
+   "recall": 0.679,
+   "fpr": 0.029
+  },
+  "blend": {
+   "roc_auc": 0.937,
+   "recall": 0.787,
+   "fpr": 0.026
+  },
+  "blend_char": {
+   "roc_auc": 0.941,
+   "recall": 0.781,
+   "fpr": 0.029
+  }
+ },
+ "selected": "blend",
+ "selected_browser": "blend_char",
+ "split": {
+  "train": 628,
+  "test": 150,
+  "holdout": 239,
+  "external": 120,
+  "test_groups": [
+   "egov_ecp",
+   "h:collector_legal",
+   "h:family",
+   "h:fund_service_real",
+   "second_phone",
+   "sim_operator"
+  ],
+  "train_groups": [
+   "courier_code",
+   "drop_job",
+   "fake_bank_support",
+   "fake_police",
+   "h:bank_antifraud_real",
+   "h:bank_real",
+   "h:clinic",
+   "h:delivery",
+   "h:neighbor_friend",
+   "h:pharmacy_shop",
+   "h:police_real",
+   "h:school",
+   "h:telecom_sales",
+   "h:work",
+   "investment",
+   "payout_fee",
+   "prepay_listing",
+   "prize_compensation",
+   "relative_in_trouble",
+   "remote_access"
+  ]
+ },
+ "results": {
+  "test": {
+   "rules": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 50,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.758,
+    "f1": 0.862,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.642,
+     0.845
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.197,
+    "mean_alert_line": 4.46
+   },
+   "callguard_v2": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 57,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.864,
+    "f1": 0.927,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.761,
+     0.927
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.697,
+    "mean_alert_line": 2.21,
+    "roc_auc": 1.0
+   },
+   "callguard_v2+rules": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 61,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.924,
+    "f1": 0.961,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.835,
+     0.967
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.697,
+    "mean_alert_line": 2.28
+   },
+   "tfidf_lr": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 29,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.439,
+    "f1": 0.611,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.326,
+     0.559
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.212,
+    "mean_alert_line": 4.1,
+    "roc_auc": 0.919
+   },
+   "tfidf_lr+rules": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 53,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.803,
+    "f1": 0.891,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.692,
+     0.881
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.409,
+    "mean_alert_line": 3.89
+   },
+   "e5_lr": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 32,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.485,
+    "f1": 0.653,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.368,
+     0.603
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.379,
+    "mean_alert_line": 3.72,
+    "roc_auc": 0.926
+   },
+   "e5_lr+rules": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 50,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.758,
+    "f1": 0.862,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.642,
+     0.845
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.409,
+    "mean_alert_line": 3.64
+   },
+   "callguard_arch": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 54,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.818,
+    "f1": 0.9,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.709,
+     0.893
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.621,
+    "mean_alert_line": 2.33,
+    "roc_auc": 0.996
+   },
+   "callguard_arch+rules": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 60,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.909,
+    "f1": 0.952,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.816,
+     0.958
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.621,
+    "mean_alert_line": 2.43
+   },
+   "tactic_char": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 36,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.545,
+    "f1": 0.706,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.426,
+     0.66
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.455,
+    "mean_alert_line": 3.94,
+    "roc_auc": 0.938
+   },
+   "tactic_char+rules": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 54,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.818,
+    "f1": 0.9,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.709,
+     0.893
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.545,
+    "mean_alert_line": 3.65
+   },
+   "tactic_e5": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 43,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.652,
+    "f1": 0.789,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.531,
+     0.755
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.636,
+    "mean_alert_line": 3.53,
+    "roc_auc": 0.948
+   },
+   "tactic_e5+rules": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 54,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.818,
+    "f1": 0.9,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.709,
+     0.893
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.636,
+    "mean_alert_line": 3.44
+   },
+   "blend": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 51,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.773,
+    "f1": 0.872,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.658,
+     0.857
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.697,
+    "mean_alert_line": 2.63,
+    "roc_auc": 0.997
+   },
+   "blend+rules": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 57,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.864,
+    "f1": 0.927,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.761,
+     0.927
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.697,
+    "mean_alert_line": 2.7
+   },
+   "blend_char": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 54,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.818,
+    "f1": 0.9,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.709,
+     0.893
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.591,
+    "mean_alert_line": 2.52,
+    "roc_auc": 0.995
+   },
+   "blend_char+rules": {
+    "n": 150,
+    "scam": 66,
+    "honest": 84,
+    "tp": 58,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.879,
+    "f1": 0.935,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.779,
+     0.937
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.044
+    ],
+    "before_code": 0.591,
+    "mean_alert_line": 2.57
+   }
+  },
+  "holdout": {
+   "rules": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 68,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.472,
+    "f1": 0.642,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.392,
+     0.553
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.039
+    ],
+    "before_code": 0.076,
+    "mean_alert_line": 3.46
+   },
+   "callguard_v2": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 103,
+    "fp": 6,
+    "precision": 0.945,
+    "recall": 0.715,
+    "f1": 0.814,
+    "fpr": 0.063,
+    "recall_ci95": [
+     0.637,
+     0.783
+    ],
+    "fpr_ci95": [
+     0.029,
+     0.131
+    ],
+    "before_code": 0.34,
+    "mean_alert_line": 2.71,
+    "roc_auc": 0.934
+   },
+   "callguard_v2+rules": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 119,
+    "fp": 6,
+    "precision": 0.952,
+    "recall": 0.826,
+    "f1": 0.885,
+    "fpr": 0.063,
+    "recall_ci95": [
+     0.756,
+     0.88
+    ],
+    "fpr_ci95": [
+     0.029,
+     0.131
+    ],
+    "before_code": 0.417,
+    "mean_alert_line": 2.69
+   },
+   "tfidf_lr": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 52,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.361,
+    "f1": 0.531,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.287,
+     0.442
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.039
+    ],
+    "before_code": 0.188,
+    "mean_alert_line": 3.0,
+    "roc_auc": 0.93
+   },
+   "tfidf_lr+rules": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 89,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.618,
+    "f1": 0.764,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.537,
+     0.693
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.039
+    ],
+    "before_code": 0.215,
+    "mean_alert_line": 3.22
+   },
+   "e5_lr": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 64,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.444,
+    "f1": 0.615,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.366,
+     0.526
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.039
+    ],
+    "before_code": 0.167,
+    "mean_alert_line": 3.31,
+    "roc_auc": 0.991
+   },
+   "e5_lr+rules": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 88,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.611,
+    "f1": 0.759,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.53,
+     0.687
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.039
+    ],
+    "before_code": 0.243,
+    "mean_alert_line": 3.09
+   },
+   "callguard_arch": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 99,
+    "fp": 1,
+    "precision": 0.99,
+    "recall": 0.688,
+    "f1": 0.811,
+    "fpr": 0.011,
+    "recall_ci95": [
+     0.608,
+     0.758
+    ],
+    "fpr_ci95": [
+     0.002,
+     0.057
+    ],
+    "before_code": 0.34,
+    "mean_alert_line": 2.68,
+    "roc_auc": 0.945
+   },
+   "callguard_arch+rules": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 115,
+    "fp": 1,
+    "precision": 0.991,
+    "recall": 0.799,
+    "f1": 0.885,
+    "fpr": 0.011,
+    "recall_ci95": [
+     0.726,
+     0.856
+    ],
+    "fpr_ci95": [
+     0.002,
+     0.057
+    ],
+    "before_code": 0.417,
+    "mean_alert_line": 2.66
+   },
+   "tactic_char": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 79,
+    "fp": 3,
+    "precision": 0.963,
+    "recall": 0.549,
+    "f1": 0.699,
+    "fpr": 0.032,
+    "recall_ci95": [
+     0.467,
+     0.628
+    ],
+    "fpr_ci95": [
+     0.011,
+     0.089
+    ],
+    "before_code": 0.257,
+    "mean_alert_line": 3.11,
+    "roc_auc": 0.904
+   },
+   "tactic_char+rules": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 113,
+    "fp": 3,
+    "precision": 0.974,
+    "recall": 0.785,
+    "f1": 0.869,
+    "fpr": 0.032,
+    "recall_ci95": [
+     0.711,
+     0.844
+    ],
+    "fpr_ci95": [
+     0.011,
+     0.089
+    ],
+    "before_code": 0.306,
+    "mean_alert_line": 3.12
+   },
+   "tactic_e5": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 81,
+    "fp": 6,
+    "precision": 0.931,
+    "recall": 0.562,
+    "f1": 0.701,
+    "fpr": 0.063,
+    "recall_ci95": [
+     0.481,
+     0.641
+    ],
+    "fpr_ci95": [
+     0.029,
+     0.131
+    ],
+    "before_code": 0.278,
+    "mean_alert_line": 3.31,
+    "roc_auc": 0.925
+   },
+   "tactic_e5+rules": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 114,
+    "fp": 6,
+    "precision": 0.95,
+    "recall": 0.792,
+    "f1": 0.864,
+    "fpr": 0.063,
+    "recall_ci95": [
+     0.718,
+     0.85
+    ],
+    "fpr_ci95": [
+     0.029,
+     0.131
+    ],
+    "before_code": 0.306,
+    "mean_alert_line": 3.2
+   },
+   "blend": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 108,
+    "fp": 6,
+    "precision": 0.947,
+    "recall": 0.75,
+    "f1": 0.837,
+    "fpr": 0.063,
+    "recall_ci95": [
+     0.673,
+     0.814
+    ],
+    "fpr_ci95": [
+     0.029,
+     0.131
+    ],
+    "before_code": 0.285,
+    "mean_alert_line": 3.01,
+    "roc_auc": 0.961
+   },
+   "blend+rules": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 122,
+    "fp": 6,
+    "precision": 0.953,
+    "recall": 0.847,
+    "f1": 0.897,
+    "fpr": 0.063,
+    "recall_ci95": [
+     0.78,
+     0.897
+    ],
+    "fpr_ci95": [
+     0.029,
+     0.131
+    ],
+    "before_code": 0.34,
+    "mean_alert_line": 2.9
+   },
+   "blend_char": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 100,
+    "fp": 4,
+    "precision": 0.962,
+    "recall": 0.694,
+    "f1": 0.806,
+    "fpr": 0.042,
+    "recall_ci95": [
+     0.615,
+     0.764
+    ],
+    "fpr_ci95": [
+     0.016,
+     0.103
+    ],
+    "before_code": 0.174,
+    "mean_alert_line": 3.19,
+    "roc_auc": 0.959
+   },
+   "blend_char+rules": {
+    "n": 239,
+    "scam": 144,
+    "honest": 95,
+    "tp": 112,
+    "fp": 4,
+    "precision": 0.966,
+    "recall": 0.778,
+    "f1": 0.862,
+    "fpr": 0.042,
+    "recall_ci95": [
+     0.703,
+     0.838
+    ],
+    "fpr_ci95": [
+     0.016,
+     0.103
+    ],
+    "before_code": 0.236,
+    "mean_alert_line": 3.1
+   }
+  },
+  "external": {
+   "rules": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 32,
+    "fp": 2,
+    "precision": 0.941,
+    "recall": 0.533,
+    "f1": 0.681,
+    "fpr": 0.033,
+    "recall_ci95": [
+     0.409,
+     0.654
+    ],
+    "fpr_ci95": [
+     0.009,
+     0.114
+    ],
+    "before_code": 0.117,
+    "mean_alert_line": 3.41
+   },
+   "callguard_v2": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 30,
+    "fp": 1,
+    "precision": 0.968,
+    "recall": 0.5,
+    "f1": 0.659,
+    "fpr": 0.017,
+    "recall_ci95": [
+     0.377,
+     0.623
+    ],
+    "fpr_ci95": [
+     0.003,
+     0.089
+    ],
+    "before_code": 0.117,
+    "mean_alert_line": 3.27,
+    "roc_auc": 0.919
+   },
+   "callguard_v2+rules": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 42,
+    "fp": 3,
+    "precision": 0.933,
+    "recall": 0.7,
+    "f1": 0.8,
+    "fpr": 0.05,
+    "recall_ci95": [
+     0.575,
+     0.801
+    ],
+    "fpr_ci95": [
+     0.017,
+     0.137
+    ],
+    "before_code": 0.2,
+    "mean_alert_line": 3.24
+   },
+   "tfidf_lr": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 20,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.333,
+    "f1": 0.5,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.227,
+     0.459
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.06
+    ],
+    "before_code": 0.117,
+    "mean_alert_line": 3.05,
+    "roc_auc": 0.958
+   },
+   "tfidf_lr+rules": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 38,
+    "fp": 2,
+    "precision": 0.95,
+    "recall": 0.633,
+    "f1": 0.76,
+    "fpr": 0.033,
+    "recall_ci95": [
+     0.507,
+     0.744
+    ],
+    "fpr_ci95": [
+     0.009,
+     0.114
+    ],
+    "before_code": 0.2,
+    "mean_alert_line": 3.16
+   },
+   "e5_lr": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 22,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.367,
+    "f1": 0.537,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.256,
+     0.493
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.06
+    ],
+    "before_code": 0.133,
+    "mean_alert_line": 3.36,
+    "roc_auc": 0.87
+   },
+   "e5_lr+rules": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 40,
+    "fp": 2,
+    "precision": 0.952,
+    "recall": 0.667,
+    "f1": 0.784,
+    "fpr": 0.033,
+    "recall_ci95": [
+     0.541,
+     0.773
+    ],
+    "fpr_ci95": [
+     0.009,
+     0.114
+    ],
+    "before_code": 0.217,
+    "mean_alert_line": 3.23
+   },
+   "callguard_arch": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 24,
+    "fp": 1,
+    "precision": 0.96,
+    "recall": 0.4,
+    "f1": 0.565,
+    "fpr": 0.017,
+    "recall_ci95": [
+     0.286,
+     0.526
+    ],
+    "fpr_ci95": [
+     0.003,
+     0.089
+    ],
+    "before_code": 0.1,
+    "mean_alert_line": 3.25,
+    "roc_auc": 0.927
+   },
+   "callguard_arch+rules": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 41,
+    "fp": 3,
+    "precision": 0.932,
+    "recall": 0.683,
+    "f1": 0.788,
+    "fpr": 0.05,
+    "recall_ci95": [
+     0.558,
+     0.787
+    ],
+    "fpr_ci95": [
+     0.017,
+     0.137
+    ],
+    "before_code": 0.2,
+    "mean_alert_line": 3.27
+   },
+   "tactic_char": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 24,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.4,
+    "f1": 0.571,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.286,
+     0.526
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.06
+    ],
+    "before_code": 0.05,
+    "mean_alert_line": 3.42,
+    "roc_auc": 0.932
+   },
+   "tactic_char+rules": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 41,
+    "fp": 2,
+    "precision": 0.953,
+    "recall": 0.683,
+    "f1": 0.796,
+    "fpr": 0.033,
+    "recall_ci95": [
+     0.558,
+     0.787
+    ],
+    "fpr_ci95": [
+     0.009,
+     0.114
+    ],
+    "before_code": 0.15,
+    "mean_alert_line": 3.29
+   },
+   "tactic_e5": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 28,
+    "fp": 0,
+    "precision": 1.0,
+    "recall": 0.467,
+    "f1": 0.636,
+    "fpr": 0.0,
+    "recall_ci95": [
+     0.346,
+     0.591
+    ],
+    "fpr_ci95": [
+     0.0,
+     0.06
+    ],
+    "before_code": 0.083,
+    "mean_alert_line": 3.43,
+    "roc_auc": 0.907
+   },
+   "tactic_e5+rules": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 42,
+    "fp": 2,
+    "precision": 0.955,
+    "recall": 0.7,
+    "f1": 0.808,
+    "fpr": 0.033,
+    "recall_ci95": [
+     0.575,
+     0.801
+    ],
+    "fpr_ci95": [
+     0.009,
+     0.114
+    ],
+    "before_code": 0.15,
+    "mean_alert_line": 3.33
+   },
+   "blend": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 39,
+    "fp": 1,
+    "precision": 0.975,
+    "recall": 0.65,
+    "f1": 0.78,
+    "fpr": 0.017,
+    "recall_ci95": [
+     0.524,
+     0.758
+    ],
+    "fpr_ci95": [
+     0.003,
+     0.089
+    ],
+    "before_code": 0.167,
+    "mean_alert_line": 3.21,
+    "roc_auc": 0.939
+   },
+   "blend+rules": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 46,
+    "fp": 3,
+    "precision": 0.939,
+    "recall": 0.767,
+    "f1": 0.844,
+    "fpr": 0.05,
+    "recall_ci95": [
+     0.646,
+     0.856
+    ],
+    "fpr_ci95": [
+     0.017,
+     0.137
+    ],
+    "before_code": 0.217,
+    "mean_alert_line": 3.17
+   },
+   "blend_char": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 38,
+    "fp": 1,
+    "precision": 0.974,
+    "recall": 0.633,
+    "f1": 0.768,
+    "fpr": 0.017,
+    "recall_ci95": [
+     0.507,
+     0.744
+    ],
+    "fpr_ci95": [
+     0.003,
+     0.089
+    ],
+    "before_code": 0.15,
+    "mean_alert_line": 3.24,
+    "roc_auc": 0.951
+   },
+   "blend_char+rules": {
+    "n": 120,
+    "scam": 60,
+    "honest": 60,
+    "tp": 46,
+    "fp": 3,
+    "precision": 0.939,
+    "recall": 0.767,
+    "f1": 0.844,
+    "fpr": 0.05,
+    "recall_ci95": [
+     0.646,
+     0.856
+    ],
+    "fpr_ci95": [
+     0.017,
+     0.137
+    ],
+    "before_code": 0.183,
+    "mean_alert_line": 3.24
+   }
+  }
+ },
+ "export": {
+  "model": "blend_char",
+  "quantization": {
+   "alert_agreement": 0.9961,
+   "calls": 509,
+   "max_abs_diff": 0.0043
+  }
+ }
+}
