@@ -2,7 +2,8 @@
 import { $, FL, NO_INJECT, clamp, MQ, isMobile, waitFor, toast, errToast, PHONE_VW, BANK_VW } from './helpers.js';
 import { S } from './state.js';
 import { checkScene } from './bus.js';
-import { enterStep, applyLayout, onKey } from './main.js';
+import { enterStep, applyLayout } from './nav.js';
+import { onKey } from './main.js';
 
 /* ---------------- iframe ---------------- */
 const FR = {
