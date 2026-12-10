@@ -6,7 +6,7 @@ import { renderCorePill } from './home.js';
 import { hh } from './dna.js';
 import { cxArt, cxGet, cxGuardian, cxRequest } from './constitution.js';
 import { cxSetStable } from './constitution-view.js';
-import { safe } from './main.js';
+import { safe } from './boot.js';
 
 
 /* ================= БЕЗОПАСНОСТЬ (индекс защиты + устройство + настройки) ================= */

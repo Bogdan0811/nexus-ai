@@ -5,7 +5,7 @@ import { go, shown } from './nav.js';
 import { eventItem, renderCorePill } from './home.js';
 import { CX, GUARD_WAIT, cxArt, cxGet, cxGuardian, cxRequestGuardian, cxResolveGuardian, nameAcc, nameDat } from './constitution.js';
 import { cxSetStable, renderCxGuardian } from './constitution-view.js';
-import { safe } from './main.js';
+import { safe } from './boot.js';
 
 
 /* ================= СЕМЬЯ ================= */

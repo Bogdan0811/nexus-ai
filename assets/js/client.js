@@ -1,13 +1,6 @@
 /* СОБРАНО из src/client/ командой `npm run build` — не редактировать вручную. */
 "use strict";
 (() => {
-  // src/client/state.js
-  var clientState = {
-    cxAttackCall: false,
-    // флаг звонка включила constitutionAttack (снимаем только его)
-    lastHeld: null
-  };
-
   // src/client/base.js
   var NX = window.NX;
   var $ = (s, r) => (r || document).querySelector(s);
@@ -134,6 +127,13 @@
     return '<div class="notice ' + (suspected ? "" : "warn") + ' mt">Реквизит в стоп-листе NEXUS: <b>' + esc(ioc.label || NX.iocs.label(ioc.status)) + "</b> · источник: " + esc(src) + (ioc.firstSeen ? " · получен " + esc(sinceClock(ioc.firstSeen)) : "") + (suspected ? "<br>Один источник: сам по себе реквизит перевод не удерживает — только усиленная проверка (защита от отравления стоп-листа). Удержать может другое правило, например активный звонок." : "") + "</div>";
   }
   var MOM = { name: "Гульнара Сапарова", short: "Гульнара", age: 63, label: "Гульнара С., 63" };
+
+  // src/client/state.js
+  var clientState = {
+    cxAttackCall: false,
+    // флаг звонка включила constitutionAttack (снимаем только его)
+    lastHeld: null
+  };
 
   // src/client/scam.js
   var EXAMPLES = [
@@ -548,6 +548,879 @@
     } catch (e) {
       st.textContent = "OCR недоступен (нужен интернет или истекло время ожидания). Вставьте текст во вкладке «SMS / текст».";
     }
+  }
+
+  // src/client/family.js
+  function withState(tmp, fn) {
+    const saved = NX.state;
+    NX.state = tmp;
+    try {
+      return fn();
+    } finally {
+      NX.state = saved;
+    }
+  }
+  function syntheticClient(p) {
+    const now = Date.now(), DAY = 864e5;
+    return {
+      version: 2,
+      user: { name: p.name, short: p.short || p.name, balance: p.balance || 9e5, savings: 0, card: "", cardBlocked: false },
+      transactions: [25e3, 3e4, 35e3].map((a, i) => ({ id: "syn" + i, ts: now - (9 + i * 14) * DAY, type: "transfer", category: "Переводы", merchant: "Перевод", amount: -a })),
+      events: [],
+      devices: [],
+      family: [],
+      subsCancelled: [],
+      scoreHistory: [],
+      goal: { name: "", target: 1, saved: 0 },
+      settings: { twoFA: true, pushAlerts: true, biometrics: false, nightLimit: false, geoLock: false, remoteAccessBlock: true, transferLimit: 1e6, scamCallProtect: false, coolingPeriod: true }
+    };
+  }
+  function guardianPush(p) {
+    const o = p || {};
+    const st = S();
+    const ward = o.ward || (persona === "mom" ? MOM.name + ", " + MOM.age : "Гульнара Сапарова, 63");
+    const guardian = o.guardian || (persona === "mom" ? personaBase ? personaBase.name : "Айгерим Нурланова" : st.user.name);
+    const payload = { ward, guardian, score: o.score || null, category: o.category || "", quote: o.quote || "", amount: o.amount || 0, simulated: !!o.simulated, t0: Date.now() };
+    NX.bus.emit("guardian_push", payload);
+    NX.addEvent({ type: "guardian_push", source: "Семья", severity: "med", title: "Опекуну отправлено уведомление", details: ward + " · " + (o.category || "звонок мошенника распознан") + (o.score ? " · индекс " + o.score : "") });
+    NX.toast("Опекун получил уведомление", guardian.split(" ")[0] + " видит тревогу и может вмешаться", "info", "users");
+    if (shown("family")) renderFamily();
+    return payload;
+  }
+  function renderFamily() {
+    const st = S();
+    let head = "";
+    if (persona === "mom") {
+      const g = personaBase ? personaBase.name : "Айгерим Нурланова";
+      head = '<div class="member"><div class="avatar" style="width:46px;height:46px">' + esc(initials(g)) + '</div><div class="grow"><b>Ваш опекун: ' + esc(g) + '</b><div class="small muted">Дочь · получает уведомление, если NEXUS распознаёт звонок мошенника или крупный перевод</div></div><span class="badge ok">подключён</span></div>';
+    }
+    const members = persona === "mom" ? [] : st.family;
+    const list = setHtml("#familyList", head + members.map((f) => '<div class="member"><div class="avatar" style="width:46px;height:46px">' + esc(initials(f.name)) + '</div><div class="grow"><b>' + esc(f.name) + '</b><div class="small muted">' + esc(f.relation) + " · " + esc(f.phone) + '</div><div class="row wrap gap-s mt-s">' + (f.protected ? '<span class="badge ok">под защитой</span>' : '<span class="badge warn">не защищён</span>') + '<span class="badge info plain">лимит ' + NX.fmt(f.limit) + "</span>" + (f.guardian ? '<span class="badge violet plain">вы — опекун</span>' : "") + (f.alerts ? '<span class="badge high">' + NX.countOf(f.alerts, ["угроза", "угрозы", "угроз"]) + " за месяц</span>" : "") + '</div></div><div class="col gap-s" style="align-items:flex-end"><label class="switch" title="Защита"><input type="checkbox" data-fam="' + esc(f.id) + '" aria-label="Защита: ' + esc(f.name || "") + '" ' + (f.protected ? "checked" : "") + '><span></span></label><button class="btn sm danger" type="button" data-panic="' + esc(f.id) + '">Тревога</button></div></div>').join(""));
+    if (list) {
+      $$("[data-fam]", list).forEach((cb) => cb.onchange = () => {
+        const f = st.family.find((x) => x.id === cb.dataset.fam);
+        if (!f) return;
+        f.protected = cb.checked;
+        f.guardian = cb.checked;
+        NX.save();
+        renderFamily();
+        renderCorePill();
+        NX.toast(cb.checked ? "Защита включена" : "Защита отключена", f.name, cb.checked ? "ok" : "warn");
+      });
+      $$("[data-panic]", list).forEach((b) => b.onclick = () => {
+        const f = st.family.find((x) => x.id === b.dataset.panic);
+        if (!f) return;
+        NX.addEvent({ type: "family_panic", source: "Семья", severity: "med", title: "Тревожная кнопка: карты заблокированы", details: f.name });
+        NX.toast("Карты заблокированы", "Все карты: " + f.name + " — временно", "warn", "lock");
+        renderFamily();
+      });
+    }
+    const famEv = st.events.filter((e) => e.source === "Семья" || e.source === "Family Protection" || e.source === "Trust Circle");
+    setHtml("#famFeed", famEv.slice(0, 8).map((e) => eventItem(e)).join("") || '<div class="empty">Событий пока нет</div>');
+    renderTc();
+    safe("guardian card", () => {
+      const s = cxGet();
+      if (s) renderCxGuardian(s);
+    });
+  }
+  function initFamily() {
+    const add = $("#addMemberBtn");
+    if (add) add.onclick = () => {
+      const box = NX.modal('<h3>Добавить близкого</h3><p class="small muted">Мы отправим приглашение в приложение NEXUS. Защита включится после согласия близкого.</p><div class="col mt"><div class="field"><label for="fmName">Имя</label><input class="input" id="fmName" maxlength="60" placeholder="Имя и фамилия"></div><div class="field"><label for="fmRel">Кем приходится</label><input class="input" id="fmRel" maxlength="60" placeholder="Например: папа, 68 лет"></div><div class="field"><label for="fmPhone">Телефон</label><input class="input mono" id="fmPhone" maxlength="20" placeholder="+7 7__ ___ __ __"></div><div class="field"><label for="fmLimit">Лимит перевода без вашего подтверждения</label><select class="input" id="fmLimit"><option value="50000">50 000 ₸</option><option value="100000" selected>100 000 ₸</option><option value="200000">200 000 ₸</option></select></div></div><div class="row mt" style="justify-content:flex-end"><button class="btn" type="button" data-close>Отмена</button><button class="btn primary" type="button" data-fm-save>Отправить приглашение</button></div>');
+      const save = box && $("[data-fm-save]", box);
+      if (save) save.onclick = () => {
+        const name = ($("#fmName", box).value || "").trim();
+        if (!name) return NX.toast("Укажите имя", "", "warn");
+        const ph = ($("#fmPhone", box).value || "").trim();
+        const limit = +$("#fmLimit", box).value || 1e5;
+        S().family.push({ id: NX.uid("f"), name, relation: ($("#fmRel", box).value || "").trim() || "Родственник", phone: ph ? ph.replace(/(\+?\d[\d\s]{3,6})[\d\s]{3,4}/, "$1 *** ") : "—", protected: true, limit, alerts: 0, guardian: true });
+        NX.save();
+        NX.closeModal();
+        renderFamily();
+        renderCorePill();
+        NX.toast("Приглашение отправлено", name, "ok");
+      };
+    };
+    const sim = $("#famSimBtn");
+    if (sim) sim.onclick = () => {
+      tcSimulate();
+    };
+    const tcBox = $("#tcRequests");
+    if (tcBox) tcBox.addEventListener("click", onTcClick);
+  }
+  var TC = { meta: {}, ext: [], local: [] };
+  var MOM_WARD = { name: MOM.name, short: "Гульнара-апа", dat: "Маме", nom: "Мама", label: MOM.label };
+  function tcRound(a) {
+    const n = Math.abs(Number(a) || 0);
+    if (!n) return "";
+    const step = n >= 1e6 ? 1e5 : n >= 1e5 ? 1e4 : 1e3;
+    return "≈" + NX.fmt(Math.max(step, Math.round(n / step) * step));
+  }
+  function tcWard(item) {
+    const m = item && item.meta || {};
+    if (item && item.ward) return item.ward;
+    if (m.ward) return m.ward;
+    if (persona === "mom" || m.mom) return MOM_WARD;
+    const u = S().user || {};
+    return { name: u.name, short: u.short, dat: nameDat(u.short || ""), nom: u.short, label: u.name };
+  }
+  function tcIsTransfer(item) {
+    const p = item && item.purpose || "check";
+    return p === "check" || p === "transfer";
+  }
+  function tcText(item) {
+    const w = tcWard(item);
+    const sum = tcRound(item.amount);
+    const purpose = item.purpose || "check";
+    if (purpose === "weaken") return w.nom + " пытается ослабить свои правила" + (item.call ? " во время телефонного звонка" : "");
+    if (purpose === "exit") return w.nom + " просит досрочно снять защитный режим";
+    if (purpose === "plan") return w.nom + " добавляет новый план платежей в свои правила";
+    if (purpose === "emergency") return w.nom + " включила «Заблокировать всё» и просит поддержки";
+    if (purpose === "emergency_off") return w.nom + " просит снять «Заблокировать всё» — защитный режим кабинета";
+    if (!tcIsTransfer(item)) return w.nom + " просит подтвердить изменение защиты";
+    const what = "отправить " + (sum || "деньги") + " новому получателю";
+    const held = item.held != null ? item.held : !(item.meta && item.meta.held === false);
+    return item.call ? w.dat + " звонит предполагаемый мошенник, она пытается " + what : w.nom + " пытается " + what + (held ? " — перевод удержан до проверки" : " — нужно ваше подтверждение");
+  }
+  var TC_STATUS = { approved: "approve", approve: "approve", rejected: "reject", reject: "reject", pending: "pending" };
+  function tcList() {
+    const s = cxGet();
+    const cxReqs = (s && s.requests || []).filter((r) => r && r.id).map((r) => {
+      const m = TC.meta[r.id] || {};
+      return {
+        id: r.id,
+        ts: r.ts || 0,
+        status: TC_STATUS[r.status] || "expired",
+        purpose: r.purpose || "check",
+        amount: r.amount || m.amount || 0,
+        call: m.call != null ? !!m.call : /звон/i.test(String(r.reason || "")),
+        guardian: r.guardian || "",
+        relation: r.relation || "",
+        src: "cx",
+        meta: m,
+        resolvedAt: r.resolvedAt || 0,
+        by: r.by || ""
+      };
+    });
+    const ids = new Set(cxReqs.map((r) => r.id));
+    return TC.ext.filter((r) => !ids.has(r.id)).concat(TC.local, cxReqs).sort((a, b) => (a.status === "pending" ? 0 : 1) - (b.status === "pending" ? 0 : 1) || (b.ts || 0) - (a.ts || 0));
+  }
+  function tcPending() {
+    try {
+      return tcList().filter((r) => r.status === "pending").length;
+    } catch (e) {
+      return 0;
+    }
+  }
+  function renderTcBadge() {
+    const b = $("#tcBadge");
+    if (!b) return;
+    const n = tcPending();
+    b.textContent = n ? String(n) : "";
+    b.classList.toggle("hidden", !n);
+  }
+  function tcAddressee(it) {
+    if (it.src === "ext") return { name: it.guardian || "доверенное лицо", relation: it.relation || "доверенное лицо", self: !!it.toMe };
+    if (it.src === "local") return { name: S().user.name, relation: "дочь", self: true };
+    const g = cxGuardian(cxGet());
+    return { name: it.guardian || g.name, relation: it.relation || g.relation, self: false };
+  }
+  function tcItemHtml(it, compact) {
+    const to = tcAddressee(it);
+    const short = String(to.name || "").split(" ")[0] || "доверенное лицо";
+    const pending2 = it.status === "pending";
+    const isTx = tcIsTransfer(it);
+    const head = '<div class="tc-push"><div class="tc-push-top"><span class="tc-app">' + NX.icon("users", "", 14) + 'NEXUS · «Близкие»</span><span class="tiny muted">' + esc(it.ts ? NX.hm(it.ts) : "") + '</span></div><div class="tc-push-t">' + (pending2 ? "Нужна ваша проверка" : "Запрос на проверку") + '</div><div class="tc-push-x">«' + esc(tcText(it)) + '»</div><div class="tc-mask">' + (isTx ? "<span>" + NX.icon("lock", "", 12) + "сумма округлена</span><span>" + NX.icon("lock", "", 12) + "получатель скрыт</span>" : "") + "<span>" + NX.icon("lock", "", 12) + "баланс не виден</span></div></div>";
+    const meta = '<div class="tc-to small muted">' + (to.self ? "Запрос пришёл вам как доверенному лицу" : "Получатель запроса: <b>" + esc(short) + "</b> (" + esc(to.relation || "доверенное лицо") + ") — видит его ровно так") + (it.simulated ? ' · <span class="cx-demo-tag">демо</span>' : "") + "</div>";
+    let body;
+    if (pending2) {
+      const demo = !to.self;
+      const cls = compact || demo ? ["btn sm ghost", "btn sm ghost"] : ["btn danger", "btn ok"];
+      body = '<div class="tc-acts">' + (demo ? '<span class="tiny muted tc-demo-note"><span class="cx-demo-tag">демо</span> ответить за ' + esc(nameAcc(short)) + ":</span>" : "") + '<button class="' + cls[0] + '" type="button" data-tc="reject" data-id="' + esc(it.id) + '">' + NX.icon("lock", "", 15) + (isTx ? "Нужна проверка — удержать" : "Нужна проверка — оставить защиту") + '</button><button class="' + cls[1] + '" type="button" data-tc="approve" data-id="' + esc(it.id) + '">' + NX.icon("check", "", 15) + (isTx ? "Всё в порядке — я рядом" : "Всё в порядке — разрешить") + "</button></div>";
+    } else if (it.status === "reject") {
+      body = '<div class="tc-res bad">' + NX.icon("shield", "", 16) + "<div><b>Решение: «" + (isTx ? "Нужна проверка — удержать" : "Нужна проверка — оставить защиту") + '»</b><div class="small muted">' + (isTx ? "Перевод не уйдёт, на 24 часа включён защитный режим. Доверенное лицо перезвонит; банк проверит операцию." : "Защита остаётся включённой. Доверенное лицо перезвонит.") + "</div></div></div>";
+    } else if (it.status === "approve") {
+      body = '<div class="tc-res ok">' + NX.icon("shieldCheck", "", 16) + "<div><b>Решение: «" + (isTx ? "Всё в порядке — я рядом" : "Всё в порядке — разрешить") + '»</b><div class="small muted">' + (isTx ? "Если банк видит признаки мошенничества, он всё равно проверит операцию — решение доверенного лица это не отменяет." : "Доверенное лицо подтвердило изменение защиты.") + "</div></div></div>";
+    } else body = '<div class="tc-res">' + NX.icon("clock", "", 16) + '<div class="small muted">' + (it.meta && it.meta.cancelled ? "Перевод отменён — проверка больше не нужна" : "Запрос больше не актуален") + "</div></div>";
+    return '<div class="tc-req' + (pending2 ? " pending" : "") + '" data-tc-item="' + esc(it.id) + '">' + head + meta + body + "</div>";
+  }
+  function renderTc() {
+    const el = $("#tcRequests");
+    if (!el) return;
+    const all = tcList().slice(0, 4);
+    const inbox = all.filter((it) => tcAddressee(it).self);
+    const sent = all.filter((it) => !tcAddressee(it).self);
+    const mainId = (inbox.find((it) => it.status === "pending") || {}).id;
+    const group = (title, arr) => arr.length ? '<h4 class="small mt-s mb-s">' + esc(title) + '</h4><div class="tc-list">' + arr.map((it) => tcItemHtml(it, it.id !== mainId)).join("") + "</div>" : "";
+    const list = all;
+    const sim = $("#famSimBtn");
+    if (sim) {
+      sim.textContent = "";
+      sim.insertAdjacentHTML("afterbegin", NX.icon("play", "", 16));
+      sim.appendChild(document.createTextNode(persona === "mom" ? "Демо: запрос Айгерим" : "Демо: маме звонит мошенник"));
+    }
+    const intro = persona === "mom" ? '<p class="small muted mb-s">Если ваш перевод похож на результат обмана, NEXUS не просто уведомит дочь, а попросит её проверить ситуацию. Она увидит только это — без реквизитов и баланса.</p>' : '<p class="small muted mb-s">Вы — доверенное лицо мамы. Когда ей звонит предполагаемый мошенник и она пытается перевести деньги, сюда приходит запрос на проверку.</p>';
+    cxSetStable(el, intro + (list.length ? group("Пришло вам — нужна ваша проверка", inbox) + group("Вы попросили близкого проверить", sent) : '<div class="empty" style="padding:18px 8px"><div class="empty-ic">' + NX.icon("users", "", 26) + '</div><b>Запросов на проверку нет</b><p class="small mt-s">Запрос появится, когда перевод удержит ваше правило или NEXUS распознает звонок мошенника. Нажмите «' + (persona === "mom" ? "Демо: запрос Айгерим" : "Демо: маме звонит мошенник") + "», чтобы увидеть, как он выглядит.</p></div>"));
+    renderTcBadge();
+  }
+  function tcDecide(id, verdict) {
+    const it = tcList().find((x) => x.id === id);
+    if (!it || it.status !== "pending") return false;
+    const v = verdict === "approve" ? "approve" : "reject";
+    const to = tcAddressee(it);
+    if (it.src === "cx") cxResolveGuardian(id, v, to.self ? "guardian" : "demo");
+    else {
+      const rec = TC.local.find((x) => x.id === id) || TC.ext.find((x) => x.id === id);
+      if (rec) {
+        rec.status = v;
+        rec.resolvedAt = Date.now();
+      }
+      NX.bus.emit("guardian_response", { id, verdict: v, by: "guardian", trustCircle: true, ward: tcWard(it).label || "", amount: it.amount || 0 });
+      if (GUARD_WAIT[id]) GUARD_WAIT[id](v);
+      if (it.src === "local" && v === "reject") {
+        const f = (S().family || []).find((x) => x.name === MOM.name) || (S().family || [])[0];
+        NX.inbox.push({
+          id: NX.uid("inc"),
+          ts: Date.now(),
+          client: MOM.label + " (доверенное лицо: " + S().user.short + ")",
+          type: "Вишинг пожилого клиента",
+          title: "«Близкие»: удержан перевод " + tcRound(it.amount) + " новому получателю",
+          score: 85,
+          amount: it.amount || 0,
+          account: "новый получатель",
+          source: "Trust Circle",
+          status: "new",
+          factors: ["Звонок предполагаемого мошенника во время перевода", "Новый получатель", "Доверенное лицо: «Нужна проверка — удержать»"],
+          chain: [{ t: "Звонок «службы безопасности»", ts: (it.ts || Date.now()) - 6e4 }, { t: "Попытка перевода " + tcRound(it.amount), ts: it.ts || Date.now() }, { t: "Доверенное лицо попросило удержать", ts: Date.now() }]
+        });
+        if (f) f.alerts = (f.alerts || 0) + 1;
+      }
+    }
+    const w = tcWard(it);
+    const isTx = tcIsTransfer(it);
+    if (isTx) {
+      NX.addEvent({ type: "trust_circle", source: "Trust Circle", severity: v === "reject" ? "med" : "low", title: v === "reject" ? "Доверенное лицо: «Нужна проверка — удержать»" : "Доверенное лицо: «Всё в порядке — я рядом»", details: (w.label || w.nom || "") + " · " + (tcRound(it.amount) || "перевод") + " · новый получатель" });
+      NX.toast(v === "reject" ? "Перевод удержан" : "Ответ отправлен", v === "reject" ? "Доверенное лицо попросило проверку: деньги остаются на счёте" : "Доверенное лицо рядом; банк всё равно проверит операцию при признаках мошенничества", v === "reject" ? "high" : "ok", "users");
+    } else {
+      NX.addEvent({ type: "trust_circle", source: "Trust Circle", severity: v === "reject" ? "med" : "low", title: v === "reject" ? "Доверенное лицо: «Нужна проверка — оставить защиту»" : "Доверенное лицо: «Всё в порядке — разрешить»", details: tcText(it) });
+      NX.toast("Ответ отправлен", v === "reject" ? "Доверенное лицо попросило оставить защиту" : "Доверенное лицо подтвердило изменение защиты", v === "reject" ? "high" : "ok", "users");
+    }
+    NX.save();
+    setTimeout(() => {
+      if (shown("family")) renderFamily();
+      renderCorePill();
+    }, 80);
+    return true;
+  }
+  function onTcClick(e) {
+    const b = e.target && e.target.closest ? e.target.closest("[data-tc]") : null;
+    if (!b || b.disabled) return;
+    tcDecide(b.getAttribute("data-id"), b.getAttribute("data-tc"));
+  }
+  function tcSimulate(opts) {
+    const o = opts || {};
+    const amount = Number(o.amount) || 35e4;
+    let id = null;
+    if (persona === "mom" && CX()) {
+      const s = cxGet();
+      const g = cxGuardian(s);
+      if (!g.enabled) {
+        NX.toast("Доверенное лицо выключено", "Включите «Доверенное лицо» в «Правила → Близкие»", "warn");
+        return null;
+      }
+      const art = cxArt(s, "guardian_help");
+      id = cxRequestGuardian({ purpose: "check", reason: "Звонок предполагаемого мошенника и перевод " + tcRound(amount) + " новому получателю", articleN: art ? art.n : 5, amount, tx: { amount, recipient: "новый получатель" } });
+      TC.meta[id] = { call: true, amount, mom: true };
+      NX.addEvent({ type: "trust_circle", source: "Trust Circle", severity: "med", title: "Запрос на проверку отправлен: " + g.short, details: tcText({ amount, call: true, meta: { mom: true } }) + " · демо" });
+      NX.toast("Запрос отправлен " + nameDat(g.short), "Она видит сумму " + tcRound(amount) + " и «новый получатель» — без реквизитов", "info", "users");
+    } else {
+      id = NX.uid("tc");
+      TC.local.unshift({ id, ts: Date.now(), status: "pending", purpose: "check", amount, call: true, src: "local", meta: { mom: true, call: true, amount }, simulated: true });
+      NX.bus.emit("guardian_push", { ward: MOM.label, guardian: S().user.name, category: "«Близкие»: запрос на проверку", amount, simulated: true, t0: Date.now() });
+      NX.bus.emit("guardian_request", { id, client: MOM.label, guardian: { name: S().user.name, relation: "дочь" }, reason: "Звонок предполагаемого мошенника и перевод " + tcRound(amount) + " новому получателю (демо)", amount, purpose: "check", trustCircleDemo: true, simulated: true });
+      NX.addEvent({ type: "trust_circle", source: "Trust Circle", severity: "high", title: "«Близкие»: маме звонит предполагаемый мошенник", details: "Попытка перевода " + tcRound(amount) + " новому получателю · демо" });
+      NX.toast("«Близкие»: нужна ваша проверка", "Маме звонит предполагаемый мошенник, она пытается отправить " + tcRound(amount) + " новому получателю", "high", "users");
+    }
+    if (!shown("family")) go("family");
+    else renderFamily();
+    renderCorePill();
+    return id;
+  }
+  function tcExternal(p, toMe) {
+    const o = p || {};
+    const id = o.id || NX.uid("tc");
+    if (TC.ext.some((x) => x.id === id)) return id;
+    const wardName = String(o.ward || "").trim();
+    const ward = wardName ? { name: wardName, nom: o.wardNom || wardName.split(",")[0], dat: o.wardDat || wardName.split(",")[0], label: wardName } : null;
+    TC.ext.unshift({ id, ts: o.ts || Date.now(), status: "pending", purpose: o.purpose || "check", amount: Number(o.amount) || 0, call: o.call !== false, src: "ext", ward, guardian: o.guardian || "", relation: o.relation || "", toMe: !!toMe, simulated: !!o.simulated });
+    if (TC.ext.length > 12) TC.ext.length = 12;
+    if (shown("family")) renderFamily();
+    renderTcBadge();
+    return id;
+  }
+
+  // src/client/demos.js
+  var demoRunning = false;
+  var demoTimers = [];
+  var demoFail = null;
+  function clearDemoTimers() {
+    demoTimers.forEach((id) => clearTimeout(id));
+    demoTimers = [];
+  }
+  function demoLater(fn, ms) {
+    const id = setTimeout(() => {
+      demoTimers = demoTimers.filter((x) => x !== id);
+      try {
+        fn();
+      } catch (e) {
+        if (demoFail) demoFail(e);
+        else console.error(e);
+      }
+    }, ms);
+    demoTimers.push(id);
+    return id;
+  }
+  function onDemoClose() {
+    clearDemoTimers();
+    demoRunning = false;
+    demoFail = null;
+    try {
+      NX.Core.resolveAll("demo_closed");
+    } catch (e) {
+      console.error(e);
+    }
+    try {
+      refreshAll();
+    } catch (e) {
+      console.error(e);
+    }
+  }
+  function smsPopup(text, from) {
+    const el = document.createElement("div");
+    el.className = "sms-pop";
+    el.innerHTML = '<div class="h"><span>' + NX.icon("chat", "", 14) + " Сообщения · " + esc(from) + '</span><span>сейчас</span></div><div style="font-size:13px">' + esc(text) + "</div>";
+    document.body.appendChild(el);
+    setTimeout(() => {
+      el.style.transition = "0.4s";
+      el.style.opacity = "0";
+      setTimeout(() => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 400);
+    }, 5200);
+  }
+  function runDemo() {
+    if (demoRunning && NX.isModalOpen && NX.isModalOpen()) return false;
+    clearDemoTimers();
+    demoRunning = true;
+    try {
+      const st = S();
+      NX.Core.resolveAll("demo_restart");
+      st.devices = st.devices.filter((d) => d.id !== "d_att");
+      const mule = NX.MULE_ACCOUNTS[0];
+      const LINK = "secure-bank-kz.test/cancel";
+      const SMS = "Служба безопасности банка: по вашей карте зафиксирована подозрительная операция на 249 990 ₸. Если это не вы, срочно отмените её: " + LINK;
+      const moveAmt = Math.min(12e5, Math.floor((st.user.savings || 0) / 1e3) * 1e3);
+      const oldLimit = st.settings.transferLimit || 1e6;
+      const askLimit = oldLimit < 3e6 ? 3e6 : oldLimit + 2e6;
+      const planned = 115e4;
+      let moveTs = 0;
+      let atoAnchor = null;
+      const steps = [
+        { t: "SMS от «службы безопасности банка»", d: "Проверка сообщения…" },
+        { t: "Клиент перешёл по ссылке", d: "Анализ домена…" },
+        { t: "Вход с нового устройства", d: "Android 11 · Шымкент · признаки эмулятора" },
+        { t: moveAmt ? "Перевод " + NX.fmt(moveAmt) + " со сбережений на карту" : "Перевод со сбережений на карту", d: "Внутренний перевод между своими счетами" },
+        { t: "Попытка поднять лимит: " + NX.fmt(oldLimit) + " → " + NX.fmt(askLimit), d: "Изменение настроек безопасности" },
+        { t: "NEXUS Core: решение", d: "Корреляция сигналов с устройства…" }
+      ];
+      const box = NX.modal(
+        '<div class="row between wrap gap-s"><h3>Демо: захват аккаунта в реальном времени</h3><span class="badge violet plain">синтетические данные</span></div>' + (EMBED ? "" : '<p class="small muted mb">Откройте <a href="bank.html" target="nexus_bank">панель банка</a> в соседней вкладке — инцидент появится там автоматически.</p>') + '<div class="step-list">' + steps.map((s, i) => '<div class="step" data-i="' + i + '"><div class="n">' + (i + 1) + '</div><div class="grow"><b>' + esc(s.t) + '</b><div class="small muted sd">' + esc(s.d) + '</div></div><div class="sr"></div></div>').join("") + '</div><div class="mt" data-demo-risk></div><div data-demo-result></div><div class="row mt" style="justify-content:flex-end"><button class="btn" type="button" data-demo-close disabled>Закрыть</button></div>',
+        { locked: true, wide: true, onClose: onDemoClose }
+      );
+      const alive = () => !!box && box.isConnected;
+      const q = (sel) => alive() ? box.querySelector(sel) : null;
+      const setStep = (i, cls, d, right) => {
+        const el = q('[data-i="' + i + '"]');
+        if (!el) return;
+        el.className = "step " + cls;
+        const sd = el.querySelector(".sd");
+        if (d && sd) sd.innerHTML = d;
+        const sr = el.querySelector(".sr");
+        if (right != null && sr) sr.innerHTML = right;
+      };
+      const riskBar = () => {
+        const a = NX.Core.assess();
+        const el = q("[data-demo-risk]");
+        if (el) el.innerHTML = '<div class="row between small"><span>Индекс риска по оценке NEXUS Core</span><b style="color:' + NX.riskColor(a.score) + '">' + a.score + '/100</b></div><div class="mt-s">' + NX.meter(a.score) + "</div>";
+        renderCorePill();
+        return a;
+      };
+      const emit = (i, extra) => NX.bus.emit("attack_step", Object.assign({ i, t: steps[i].t, client: st.user.name, risk: NX.Core.assess().score, total: steps.length }, extra || {}));
+      const enableClose = () => {
+        const c = q("[data-demo-close]");
+        if (c) {
+          c.disabled = false;
+          c.onclick = () => NX.closeModal();
+        }
+      };
+      demoFail = (e) => {
+        console.error(e);
+        enableClose();
+        demoRunning = false;
+      };
+      NX.bus.emit("attack_start", { client: st.user.name, scenario: "ato_limit_change", steps: steps.length });
+      riskBar();
+      const T = [600, 3e3, 5400, 7800, 10200, 12400];
+      demoLater(() => {
+        if (!alive()) return;
+        setStep(0, "on");
+        smsPopup(SMS, "BANK-INFO");
+        demoLater(() => {
+          if (!alive()) return;
+          const r = NX.scanText(SMS);
+          NX.addEvent({ type: "sms", source: "Проверка SMS", severity: r.level === "low" ? "low" : r.level, title: "Входящее SMS: мошенничество", details: r.category + " · индекс " + r.score });
+          setStep(0, "done", 'Проверка SMS: <b class="danger-text">' + esc(r.category) + "</b>, индекс риска " + r.score + ". Клиент предупреждён.", NX.badge(r.score));
+          riskBar();
+          emit(0, { score: r.score });
+        }, 1200);
+      }, T[0]);
+      demoLater(() => {
+        if (!alive()) return;
+        setStep(1, "on");
+        const u = NX.analyzeUrl(LINK);
+        NX.addEvent({ type: "link_click", source: "Проверка ссылок", severity: "high", title: "Переход по фишинговой ссылке", details: u.domain + " · индекс " + u.score });
+        demoLater(() => {
+          setStep(1, "done", esc(u.domain) + ": " + u.flags.filter((f) => !f.good).slice(0, 2).map((f) => esc(f.why)).join(" · "), NX.badge(u.score));
+          riskBar();
+          emit(1, { score: u.score });
+        }, 700);
+      }, T[1]);
+      demoLater(() => {
+        if (!alive()) return;
+        setStep(2, "on");
+        st.devices.push({ id: "d_att", name: "Android 11 · Chrome (эмулятор)", kind: "mobile", location: "Шымкент, KZ · IP 91.***.**.12", lastSeen: Date.now(), trusted: false, attacker: true });
+        NX.addEvent({ type: "new_device", source: "Безопасность", severity: "high", title: "Вход с нового устройства", details: "Android 11 · Шымкент · 700 км от обычной геолокации" });
+        demoLater(() => {
+          const a = riskBar();
+          setStep(2, "done", "Новое устройство, другой город, признаки эмулятора; вход через 2 минуты после фишинга.", NX.badge(a.score));
+          emit(2, { score: a.score });
+        }, 700);
+      }, T[2]);
+      demoLater(() => {
+        if (!alive()) return;
+        setStep(3, "on");
+        demoLater(() => {
+          if (moveAmt > 0) {
+            st.user.savings -= moveAmt;
+            st.user.balance += moveAmt;
+            moveTs = Date.now();
+            st.transactions.unshift({ id: NX.uid("tx"), ts: moveTs, category: "Переводы", merchant: "С накопительного счёта на карту", amount: moveAmt, type: "internal" });
+            NX.addEvent({ type: "internal_transfer", source: "Smart Anti-Fraud", severity: "med", title: "Перевод со сбережений на карту", details: NX.fmt(moveAmt) + " · с нового устройства" });
+            setStep(3, "done", "Перевод между своими счетами: транзакционные правила его пропускают. NEXUS отмечает подготовку к выводу денег.", '<span class="badge warn">свои счета</span>');
+          } else setStep(3, "done", "На накопительном счёте нет средств — шаг пропущен.", "");
+          riskBar();
+          emit(3, { amount: moveAmt, stage: "done" });
+        }, 800);
+      }, T[3]);
+      demoLater(() => {
+        if (!alive()) return;
+        setStep(4, "on");
+        NX.addEvent({ type: "limit_change_attempt", source: "Безопасность", severity: "high", title: "Попытка изменить лимит переводов", details: NX.fmt(oldLimit) + " → " + NX.fmt(askLimit) + " · с нового устройства" });
+        demoLater(() => {
+          const a = riskBar();
+          let anchor = null;
+          const c = CX();
+          const art = c ? cxArt(cxGet(), "a_new_limit") || cxArt(cxGet(), "new_recipient_limit") : null;
+          if (c && art) {
+            const res = cxTry("requestChange", () => c.requestChange(art.id, { params: Object.assign({}, art.params, { amount: askLimit }) }, cxCtx({ underAttack: true, by: "new_device" })), null);
+            const refused = res && (res.refused === "call" || res.refused === "attack") ? res.refused : null;
+            const reverted = !refused && res && !res.refused ? cxUndoWeakening(c, art, res) : false;
+            anchor = { refused: refused || false, articleN: art.n, applied: !!(res && res.applied), reverted, anchorOff: !!(res && res.applied) };
+          }
+          const anchorTxt = !anchor ? '<b class="danger-text">удержана для проверки</b>. ' : anchor.refused ? '<b class="danger-text">отклонена правилом 24 часов</b> (ваше правило: во время ' + (anchor.refused === "call" ? "звонка" : "атаки") + " ослабить защиту нельзя). " : anchor.anchorOff ? '<b class="danger-text">Правило 24 часов выключено</b> — ослабление правила не было отклонено' + (anchor.reverted ? "; NEXUS сразу вернул прежний порог" : "; верните порог в разделе «Правила»") + ". Смену лимита удержал NEXUS Core. " : '<b class="danger-text">удержана для проверки</b> NEXUS Core' + (anchor.reverted ? " (запрос на ослабление правила отменён)" : "") + ". ";
+          atoAnchor = anchor;
+          setStep(4, "alert", "Смена лимита с нового устройства через несколько минут после фишинга — " + anchorTxt + "Лимит остался " + NX.fmt(oldLimit) + ".", NX.badge(a.score));
+          emit(4, { score: a.score, stage: "alert", anchor });
+        }, 900);
+      }, T[4]);
+      demoLater(() => {
+        if (!alive()) return;
+        setStep(5, "on");
+        const inp = { recipientId: null, account: mule.account, name: mule.name, amount: planned, purpose: "Перевод на безопасный счёт" };
+        const r = NX.scoreTransfer(inp);
+        const a = NX.Core.assess();
+        const score = Math.max(a.score, r.score);
+        const ratioF = (r.factors || []).find((f) => f.key === "amount_ratio");
+        const ratioTxt = ratioF ? "в " + String(ratioF.ratio).replace(".", ",") + "× больше среднего перевода клиента (" + NX.fmt(ratioF.avg) + ")" : "выше лимита " + NX.fmt(oldLimit);
+        const chain = a.parts.map((p) => ({ t: p.t, ts: p.ev.ts })).concat(
+          moveTs ? [{ t: "Перевод " + NX.fmt(moveAmt) + " со сбережений на карту", ts: moveTs }] : [],
+          [{ t: "Попытка поднять лимит до " + NX.fmt(askLimit) + " — удержана", ts: Date.now() }]
+        );
+        const inc = { id: NX.uid("inc"), ts: Date.now(), client: st.user.name, type: "Захват аккаунта", title: "Фишинг → новое устройство → смена лимита удержана", score, amount: planned, account: mule.account, source: "NEXUS AI Core", status: "new", factors: a.parts.map((p) => p.t).concat(r.factors.slice(0, 4).map((f) => f.t)), chain, demo: true };
+        const atoHits = cxHits(r).map((h) => ({ n: h.n, title: h.title || "", decision: h.decision }));
+        if (atoAnchor && atoAnchor.refused && !atoHits.some((h) => h.n === 7)) atoHits.push({ n: 7, title: "Правило 24 часов: ослабление во время атаки отклонено", decision: "hold" });
+        if (atoHits.length) inc.constitution = { hits: atoHits, decision: r.constitution && r.constitution.decision || "hold" };
+        NX.inbox.push(inc);
+        NX.addEvent({ type: "limit_change_held", source: "NEXUS AI Core", severity: "high", title: "Атака остановлена: смена лимита удержана", details: "Готовился перевод " + NX.fmt(planned) + " на дроп-счёт · индекс " + score });
+        rememberWhy(whySnapshot("demo", inp, Object.assign({}, r, { score, decision: "block" }), {
+          note: "Удержана смена лимита " + NX.fmt(oldLimit) + " → " + NX.fmt(askLimit) + " — до перевода. Ниже — оценка перевода " + NX.fmt(planned) + ", к которому готовился злоумышленник.",
+          coreParts: a.parts.map((p) => ({ t: p.t, w: p.w }))
+        }));
+        setStep(5, "alert", '<b class="danger-text">Цепочка атаки подтверждена: захват аккаунта.</b> Смена лимита удержана' + (atoAnchor && atoAnchor.refused ? " и отклонена правилами клиента" : "") + ", инцидент передан в банк.", NX.badge(score));
+        emit(5, { score, incident: inc.id, amount: planned, stage: "alert" });
+        riskBar();
+        const res = q("[data-demo-result]");
+        if (res) {
+          res.innerHTML = '<div class="verdict high mt"><div class="vi">' + levelIcon("high", 24) + '</div><div class="grow"><h4>Остановлено на шаге смены лимита — до перевода</h4><div class="small muted">Злоумышленник готовил перевод ' + NX.fmt(planned) + " на дроп-счёт: сумма " + esc(ratioTxt) + '. Перевод не состоялся: NEXUS Core связал SMS, переход по ссылке и вход с нового устройства.</div></div></div><div class="notice mt"><b>Что добавляет NEXUS к антифроду банка:</b> сигналы с устройства клиента (SMS, клик, звонок), которых нет в транзакционном мониторинге, — и решение на 2 шага раньше, до попытки перевода.</div><div class="row wrap mt"><button class="btn danger" type="button" data-demo-kill>Завершить сеанс злоумышленника</button><button class="btn" type="button" data-why="last">Почему?</button>' + (EMBED ? "" : '<a class="btn" href="bank.html" target="nexus_bank">Инцидент в панели банка ' + NX.icon("external", { size: 14, cls: "nx-ext" }) + "</a>") + "</div>";
+          const kill = res.querySelector("[data-demo-kill]");
+          if (kill) kill.onclick = () => {
+            killOtherSessions();
+            NX.toast("Сеанс злоумышленника завершён", "Устройство Android 11 отключено", "ok");
+            kill.disabled = true;
+            riskBar();
+          };
+        }
+        enableClose();
+        NX.toast("Атака остановлена", "Смена лимита удержана: " + NX.fmt(planned) + " не ушли на дроп-счёт", "high", "shield");
+        refreshAll();
+      }, T[5]);
+      return true;
+    } catch (e) {
+      console.error(e);
+      demoRunning = false;
+      clearDemoTimers();
+      try {
+        NX.toast("Демо не запустилось", "Ошибка перехвачена, подробности — в консоли", "warn");
+      } catch (er) {
+      }
+      return false;
+    }
+  }
+  function pickIoc(ioc) {
+    if (ioc && typeof ioc === "object" && ioc.kind) {
+      const rec = NX.iocs.find(ioc.kind, ioc.value || ioc.raw);
+      return rec || { kind: ioc.kind, value: NX.normIoc(ioc.kind, ioc.value || ioc.raw), raw: ioc.raw || ioc.value };
+    }
+    if (typeof ioc === "string" && ioc.trim()) {
+      const p2 = NX.parseAccount(ioc);
+      const rec = p2 && NX.iocs.find(p2.kind, p2.value) || NX.iocs.find(ioc);
+      return rec || p2 || null;
+    }
+    const list = safeIocs().filter((r) => r.kind === "iban" || r.kind === "phone" || r.kind === "card");
+    const decoy = list.find((r) => (r.sources || [r.source]).some((s) => /Decoy/i.test(String(s || ""))));
+    if (decoy || list[0]) return decoy || list[0];
+    const m = NX.MULE_ACCOUNTS[1] || NX.MULE_ACCOUNTS[0];
+    const p = m ? NX.parseAccount(m.account) : null;
+    return p ? Object.assign(p, { raw: m.account, fallbackMule: true }) : null;
+  }
+  function secondClient(ioc, opts) {
+    const o = opts || {};
+    const target = pickIoc(ioc);
+    if (!target) {
+      NX.toast("Нет реквизитов для проверки", "Сначала получите реквизит из звонка-ловушки", "warn");
+      return null;
+    }
+    const profile = { name: o.name || "Сауле Д.", short: "Сауле", age: o.age || 67, city: o.city || "Шымкент", balance: 145e4 };
+    const amount = o.amount || 38e4;
+    const account = target.raw || target.value;
+    const perf = typeof performance !== "undefined" && performance.now ? () => performance.now() : () => Date.now();
+    const t0 = perf();
+    const r = withState(syntheticClient(profile), () => NX.scoreTransfer({ amount, account, recipientId: null, purpose: "" }));
+    const ms = Math.round((perf() - t0) * 10) / 10;
+    const rec = target.kind && target.value ? NX.iocs.find(target.kind, target.value) : null;
+    const status = rec ? NX.iocs.status(rec.kind, rec.value) : r.mule ? "confirmed" : null;
+    const firstSeen = rec ? rec.firstSeen || rec.ts : 0;
+    const sources = rec ? rec.sources || [rec.source] : r.mule ? ["База дропов банка"] : [];
+    const clientLabel = profile.name + ", " + profile.age + ", " + profile.city;
+    const result = { client: clientLabel, amount, account, kind: target.kind, value: target.value, decision: r.decision, score: r.score, iocStatus: status, iocLabel: status ? NX.iocs.label(status) : "", iocSources: sources, iocFirstSeen: firstSeen || null, decisionMs: ms, synthetic: true, t0: Date.now() };
+    NX.bus.emit("second_client_tx", result);
+    if (o.report) {
+      NX.inbox.push({ id: NX.uid("inc"), ts: Date.now(), client: clientLabel + " (синтетический клиент)", type: "Перевод на реквизит из стоп-листа", title: (r.decision === "block" ? "Удержан" : "На проверке") + " перевод " + NX.fmt(amount) + " → " + account, score: r.score, amount, account, source: "Smart Anti-Fraud · коллективный иммунитет", status: "new", factors: r.factors.slice(0, 5).map((f) => f.t), chain: firstSeen ? [{ t: "Реквизит получен: " + sources.join(", "), ts: firstSeen }, { t: "Попытка перевода " + NX.fmt(amount), ts: Date.now() }] : [] });
+    }
+    if (o.silent) return result;
+    const head = r.decision === "block" ? "Перевод другого клиента удержан до потери" : r.decision === "confirm" ? "Перевод другого клиента отправлен на усиленную проверку" : "Перевод прошёл: реквизит не в стоп-листе";
+    const lvl = r.decision === "block" ? "high" : r.decision === "confirm" ? "med" : "low";
+    NX.modal('<div class="row between wrap gap-s"><h3>' + esc(head) + '</h3><span class="badge violet plain">синтетический клиент</span></div><p class="small muted mt-s">' + esc(clientLabel) + " · перевод " + NX.fmt(amount) + ' → <span class="mono">' + esc(maskAcc(account)) + '</span></p><div class="verdict ' + lvl + ' mt"><div class="vi">' + levelIcon(lvl, 24) + '</div><div class="grow"><h4>Индекс риска ' + r.score + '/100</h4><div class="small muted">' + (status ? "Реквизит в стоп-листе: «" + esc(NX.iocs.label(status)) + "» · источник: " + esc(sources.map(srcLabel).join(", ")) + (firstSeen ? " · получен " + esc(sinceClock(firstSeen)) : "") : "Реквизита нет в стоп-листе") + '</div></div></div><p class="small mt">Решение проверки перевода за ' + String(ms).replace(".", ",") + " мс (замер в браузере)." + (target.fallbackMule ? " В стоп-листе нет реквизитов из ловушки — для показа взят счёт из базы дропов." : "") + "</p>" + factorList(r.factors, 4) + '<div class="row mt" style="justify-content:flex-end"><button class="btn primary" type="button" data-close>Понятно</button></div>', { wide: true });
+    return result;
+  }
+
+  // src/client/bank-call.js
+  var BC_TTL_MAX = 3600;
+  var BC_SIM = "Симуляция: в продукте отметка приходит с сервера банка в приложение, номер звонящего не учитывается";
+  var bcTimer = null;
+  var firstWord = (s) => String(s || "").trim().split(/\s+/)[0].toLowerCase();
+  function bankCallActive() {
+    const b = S() && S().bankCall;
+    if (!b || !b.until) return null;
+    if (b.until <= Date.now()) return null;
+    return b;
+  }
+  function bcIsMine(name) {
+    if (!name) return true;
+    const w = firstWord(name);
+    const mine = [S().user && S().user.name, personaBase && personaBase.name].filter(Boolean).map(firstWord);
+    return mine.indexOf(w) >= 0;
+  }
+  function onBankCall(p) {
+    if (!p || !bcIsMine(p.client)) return;
+    const ttl = Math.max(1, Math.min(BC_TTL_MAX, Number(p.ttl) || 600));
+    const ts = Number(p.ts) || Date.now();
+    const until = ts + ttl * 1e3;
+    if (until <= Date.now()) return;
+    S().bankCall = { callId: String(p.callId || NX.uid("bcall")).slice(0, 40), employeeId: String(p.employeeId || "").slice(0, 20), topic: String(p.topic || "").slice(0, 120), ts, ttl, until };
+    NX.save();
+    NX.toast("Сейчас вам действительно звонит банк", "Сотрудник №" + S().bankCall.employeeId + (S().bankCall.topic ? " · тема: " + S().bankCall.topic : "") + ". Коды и переводы банк не просит даже сейчас.", "ok", "phone");
+    NX.addEvent({ type: "bank_update", source: "Антифрод-центр банка", severity: "low", title: "Звонок из банка отмечен в приложении", details: "сотрудник №" + S().bankCall.employeeId + (S().bankCall.topic ? " · " + S().bankCall.topic : "") });
+    renderBankCall(true);
+    bankCallChanged();
+  }
+  function bcNotifyBank(b, reason) {
+    try {
+      if (b && b.callId) NX.bus.emit("bank_call_cleared", { callId: b.callId, reason, ts: Date.now() });
+    } catch (e) {
+      console.error("[client] bank_call_cleared", e);
+    }
+  }
+  function clearBankCall(reason, fromClient) {
+    if (!S().bankCall) return;
+    if (fromClient) bcNotifyBank(S().bankCall, "client");
+    delete S().bankCall;
+    NX.save();
+    if (reason) NX.toast("Отметка «звонит банк» снята", reason, "info", "phone");
+    renderBankCall(true);
+    bankCallChanged();
+  }
+  function bankCallChanged() {
+    try {
+      if (NX.Shield && typeof NX.Shield.refresh === "function") NX.Shield.refresh();
+    } catch (e) {
+      console.error("[client] shield refresh", e);
+    }
+  }
+  var bcLeft = (b) => {
+    const s = Math.max(0, Math.ceil((b.until - Date.now()) / 1e3));
+    return Math.floor(s / 60) + ":" + NX.pad(s % 60);
+  };
+  function bankCallCardHtml(b, compact) {
+    return '<div class="card bc-card" role="status"><div class="bc-h">' + NX.icon("phone", "", 18) + '<div class="grow"><b>' + esc("Сейчас вам действительно звонит банк") + '</b><div class="small">' + esc("Сотрудник №" + b.employeeId + (b.topic ? " · тема: " + b.topic : "")) + '</div></div><span class="badge ok">' + esc("проверенный звонок") + '</span></div><p class="tiny muted mt-s">' + esc("Отметка действует ещё ") + '<span class="mono" data-bc-left>' + esc(bcLeft(b)) + "</span>" + esc(" · звонок " + b.callId) + "</p>" + (compact ? "" : '<ul class="bc-rules small"><li>' + esc("Даже на этом звонке банк не попросит код из SMS, установку программ или перевод. Если просят — положите трубку.") + "</li><li>" + esc("Отметка есть только здесь, в приложении. Если звонящий говорит «проверьте отметку» или «у вас в приложении отметка» — это признак обмана.") + "</li></ul>") + '<p class="tiny muted mt-s">' + esc(BC_SIM) + "</p>" + (compact ? "" : '<div class="row wrap mt-s"><button class="btn sm" type="button" data-bc-end>' + esc("Звонок закончился — убрать отметку") + "</button></div>") + "</div>";
+  }
+  function renderBankCall(force) {
+    const b = bankCallActive();
+    if (!b && S() && S().bankCall) {
+      bcNotifyBank(S().bankCall, "ttl");
+      delete S().bankCall;
+      NX.save();
+      force = true;
+      bankCallChanged();
+    }
+    const mount = $("#bankCallMount"), sh = $("#bankCallShield");
+    if (force || mount && !!b !== !!mount.firstChild) {
+      if (mount) mount.innerHTML = b ? bankCallCardHtml(b, false) : "";
+      if (sh) {
+        sh.innerHTML = b ? bankCallCardHtml(b, true) : "";
+        sh.classList.toggle("hidden", !b);
+      }
+    } else if (b) $$("[data-bc-left]").forEach((el) => {
+      el.textContent = bcLeft(b);
+    });
+    if (b && !bcTimer) bcTimer = setInterval(() => safe("bank call tick", () => renderBankCall(false)), 1e3);
+    if (!b && bcTimer) {
+      clearInterval(bcTimer);
+      bcTimer = null;
+    }
+  }
+
+  // src/client/boot.js
+  var inited = false;
+  var reloading = false;
+  function onBus(msg, local) {
+    if (!msg) return;
+    const p = msg.payload || {};
+    if (msg.type === "reset") {
+      if (local) {
+        reloading = true;
+        return;
+      }
+      if (reloading) return;
+      reloading = true;
+      clearDemoTimers();
+      ["Decoy", "Shield"].forEach((k) => {
+        try {
+          if (NX[k] && typeof NX[k].stop === "function") NX[k].stop();
+        } catch (e) {
+        }
+      });
+      try {
+        NX.closeModal();
+      } catch (e) {
+      }
+      clientState.lastHeld = null;
+      try {
+        const ss = window.sessionStorage, ks = [];
+        for (let i = 0; i < ss.length; i++) {
+          const k = ss.key(i);
+          if (k && k.indexOf("nexus_ai_") === 0) ks.push(k);
+        }
+        ks.forEach((k) => ss.removeItem(k));
+      } catch (e) {
+      }
+      setTimeout(() => {
+        try {
+          window.location.reload();
+        } catch (e) {
+        }
+      }, 60);
+      return;
+    }
+    if (msg.type === "guardian_response" && p.id && GUARD_WAIT[p.id]) GUARD_WAIT[p.id](p.verdict === "approve" ? "approve" : "reject");
+    if (!local && /^(constitution_change|protective_mode|guardian_request|guardian_response)$/.test(msg.type)) cxSchedule();
+    if (msg.type === "guardian_request" || msg.type === "guardian_response" || msg.type === "trust_circle_request") {
+      if (!local && !p.secondClient && (msg.type === "trust_circle_request" || msg.type === "guardian_request" && p.ward)) {
+        const me = String((personaBase || S().user || {}).name || "").split(" ")[0];
+        tcExternal(p, !!(me && String(p.guardian || "").split(" ")[0] === me));
+      }
+      if (msg.type === "guardian_response" && !local && p.id) {
+        const x = TC.ext.find((y) => y.id === p.id) || TC.local.find((y) => y.id === p.id);
+        if (x && x.status === "pending") {
+          x.status = p.verdict === "approve" ? "approve" : "reject";
+          x.resolvedAt = Date.now();
+        }
+      }
+      setTimeout(() => {
+        if (shown("family")) renderFamily();
+        renderTcBadge();
+      }, 90);
+    }
+    if (msg.type === "emergency_shield" || msg.type === "safe_return_case") setTimeout(() => safe("emergency refresh", () => {
+      renderEmergencyChrome();
+      if (shown("transfer")) updateRisk();
+      else if (shown("overview")) renderOverview();
+    }), 60);
+    if (local) {
+      if (msg.type === "shield_alert") {
+        setCallActive(true, "shield");
+        renderCorePill();
+        if (persona === "mom") guardianPush({ score: p.score, category: p.category, quote: p.quote });
+      }
+      if (msg.type === "shield_end" || msg.type === "shield_stop" || msg.type === "call_end") setCallActive(false, "shield");
+      return;
+    }
+    if (msg.type === "incident_update") {
+      const txt = { progress: "взят в работу аналитиком", resolved: "подтверждено мошенничество — меры приняты", false_positive: "признан ложным срабатыванием", blocked: "получатель удержан для проверки банком" }[p.status] || p.status;
+      NX.toast("Банк: инцидент " + txt, p.note || p.title || "", p.status === "false_positive" ? "info" : "ok", "building");
+      NX.addEvent({ type: "bank_update", source: "Антифрод-центр банка", severity: "low", title: "Обновление по инциденту", details: txt });
+      refreshAll();
+    }
+    if (msg.type === "bank_message") NX.toast("Сообщение от банка", p.text || "", "info", "building");
+    if (msg.type === "bank_call") safe("bank_call", () => onBankCall(p));
+    if (msg.type === "bank_call_end") safe("bank_call_end", () => {
+      const b = S().bankCall;
+      if (b && (!p.callId || p.callId === b.callId)) clearBankCall("Банк завершил звонок");
+    });
+    if (msg.type === "consent" && p.granted && consentPending && consentBox && consentBox.isConnected && Consent.has()) {
+      try {
+        NX.closeModal();
+      } catch (e) {
+      }
+    }
+    if (msg.type === "call_state") setCallActive(!!p.active, "bus");
+    if (msg.type === "ioc" || msg.type === "ioc_update") {
+      if (shown("transfer")) renderTransfer();
+    }
+  }
+  function onStorage(e) {
+    if (!e || e.key !== (NX.KEYS && NX.KEYS.state || "nexus_ai_state_v1")) return;
+    if (reloading || NX.isResetting && NX.isResetting()) return;
+    NX.reloadState();
+    applyPersona();
+    refreshAll();
+    safe("bank call", () => renderBankCall(true));
+  }
+  function onDocClick(e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const pl = t.closest("[data-cx-play]");
+    if (pl) {
+      e.preventDefault();
+      cxPlayAnchor(pl);
+      return;
+    }
+    const w = t.closest("[data-why]");
+    if (w) {
+      e.preventDefault();
+      openWhy(w.getAttribute("data-why") || "last");
+      return;
+    }
+    const g = t.closest("[data-goto]");
+    if (g) go(g.getAttribute("data-goto"));
+  }
+  function bindChrome() {
+    const rb = $("#resetBtn");
+    if (rb) rb.onclick = () => {
+      if (window.confirm("Сбросить все демо-данные к исходному состоянию?")) NX.resetAll();
+    };
+    const dc = $("#devCheckBtn");
+    if (dc) dc.onclick = () => runDeviceCheck(false);
+    const ks = $("#killSessions");
+    if (ks) ks.onclick = () => {
+      const n = killOtherSessions();
+      NX.toast("Готово", n ? "Завершено: " + NX.countOf(n, ["сеанс", "сеанса", "сеансов"]) : "Других недоверенных сеансов нет", "ok");
+    };
+  }
+  function safe(name, fn) {
+    try {
+      fn();
+    } catch (e) {
+      console.error("[client] " + name, e);
+    }
+  }
+  var pending = [];
+  var whenReady = (fn) => function() {
+    const args = arguments;
+    if (inited) return fn.apply(null, args);
+    pending.push(() => fn.apply(null, args));
+    return void 0;
+  };
+  function init() {
+    loadLastWhy();
+    safe("shell", () => NX.initShell());
+    safe("nav", () => $$(".nav-btn[data-view]").forEach((b) => b.onclick = () => go(b.dataset.view)));
+    document.addEventListener("click", consentGate, true);
+    document.addEventListener("click", onDocClick);
+    document.addEventListener("click", onSecNav);
+    safe("safe deal", wrapSafeDeal);
+    safe("layout", applyLayout);
+    safe("persona", () => {
+      if (FLAGS.persona === "mom") setPersona("mom", true);
+      else renderPersonaChrome();
+    });
+    safe("chrome", bindChrome);
+    safe("chat", initChat);
+    safe("scam", initScam);
+    safe("transfer", initTransfer);
+    safe("family", initFamily);
+    safe("security", initSecurity);
+    safe("constitution", initConstitution);
+    safe("assistant", initAssistant);
+    NX.bus.on(onBus);
+    window.addEventListener("storage", onStorage);
+    safe("emergency", mountEmergency);
+    safe("bank call", () => renderBankCall(true));
+    const h = window.location.hash.slice(1);
+    safe("go", () => go(VIEWS[h] || VIEW_ALIAS[h] ? h : "overview"));
+    window.addEventListener("hashchange", () => {
+      const v = window.location.hash.slice(1);
+      if ((VIEWS[v] || VIEW_ALIAS[v]) && v !== current) go(v);
+    });
+    setInterval(() => {
+      safe("tick", () => {
+        if (shown("overview")) renderOverview();
+        renderCorePill();
+      });
+    }, 15e3);
+    NX.save();
+    inited = true;
+    pending.splice(0).forEach((f) => safe("stage", f));
   }
 
   // src/client/constitution-view.js
@@ -2993,315 +3866,6 @@
     return w;
   }
 
-  // src/client/family.js
-  function withState(tmp, fn) {
-    const saved = NX.state;
-    NX.state = tmp;
-    try {
-      return fn();
-    } finally {
-      NX.state = saved;
-    }
-  }
-  function syntheticClient(p) {
-    const now = Date.now(), DAY = 864e5;
-    return {
-      version: 2,
-      user: { name: p.name, short: p.short || p.name, balance: p.balance || 9e5, savings: 0, card: "", cardBlocked: false },
-      transactions: [25e3, 3e4, 35e3].map((a, i) => ({ id: "syn" + i, ts: now - (9 + i * 14) * DAY, type: "transfer", category: "Переводы", merchant: "Перевод", amount: -a })),
-      events: [],
-      devices: [],
-      family: [],
-      subsCancelled: [],
-      scoreHistory: [],
-      goal: { name: "", target: 1, saved: 0 },
-      settings: { twoFA: true, pushAlerts: true, biometrics: false, nightLimit: false, geoLock: false, remoteAccessBlock: true, transferLimit: 1e6, scamCallProtect: false, coolingPeriod: true }
-    };
-  }
-  function guardianPush(p) {
-    const o = p || {};
-    const st = S();
-    const ward = o.ward || (persona === "mom" ? MOM.name + ", " + MOM.age : "Гульнара Сапарова, 63");
-    const guardian = o.guardian || (persona === "mom" ? personaBase ? personaBase.name : "Айгерим Нурланова" : st.user.name);
-    const payload = { ward, guardian, score: o.score || null, category: o.category || "", quote: o.quote || "", amount: o.amount || 0, simulated: !!o.simulated, t0: Date.now() };
-    NX.bus.emit("guardian_push", payload);
-    NX.addEvent({ type: "guardian_push", source: "Семья", severity: "med", title: "Опекуну отправлено уведомление", details: ward + " · " + (o.category || "звонок мошенника распознан") + (o.score ? " · индекс " + o.score : "") });
-    NX.toast("Опекун получил уведомление", guardian.split(" ")[0] + " видит тревогу и может вмешаться", "info", "users");
-    if (shown("family")) renderFamily();
-    return payload;
-  }
-  function renderFamily() {
-    const st = S();
-    let head = "";
-    if (persona === "mom") {
-      const g = personaBase ? personaBase.name : "Айгерим Нурланова";
-      head = '<div class="member"><div class="avatar" style="width:46px;height:46px">' + esc(initials(g)) + '</div><div class="grow"><b>Ваш опекун: ' + esc(g) + '</b><div class="small muted">Дочь · получает уведомление, если NEXUS распознаёт звонок мошенника или крупный перевод</div></div><span class="badge ok">подключён</span></div>';
-    }
-    const members = persona === "mom" ? [] : st.family;
-    const list = setHtml("#familyList", head + members.map((f) => '<div class="member"><div class="avatar" style="width:46px;height:46px">' + esc(initials(f.name)) + '</div><div class="grow"><b>' + esc(f.name) + '</b><div class="small muted">' + esc(f.relation) + " · " + esc(f.phone) + '</div><div class="row wrap gap-s mt-s">' + (f.protected ? '<span class="badge ok">под защитой</span>' : '<span class="badge warn">не защищён</span>') + '<span class="badge info plain">лимит ' + NX.fmt(f.limit) + "</span>" + (f.guardian ? '<span class="badge violet plain">вы — опекун</span>' : "") + (f.alerts ? '<span class="badge high">' + NX.countOf(f.alerts, ["угроза", "угрозы", "угроз"]) + " за месяц</span>" : "") + '</div></div><div class="col gap-s" style="align-items:flex-end"><label class="switch" title="Защита"><input type="checkbox" data-fam="' + esc(f.id) + '" aria-label="Защита: ' + esc(f.name || "") + '" ' + (f.protected ? "checked" : "") + '><span></span></label><button class="btn sm danger" type="button" data-panic="' + esc(f.id) + '">Тревога</button></div></div>').join(""));
-    if (list) {
-      $$("[data-fam]", list).forEach((cb) => cb.onchange = () => {
-        const f = st.family.find((x) => x.id === cb.dataset.fam);
-        if (!f) return;
-        f.protected = cb.checked;
-        f.guardian = cb.checked;
-        NX.save();
-        renderFamily();
-        renderCorePill();
-        NX.toast(cb.checked ? "Защита включена" : "Защита отключена", f.name, cb.checked ? "ok" : "warn");
-      });
-      $$("[data-panic]", list).forEach((b) => b.onclick = () => {
-        const f = st.family.find((x) => x.id === b.dataset.panic);
-        if (!f) return;
-        NX.addEvent({ type: "family_panic", source: "Семья", severity: "med", title: "Тревожная кнопка: карты заблокированы", details: f.name });
-        NX.toast("Карты заблокированы", "Все карты: " + f.name + " — временно", "warn", "lock");
-        renderFamily();
-      });
-    }
-    const famEv = st.events.filter((e) => e.source === "Семья" || e.source === "Family Protection" || e.source === "Trust Circle");
-    setHtml("#famFeed", famEv.slice(0, 8).map((e) => eventItem(e)).join("") || '<div class="empty">Событий пока нет</div>');
-    renderTc();
-    safe("guardian card", () => {
-      const s = cxGet();
-      if (s) renderCxGuardian(s);
-    });
-  }
-  function initFamily() {
-    const add = $("#addMemberBtn");
-    if (add) add.onclick = () => {
-      const box = NX.modal('<h3>Добавить близкого</h3><p class="small muted">Мы отправим приглашение в приложение NEXUS. Защита включится после согласия близкого.</p><div class="col mt"><div class="field"><label for="fmName">Имя</label><input class="input" id="fmName" maxlength="60" placeholder="Имя и фамилия"></div><div class="field"><label for="fmRel">Кем приходится</label><input class="input" id="fmRel" maxlength="60" placeholder="Например: папа, 68 лет"></div><div class="field"><label for="fmPhone">Телефон</label><input class="input mono" id="fmPhone" maxlength="20" placeholder="+7 7__ ___ __ __"></div><div class="field"><label for="fmLimit">Лимит перевода без вашего подтверждения</label><select class="input" id="fmLimit"><option value="50000">50 000 ₸</option><option value="100000" selected>100 000 ₸</option><option value="200000">200 000 ₸</option></select></div></div><div class="row mt" style="justify-content:flex-end"><button class="btn" type="button" data-close>Отмена</button><button class="btn primary" type="button" data-fm-save>Отправить приглашение</button></div>');
-      const save = box && $("[data-fm-save]", box);
-      if (save) save.onclick = () => {
-        const name = ($("#fmName", box).value || "").trim();
-        if (!name) return NX.toast("Укажите имя", "", "warn");
-        const ph = ($("#fmPhone", box).value || "").trim();
-        const limit = +$("#fmLimit", box).value || 1e5;
-        S().family.push({ id: NX.uid("f"), name, relation: ($("#fmRel", box).value || "").trim() || "Родственник", phone: ph ? ph.replace(/(\+?\d[\d\s]{3,6})[\d\s]{3,4}/, "$1 *** ") : "—", protected: true, limit, alerts: 0, guardian: true });
-        NX.save();
-        NX.closeModal();
-        renderFamily();
-        renderCorePill();
-        NX.toast("Приглашение отправлено", name, "ok");
-      };
-    };
-    const sim = $("#famSimBtn");
-    if (sim) sim.onclick = () => {
-      tcSimulate();
-    };
-    const tcBox = $("#tcRequests");
-    if (tcBox) tcBox.addEventListener("click", onTcClick);
-  }
-  var TC = { meta: {}, ext: [], local: [] };
-  var MOM_WARD = { name: MOM.name, short: "Гульнара-апа", dat: "Маме", nom: "Мама", label: MOM.label };
-  function tcRound(a) {
-    const n = Math.abs(Number(a) || 0);
-    if (!n) return "";
-    const step = n >= 1e6 ? 1e5 : n >= 1e5 ? 1e4 : 1e3;
-    return "≈" + NX.fmt(Math.max(step, Math.round(n / step) * step));
-  }
-  function tcWard(item) {
-    const m = item && item.meta || {};
-    if (item && item.ward) return item.ward;
-    if (m.ward) return m.ward;
-    if (persona === "mom" || m.mom) return MOM_WARD;
-    const u = S().user || {};
-    return { name: u.name, short: u.short, dat: nameDat(u.short || ""), nom: u.short, label: u.name };
-  }
-  function tcIsTransfer(item) {
-    const p = item && item.purpose || "check";
-    return p === "check" || p === "transfer";
-  }
-  function tcText(item) {
-    const w = tcWard(item);
-    const sum = tcRound(item.amount);
-    const purpose = item.purpose || "check";
-    if (purpose === "weaken") return w.nom + " пытается ослабить свои правила" + (item.call ? " во время телефонного звонка" : "");
-    if (purpose === "exit") return w.nom + " просит досрочно снять защитный режим";
-    if (purpose === "plan") return w.nom + " добавляет новый план платежей в свои правила";
-    if (purpose === "emergency") return w.nom + " включила «Заблокировать всё» и просит поддержки";
-    if (purpose === "emergency_off") return w.nom + " просит снять «Заблокировать всё» — защитный режим кабинета";
-    if (!tcIsTransfer(item)) return w.nom + " просит подтвердить изменение защиты";
-    const what = "отправить " + (sum || "деньги") + " новому получателю";
-    const held = item.held != null ? item.held : !(item.meta && item.meta.held === false);
-    return item.call ? w.dat + " звонит предполагаемый мошенник, она пытается " + what : w.nom + " пытается " + what + (held ? " — перевод удержан до проверки" : " — нужно ваше подтверждение");
-  }
-  var TC_STATUS = { approved: "approve", approve: "approve", rejected: "reject", reject: "reject", pending: "pending" };
-  function tcList() {
-    const s = cxGet();
-    const cxReqs = (s && s.requests || []).filter((r) => r && r.id).map((r) => {
-      const m = TC.meta[r.id] || {};
-      return {
-        id: r.id,
-        ts: r.ts || 0,
-        status: TC_STATUS[r.status] || "expired",
-        purpose: r.purpose || "check",
-        amount: r.amount || m.amount || 0,
-        call: m.call != null ? !!m.call : /звон/i.test(String(r.reason || "")),
-        guardian: r.guardian || "",
-        relation: r.relation || "",
-        src: "cx",
-        meta: m,
-        resolvedAt: r.resolvedAt || 0,
-        by: r.by || ""
-      };
-    });
-    const ids = new Set(cxReqs.map((r) => r.id));
-    return TC.ext.filter((r) => !ids.has(r.id)).concat(TC.local, cxReqs).sort((a, b) => (a.status === "pending" ? 0 : 1) - (b.status === "pending" ? 0 : 1) || (b.ts || 0) - (a.ts || 0));
-  }
-  function tcPending() {
-    try {
-      return tcList().filter((r) => r.status === "pending").length;
-    } catch (e) {
-      return 0;
-    }
-  }
-  function renderTcBadge() {
-    const b = $("#tcBadge");
-    if (!b) return;
-    const n = tcPending();
-    b.textContent = n ? String(n) : "";
-    b.classList.toggle("hidden", !n);
-  }
-  function tcAddressee(it) {
-    if (it.src === "ext") return { name: it.guardian || "доверенное лицо", relation: it.relation || "доверенное лицо", self: !!it.toMe };
-    if (it.src === "local") return { name: S().user.name, relation: "дочь", self: true };
-    const g = cxGuardian(cxGet());
-    return { name: it.guardian || g.name, relation: it.relation || g.relation, self: false };
-  }
-  function tcItemHtml(it, compact) {
-    const to = tcAddressee(it);
-    const short = String(to.name || "").split(" ")[0] || "доверенное лицо";
-    const pending2 = it.status === "pending";
-    const isTx = tcIsTransfer(it);
-    const head = '<div class="tc-push"><div class="tc-push-top"><span class="tc-app">' + NX.icon("users", "", 14) + 'NEXUS · «Близкие»</span><span class="tiny muted">' + esc(it.ts ? NX.hm(it.ts) : "") + '</span></div><div class="tc-push-t">' + (pending2 ? "Нужна ваша проверка" : "Запрос на проверку") + '</div><div class="tc-push-x">«' + esc(tcText(it)) + '»</div><div class="tc-mask">' + (isTx ? "<span>" + NX.icon("lock", "", 12) + "сумма округлена</span><span>" + NX.icon("lock", "", 12) + "получатель скрыт</span>" : "") + "<span>" + NX.icon("lock", "", 12) + "баланс не виден</span></div></div>";
-    const meta = '<div class="tc-to small muted">' + (to.self ? "Запрос пришёл вам как доверенному лицу" : "Получатель запроса: <b>" + esc(short) + "</b> (" + esc(to.relation || "доверенное лицо") + ") — видит его ровно так") + (it.simulated ? ' · <span class="cx-demo-tag">демо</span>' : "") + "</div>";
-    let body;
-    if (pending2) {
-      const demo = !to.self;
-      const cls = compact || demo ? ["btn sm ghost", "btn sm ghost"] : ["btn danger", "btn ok"];
-      body = '<div class="tc-acts">' + (demo ? '<span class="tiny muted tc-demo-note"><span class="cx-demo-tag">демо</span> ответить за ' + esc(nameAcc(short)) + ":</span>" : "") + '<button class="' + cls[0] + '" type="button" data-tc="reject" data-id="' + esc(it.id) + '">' + NX.icon("lock", "", 15) + (isTx ? "Нужна проверка — удержать" : "Нужна проверка — оставить защиту") + '</button><button class="' + cls[1] + '" type="button" data-tc="approve" data-id="' + esc(it.id) + '">' + NX.icon("check", "", 15) + (isTx ? "Всё в порядке — я рядом" : "Всё в порядке — разрешить") + "</button></div>";
-    } else if (it.status === "reject") {
-      body = '<div class="tc-res bad">' + NX.icon("shield", "", 16) + "<div><b>Решение: «" + (isTx ? "Нужна проверка — удержать" : "Нужна проверка — оставить защиту") + '»</b><div class="small muted">' + (isTx ? "Перевод не уйдёт, на 24 часа включён защитный режим. Доверенное лицо перезвонит; банк проверит операцию." : "Защита остаётся включённой. Доверенное лицо перезвонит.") + "</div></div></div>";
-    } else if (it.status === "approve") {
-      body = '<div class="tc-res ok">' + NX.icon("shieldCheck", "", 16) + "<div><b>Решение: «" + (isTx ? "Всё в порядке — я рядом" : "Всё в порядке — разрешить") + '»</b><div class="small muted">' + (isTx ? "Если банк видит признаки мошенничества, он всё равно проверит операцию — решение доверенного лица это не отменяет." : "Доверенное лицо подтвердило изменение защиты.") + "</div></div></div>";
-    } else body = '<div class="tc-res">' + NX.icon("clock", "", 16) + '<div class="small muted">' + (it.meta && it.meta.cancelled ? "Перевод отменён — проверка больше не нужна" : "Запрос больше не актуален") + "</div></div>";
-    return '<div class="tc-req' + (pending2 ? " pending" : "") + '" data-tc-item="' + esc(it.id) + '">' + head + meta + body + "</div>";
-  }
-  function renderTc() {
-    const el = $("#tcRequests");
-    if (!el) return;
-    const all = tcList().slice(0, 4);
-    const inbox = all.filter((it) => tcAddressee(it).self);
-    const sent = all.filter((it) => !tcAddressee(it).self);
-    const mainId = (inbox.find((it) => it.status === "pending") || {}).id;
-    const group = (title, arr) => arr.length ? '<h4 class="small mt-s mb-s">' + esc(title) + '</h4><div class="tc-list">' + arr.map((it) => tcItemHtml(it, it.id !== mainId)).join("") + "</div>" : "";
-    const list = all;
-    const sim = $("#famSimBtn");
-    if (sim) {
-      sim.textContent = "";
-      sim.insertAdjacentHTML("afterbegin", NX.icon("play", "", 16));
-      sim.appendChild(document.createTextNode(persona === "mom" ? "Демо: запрос Айгерим" : "Демо: маме звонит мошенник"));
-    }
-    const intro = persona === "mom" ? '<p class="small muted mb-s">Если ваш перевод похож на результат обмана, NEXUS не просто уведомит дочь, а попросит её проверить ситуацию. Она увидит только это — без реквизитов и баланса.</p>' : '<p class="small muted mb-s">Вы — доверенное лицо мамы. Когда ей звонит предполагаемый мошенник и она пытается перевести деньги, сюда приходит запрос на проверку.</p>';
-    cxSetStable(el, intro + (list.length ? group("Пришло вам — нужна ваша проверка", inbox) + group("Вы попросили близкого проверить", sent) : '<div class="empty" style="padding:18px 8px"><div class="empty-ic">' + NX.icon("users", "", 26) + '</div><b>Запросов на проверку нет</b><p class="small mt-s">Запрос появится, когда перевод удержит ваше правило или NEXUS распознает звонок мошенника. Нажмите «' + (persona === "mom" ? "Демо: запрос Айгерим" : "Демо: маме звонит мошенник") + "», чтобы увидеть, как он выглядит.</p></div>"));
-    renderTcBadge();
-  }
-  function tcDecide(id, verdict) {
-    const it = tcList().find((x) => x.id === id);
-    if (!it || it.status !== "pending") return false;
-    const v = verdict === "approve" ? "approve" : "reject";
-    const to = tcAddressee(it);
-    if (it.src === "cx") cxResolveGuardian(id, v, to.self ? "guardian" : "demo");
-    else {
-      const rec = TC.local.find((x) => x.id === id) || TC.ext.find((x) => x.id === id);
-      if (rec) {
-        rec.status = v;
-        rec.resolvedAt = Date.now();
-      }
-      NX.bus.emit("guardian_response", { id, verdict: v, by: "guardian", trustCircle: true, ward: tcWard(it).label || "", amount: it.amount || 0 });
-      if (GUARD_WAIT[id]) GUARD_WAIT[id](v);
-      if (it.src === "local" && v === "reject") {
-        const f = (S().family || []).find((x) => x.name === MOM.name) || (S().family || [])[0];
-        NX.inbox.push({
-          id: NX.uid("inc"),
-          ts: Date.now(),
-          client: MOM.label + " (доверенное лицо: " + S().user.short + ")",
-          type: "Вишинг пожилого клиента",
-          title: "«Близкие»: удержан перевод " + tcRound(it.amount) + " новому получателю",
-          score: 85,
-          amount: it.amount || 0,
-          account: "новый получатель",
-          source: "Trust Circle",
-          status: "new",
-          factors: ["Звонок предполагаемого мошенника во время перевода", "Новый получатель", "Доверенное лицо: «Нужна проверка — удержать»"],
-          chain: [{ t: "Звонок «службы безопасности»", ts: (it.ts || Date.now()) - 6e4 }, { t: "Попытка перевода " + tcRound(it.amount), ts: it.ts || Date.now() }, { t: "Доверенное лицо попросило удержать", ts: Date.now() }]
-        });
-        if (f) f.alerts = (f.alerts || 0) + 1;
-      }
-    }
-    const w = tcWard(it);
-    const isTx = tcIsTransfer(it);
-    if (isTx) {
-      NX.addEvent({ type: "trust_circle", source: "Trust Circle", severity: v === "reject" ? "med" : "low", title: v === "reject" ? "Доверенное лицо: «Нужна проверка — удержать»" : "Доверенное лицо: «Всё в порядке — я рядом»", details: (w.label || w.nom || "") + " · " + (tcRound(it.amount) || "перевод") + " · новый получатель" });
-      NX.toast(v === "reject" ? "Перевод удержан" : "Ответ отправлен", v === "reject" ? "Доверенное лицо попросило проверку: деньги остаются на счёте" : "Доверенное лицо рядом; банк всё равно проверит операцию при признаках мошенничества", v === "reject" ? "high" : "ok", "users");
-    } else {
-      NX.addEvent({ type: "trust_circle", source: "Trust Circle", severity: v === "reject" ? "med" : "low", title: v === "reject" ? "Доверенное лицо: «Нужна проверка — оставить защиту»" : "Доверенное лицо: «Всё в порядке — разрешить»", details: tcText(it) });
-      NX.toast("Ответ отправлен", v === "reject" ? "Доверенное лицо попросило оставить защиту" : "Доверенное лицо подтвердило изменение защиты", v === "reject" ? "high" : "ok", "users");
-    }
-    NX.save();
-    setTimeout(() => {
-      if (shown("family")) renderFamily();
-      renderCorePill();
-    }, 80);
-    return true;
-  }
-  function onTcClick(e) {
-    const b = e.target && e.target.closest ? e.target.closest("[data-tc]") : null;
-    if (!b || b.disabled) return;
-    tcDecide(b.getAttribute("data-id"), b.getAttribute("data-tc"));
-  }
-  function tcSimulate(opts) {
-    const o = opts || {};
-    const amount = Number(o.amount) || 35e4;
-    let id = null;
-    if (persona === "mom" && CX()) {
-      const s = cxGet();
-      const g = cxGuardian(s);
-      if (!g.enabled) {
-        NX.toast("Доверенное лицо выключено", "Включите «Доверенное лицо» в «Правила → Близкие»", "warn");
-        return null;
-      }
-      const art = cxArt(s, "guardian_help");
-      id = cxRequestGuardian({ purpose: "check", reason: "Звонок предполагаемого мошенника и перевод " + tcRound(amount) + " новому получателю", articleN: art ? art.n : 5, amount, tx: { amount, recipient: "новый получатель" } });
-      TC.meta[id] = { call: true, amount, mom: true };
-      NX.addEvent({ type: "trust_circle", source: "Trust Circle", severity: "med", title: "Запрос на проверку отправлен: " + g.short, details: tcText({ amount, call: true, meta: { mom: true } }) + " · демо" });
-      NX.toast("Запрос отправлен " + nameDat(g.short), "Она видит сумму " + tcRound(amount) + " и «новый получатель» — без реквизитов", "info", "users");
-    } else {
-      id = NX.uid("tc");
-      TC.local.unshift({ id, ts: Date.now(), status: "pending", purpose: "check", amount, call: true, src: "local", meta: { mom: true, call: true, amount }, simulated: true });
-      NX.bus.emit("guardian_push", { ward: MOM.label, guardian: S().user.name, category: "«Близкие»: запрос на проверку", amount, simulated: true, t0: Date.now() });
-      NX.bus.emit("guardian_request", { id, client: MOM.label, guardian: { name: S().user.name, relation: "дочь" }, reason: "Звонок предполагаемого мошенника и перевод " + tcRound(amount) + " новому получателю (демо)", amount, purpose: "check", trustCircleDemo: true, simulated: true });
-      NX.addEvent({ type: "trust_circle", source: "Trust Circle", severity: "high", title: "«Близкие»: маме звонит предполагаемый мошенник", details: "Попытка перевода " + tcRound(amount) + " новому получателю · демо" });
-      NX.toast("«Близкие»: нужна ваша проверка", "Маме звонит предполагаемый мошенник, она пытается отправить " + tcRound(amount) + " новому получателю", "high", "users");
-    }
-    if (!shown("family")) go("family");
-    else renderFamily();
-    renderCorePill();
-    return id;
-  }
-  function tcExternal(p, toMe) {
-    const o = p || {};
-    const id = o.id || NX.uid("tc");
-    if (TC.ext.some((x) => x.id === id)) return id;
-    const wardName = String(o.ward || "").trim();
-    const ward = wardName ? { name: wardName, nom: o.wardNom || wardName.split(",")[0], dat: o.wardDat || wardName.split(",")[0], label: wardName } : null;
-    TC.ext.unshift({ id, ts: o.ts || Date.now(), status: "pending", purpose: o.purpose || "check", amount: Number(o.amount) || 0, call: o.call !== false, src: "ext", ward, guardian: o.guardian || "", relation: o.relation || "", toMe: !!toMe, simulated: !!o.simulated });
-    if (TC.ext.length > 12) TC.ext.length = 12;
-    if (shown("family")) renderFamily();
-    renderTcBadge();
-    return id;
-  }
-
   // src/client/transfer.js
   var callActive = false;
   function setCallActive(on, src, own) {
@@ -4459,564 +5023,6 @@
   }
 
   // src/client/main.js
-  var inited = false;
-  var demoRunning = false;
-  var demoTimers = [];
-  var demoFail = null;
-  function clearDemoTimers() {
-    demoTimers.forEach((id) => clearTimeout(id));
-    demoTimers = [];
-  }
-  function demoLater(fn, ms) {
-    const id = setTimeout(() => {
-      demoTimers = demoTimers.filter((x) => x !== id);
-      try {
-        fn();
-      } catch (e) {
-        if (demoFail) demoFail(e);
-        else console.error(e);
-      }
-    }, ms);
-    demoTimers.push(id);
-    return id;
-  }
-  function onDemoClose() {
-    clearDemoTimers();
-    demoRunning = false;
-    demoFail = null;
-    try {
-      NX.Core.resolveAll("demo_closed");
-    } catch (e) {
-      console.error(e);
-    }
-    try {
-      refreshAll();
-    } catch (e) {
-      console.error(e);
-    }
-  }
-  function smsPopup(text, from) {
-    const el = document.createElement("div");
-    el.className = "sms-pop";
-    el.innerHTML = '<div class="h"><span>' + NX.icon("chat", "", 14) + " Сообщения · " + esc(from) + '</span><span>сейчас</span></div><div style="font-size:13px">' + esc(text) + "</div>";
-    document.body.appendChild(el);
-    setTimeout(() => {
-      el.style.transition = "0.4s";
-      el.style.opacity = "0";
-      setTimeout(() => {
-        if (el.parentNode) el.parentNode.removeChild(el);
-      }, 400);
-    }, 5200);
-  }
-  function runDemo() {
-    if (demoRunning && NX.isModalOpen && NX.isModalOpen()) return false;
-    clearDemoTimers();
-    demoRunning = true;
-    try {
-      const st = S();
-      NX.Core.resolveAll("demo_restart");
-      st.devices = st.devices.filter((d) => d.id !== "d_att");
-      const mule = NX.MULE_ACCOUNTS[0];
-      const LINK = "secure-bank-kz.test/cancel";
-      const SMS = "Служба безопасности банка: по вашей карте зафиксирована подозрительная операция на 249 990 ₸. Если это не вы, срочно отмените её: " + LINK;
-      const moveAmt = Math.min(12e5, Math.floor((st.user.savings || 0) / 1e3) * 1e3);
-      const oldLimit = st.settings.transferLimit || 1e6;
-      const askLimit = oldLimit < 3e6 ? 3e6 : oldLimit + 2e6;
-      const planned = 115e4;
-      let moveTs = 0;
-      let atoAnchor = null;
-      const steps = [
-        { t: "SMS от «службы безопасности банка»", d: "Проверка сообщения…" },
-        { t: "Клиент перешёл по ссылке", d: "Анализ домена…" },
-        { t: "Вход с нового устройства", d: "Android 11 · Шымкент · признаки эмулятора" },
-        { t: moveAmt ? "Перевод " + NX.fmt(moveAmt) + " со сбережений на карту" : "Перевод со сбережений на карту", d: "Внутренний перевод между своими счетами" },
-        { t: "Попытка поднять лимит: " + NX.fmt(oldLimit) + " → " + NX.fmt(askLimit), d: "Изменение настроек безопасности" },
-        { t: "NEXUS Core: решение", d: "Корреляция сигналов с устройства…" }
-      ];
-      const box = NX.modal(
-        '<div class="row between wrap gap-s"><h3>Демо: захват аккаунта в реальном времени</h3><span class="badge violet plain">синтетические данные</span></div>' + (EMBED ? "" : '<p class="small muted mb">Откройте <a href="bank.html" target="nexus_bank">панель банка</a> в соседней вкладке — инцидент появится там автоматически.</p>') + '<div class="step-list">' + steps.map((s, i) => '<div class="step" data-i="' + i + '"><div class="n">' + (i + 1) + '</div><div class="grow"><b>' + esc(s.t) + '</b><div class="small muted sd">' + esc(s.d) + '</div></div><div class="sr"></div></div>').join("") + '</div><div class="mt" data-demo-risk></div><div data-demo-result></div><div class="row mt" style="justify-content:flex-end"><button class="btn" type="button" data-demo-close disabled>Закрыть</button></div>',
-        { locked: true, wide: true, onClose: onDemoClose }
-      );
-      const alive = () => !!box && box.isConnected;
-      const q = (sel) => alive() ? box.querySelector(sel) : null;
-      const setStep = (i, cls, d, right) => {
-        const el = q('[data-i="' + i + '"]');
-        if (!el) return;
-        el.className = "step " + cls;
-        const sd = el.querySelector(".sd");
-        if (d && sd) sd.innerHTML = d;
-        const sr = el.querySelector(".sr");
-        if (right != null && sr) sr.innerHTML = right;
-      };
-      const riskBar = () => {
-        const a = NX.Core.assess();
-        const el = q("[data-demo-risk]");
-        if (el) el.innerHTML = '<div class="row between small"><span>Индекс риска по оценке NEXUS Core</span><b style="color:' + NX.riskColor(a.score) + '">' + a.score + '/100</b></div><div class="mt-s">' + NX.meter(a.score) + "</div>";
-        renderCorePill();
-        return a;
-      };
-      const emit = (i, extra) => NX.bus.emit("attack_step", Object.assign({ i, t: steps[i].t, client: st.user.name, risk: NX.Core.assess().score, total: steps.length }, extra || {}));
-      const enableClose = () => {
-        const c = q("[data-demo-close]");
-        if (c) {
-          c.disabled = false;
-          c.onclick = () => NX.closeModal();
-        }
-      };
-      demoFail = (e) => {
-        console.error(e);
-        enableClose();
-        demoRunning = false;
-      };
-      NX.bus.emit("attack_start", { client: st.user.name, scenario: "ato_limit_change", steps: steps.length });
-      riskBar();
-      const T = [600, 3e3, 5400, 7800, 10200, 12400];
-      demoLater(() => {
-        if (!alive()) return;
-        setStep(0, "on");
-        smsPopup(SMS, "BANK-INFO");
-        demoLater(() => {
-          if (!alive()) return;
-          const r = NX.scanText(SMS);
-          NX.addEvent({ type: "sms", source: "Проверка SMS", severity: r.level === "low" ? "low" : r.level, title: "Входящее SMS: мошенничество", details: r.category + " · индекс " + r.score });
-          setStep(0, "done", 'Проверка SMS: <b class="danger-text">' + esc(r.category) + "</b>, индекс риска " + r.score + ". Клиент предупреждён.", NX.badge(r.score));
-          riskBar();
-          emit(0, { score: r.score });
-        }, 1200);
-      }, T[0]);
-      demoLater(() => {
-        if (!alive()) return;
-        setStep(1, "on");
-        const u = NX.analyzeUrl(LINK);
-        NX.addEvent({ type: "link_click", source: "Проверка ссылок", severity: "high", title: "Переход по фишинговой ссылке", details: u.domain + " · индекс " + u.score });
-        demoLater(() => {
-          setStep(1, "done", esc(u.domain) + ": " + u.flags.filter((f) => !f.good).slice(0, 2).map((f) => esc(f.why)).join(" · "), NX.badge(u.score));
-          riskBar();
-          emit(1, { score: u.score });
-        }, 700);
-      }, T[1]);
-      demoLater(() => {
-        if (!alive()) return;
-        setStep(2, "on");
-        st.devices.push({ id: "d_att", name: "Android 11 · Chrome (эмулятор)", kind: "mobile", location: "Шымкент, KZ · IP 91.***.**.12", lastSeen: Date.now(), trusted: false, attacker: true });
-        NX.addEvent({ type: "new_device", source: "Безопасность", severity: "high", title: "Вход с нового устройства", details: "Android 11 · Шымкент · 700 км от обычной геолокации" });
-        demoLater(() => {
-          const a = riskBar();
-          setStep(2, "done", "Новое устройство, другой город, признаки эмулятора; вход через 2 минуты после фишинга.", NX.badge(a.score));
-          emit(2, { score: a.score });
-        }, 700);
-      }, T[2]);
-      demoLater(() => {
-        if (!alive()) return;
-        setStep(3, "on");
-        demoLater(() => {
-          if (moveAmt > 0) {
-            st.user.savings -= moveAmt;
-            st.user.balance += moveAmt;
-            moveTs = Date.now();
-            st.transactions.unshift({ id: NX.uid("tx"), ts: moveTs, category: "Переводы", merchant: "С накопительного счёта на карту", amount: moveAmt, type: "internal" });
-            NX.addEvent({ type: "internal_transfer", source: "Smart Anti-Fraud", severity: "med", title: "Перевод со сбережений на карту", details: NX.fmt(moveAmt) + " · с нового устройства" });
-            setStep(3, "done", "Перевод между своими счетами: транзакционные правила его пропускают. NEXUS отмечает подготовку к выводу денег.", '<span class="badge warn">свои счета</span>');
-          } else setStep(3, "done", "На накопительном счёте нет средств — шаг пропущен.", "");
-          riskBar();
-          emit(3, { amount: moveAmt, stage: "done" });
-        }, 800);
-      }, T[3]);
-      demoLater(() => {
-        if (!alive()) return;
-        setStep(4, "on");
-        NX.addEvent({ type: "limit_change_attempt", source: "Безопасность", severity: "high", title: "Попытка изменить лимит переводов", details: NX.fmt(oldLimit) + " → " + NX.fmt(askLimit) + " · с нового устройства" });
-        demoLater(() => {
-          const a = riskBar();
-          let anchor = null;
-          const c = CX();
-          const art = c ? cxArt(cxGet(), "a_new_limit") || cxArt(cxGet(), "new_recipient_limit") : null;
-          if (c && art) {
-            const res = cxTry("requestChange", () => c.requestChange(art.id, { params: Object.assign({}, art.params, { amount: askLimit }) }, cxCtx({ underAttack: true, by: "new_device" })), null);
-            const refused = res && (res.refused === "call" || res.refused === "attack") ? res.refused : null;
-            const reverted = !refused && res && !res.refused ? cxUndoWeakening(c, art, res) : false;
-            anchor = { refused: refused || false, articleN: art.n, applied: !!(res && res.applied), reverted, anchorOff: !!(res && res.applied) };
-          }
-          const anchorTxt = !anchor ? '<b class="danger-text">удержана для проверки</b>. ' : anchor.refused ? '<b class="danger-text">отклонена правилом 24 часов</b> (ваше правило: во время ' + (anchor.refused === "call" ? "звонка" : "атаки") + " ослабить защиту нельзя). " : anchor.anchorOff ? '<b class="danger-text">Правило 24 часов выключено</b> — ослабление правила не было отклонено' + (anchor.reverted ? "; NEXUS сразу вернул прежний порог" : "; верните порог в разделе «Правила»") + ". Смену лимита удержал NEXUS Core. " : '<b class="danger-text">удержана для проверки</b> NEXUS Core' + (anchor.reverted ? " (запрос на ослабление правила отменён)" : "") + ". ";
-          atoAnchor = anchor;
-          setStep(4, "alert", "Смена лимита с нового устройства через несколько минут после фишинга — " + anchorTxt + "Лимит остался " + NX.fmt(oldLimit) + ".", NX.badge(a.score));
-          emit(4, { score: a.score, stage: "alert", anchor });
-        }, 900);
-      }, T[4]);
-      demoLater(() => {
-        if (!alive()) return;
-        setStep(5, "on");
-        const inp = { recipientId: null, account: mule.account, name: mule.name, amount: planned, purpose: "Перевод на безопасный счёт" };
-        const r = NX.scoreTransfer(inp);
-        const a = NX.Core.assess();
-        const score = Math.max(a.score, r.score);
-        const ratioF = (r.factors || []).find((f) => f.key === "amount_ratio");
-        const ratioTxt = ratioF ? "в " + String(ratioF.ratio).replace(".", ",") + "× больше среднего перевода клиента (" + NX.fmt(ratioF.avg) + ")" : "выше лимита " + NX.fmt(oldLimit);
-        const chain = a.parts.map((p) => ({ t: p.t, ts: p.ev.ts })).concat(
-          moveTs ? [{ t: "Перевод " + NX.fmt(moveAmt) + " со сбережений на карту", ts: moveTs }] : [],
-          [{ t: "Попытка поднять лимит до " + NX.fmt(askLimit) + " — удержана", ts: Date.now() }]
-        );
-        const inc = { id: NX.uid("inc"), ts: Date.now(), client: st.user.name, type: "Захват аккаунта", title: "Фишинг → новое устройство → смена лимита удержана", score, amount: planned, account: mule.account, source: "NEXUS AI Core", status: "new", factors: a.parts.map((p) => p.t).concat(r.factors.slice(0, 4).map((f) => f.t)), chain, demo: true };
-        const atoHits = cxHits(r).map((h) => ({ n: h.n, title: h.title || "", decision: h.decision }));
-        if (atoAnchor && atoAnchor.refused && !atoHits.some((h) => h.n === 7)) atoHits.push({ n: 7, title: "Правило 24 часов: ослабление во время атаки отклонено", decision: "hold" });
-        if (atoHits.length) inc.constitution = { hits: atoHits, decision: r.constitution && r.constitution.decision || "hold" };
-        NX.inbox.push(inc);
-        NX.addEvent({ type: "limit_change_held", source: "NEXUS AI Core", severity: "high", title: "Атака остановлена: смена лимита удержана", details: "Готовился перевод " + NX.fmt(planned) + " на дроп-счёт · индекс " + score });
-        rememberWhy(whySnapshot("demo", inp, Object.assign({}, r, { score, decision: "block" }), {
-          note: "Удержана смена лимита " + NX.fmt(oldLimit) + " → " + NX.fmt(askLimit) + " — до перевода. Ниже — оценка перевода " + NX.fmt(planned) + ", к которому готовился злоумышленник.",
-          coreParts: a.parts.map((p) => ({ t: p.t, w: p.w }))
-        }));
-        setStep(5, "alert", '<b class="danger-text">Цепочка атаки подтверждена: захват аккаунта.</b> Смена лимита удержана' + (atoAnchor && atoAnchor.refused ? " и отклонена правилами клиента" : "") + ", инцидент передан в банк.", NX.badge(score));
-        emit(5, { score, incident: inc.id, amount: planned, stage: "alert" });
-        riskBar();
-        const res = q("[data-demo-result]");
-        if (res) {
-          res.innerHTML = '<div class="verdict high mt"><div class="vi">' + levelIcon("high", 24) + '</div><div class="grow"><h4>Остановлено на шаге смены лимита — до перевода</h4><div class="small muted">Злоумышленник готовил перевод ' + NX.fmt(planned) + " на дроп-счёт: сумма " + esc(ratioTxt) + '. Перевод не состоялся: NEXUS Core связал SMS, переход по ссылке и вход с нового устройства.</div></div></div><div class="notice mt"><b>Что добавляет NEXUS к антифроду банка:</b> сигналы с устройства клиента (SMS, клик, звонок), которых нет в транзакционном мониторинге, — и решение на 2 шага раньше, до попытки перевода.</div><div class="row wrap mt"><button class="btn danger" type="button" data-demo-kill>Завершить сеанс злоумышленника</button><button class="btn" type="button" data-why="last">Почему?</button>' + (EMBED ? "" : '<a class="btn" href="bank.html" target="nexus_bank">Инцидент в панели банка ' + NX.icon("external", { size: 14, cls: "nx-ext" }) + "</a>") + "</div>";
-          const kill = res.querySelector("[data-demo-kill]");
-          if (kill) kill.onclick = () => {
-            killOtherSessions();
-            NX.toast("Сеанс злоумышленника завершён", "Устройство Android 11 отключено", "ok");
-            kill.disabled = true;
-            riskBar();
-          };
-        }
-        enableClose();
-        NX.toast("Атака остановлена", "Смена лимита удержана: " + NX.fmt(planned) + " не ушли на дроп-счёт", "high", "shield");
-        refreshAll();
-      }, T[5]);
-      return true;
-    } catch (e) {
-      console.error(e);
-      demoRunning = false;
-      clearDemoTimers();
-      try {
-        NX.toast("Демо не запустилось", "Ошибка перехвачена, подробности — в консоли", "warn");
-      } catch (er) {
-      }
-      return false;
-    }
-  }
-  function pickIoc(ioc) {
-    if (ioc && typeof ioc === "object" && ioc.kind) {
-      const rec = NX.iocs.find(ioc.kind, ioc.value || ioc.raw);
-      return rec || { kind: ioc.kind, value: NX.normIoc(ioc.kind, ioc.value || ioc.raw), raw: ioc.raw || ioc.value };
-    }
-    if (typeof ioc === "string" && ioc.trim()) {
-      const p2 = NX.parseAccount(ioc);
-      const rec = p2 && NX.iocs.find(p2.kind, p2.value) || NX.iocs.find(ioc);
-      return rec || p2 || null;
-    }
-    const list = safeIocs().filter((r) => r.kind === "iban" || r.kind === "phone" || r.kind === "card");
-    const decoy = list.find((r) => (r.sources || [r.source]).some((s) => /Decoy/i.test(String(s || ""))));
-    if (decoy || list[0]) return decoy || list[0];
-    const m = NX.MULE_ACCOUNTS[1] || NX.MULE_ACCOUNTS[0];
-    const p = m ? NX.parseAccount(m.account) : null;
-    return p ? Object.assign(p, { raw: m.account, fallbackMule: true }) : null;
-  }
-  function secondClient(ioc, opts) {
-    const o = opts || {};
-    const target = pickIoc(ioc);
-    if (!target) {
-      NX.toast("Нет реквизитов для проверки", "Сначала получите реквизит из звонка-ловушки", "warn");
-      return null;
-    }
-    const profile = { name: o.name || "Сауле Д.", short: "Сауле", age: o.age || 67, city: o.city || "Шымкент", balance: 145e4 };
-    const amount = o.amount || 38e4;
-    const account = target.raw || target.value;
-    const perf = typeof performance !== "undefined" && performance.now ? () => performance.now() : () => Date.now();
-    const t0 = perf();
-    const r = withState(syntheticClient(profile), () => NX.scoreTransfer({ amount, account, recipientId: null, purpose: "" }));
-    const ms = Math.round((perf() - t0) * 10) / 10;
-    const rec = target.kind && target.value ? NX.iocs.find(target.kind, target.value) : null;
-    const status = rec ? NX.iocs.status(rec.kind, rec.value) : r.mule ? "confirmed" : null;
-    const firstSeen = rec ? rec.firstSeen || rec.ts : 0;
-    const sources = rec ? rec.sources || [rec.source] : r.mule ? ["База дропов банка"] : [];
-    const clientLabel = profile.name + ", " + profile.age + ", " + profile.city;
-    const result = { client: clientLabel, amount, account, kind: target.kind, value: target.value, decision: r.decision, score: r.score, iocStatus: status, iocLabel: status ? NX.iocs.label(status) : "", iocSources: sources, iocFirstSeen: firstSeen || null, decisionMs: ms, synthetic: true, t0: Date.now() };
-    NX.bus.emit("second_client_tx", result);
-    if (o.report) {
-      NX.inbox.push({ id: NX.uid("inc"), ts: Date.now(), client: clientLabel + " (синтетический клиент)", type: "Перевод на реквизит из стоп-листа", title: (r.decision === "block" ? "Удержан" : "На проверке") + " перевод " + NX.fmt(amount) + " → " + account, score: r.score, amount, account, source: "Smart Anti-Fraud · коллективный иммунитет", status: "new", factors: r.factors.slice(0, 5).map((f) => f.t), chain: firstSeen ? [{ t: "Реквизит получен: " + sources.join(", "), ts: firstSeen }, { t: "Попытка перевода " + NX.fmt(amount), ts: Date.now() }] : [] });
-    }
-    if (o.silent) return result;
-    const head = r.decision === "block" ? "Перевод другого клиента удержан до потери" : r.decision === "confirm" ? "Перевод другого клиента отправлен на усиленную проверку" : "Перевод прошёл: реквизит не в стоп-листе";
-    const lvl = r.decision === "block" ? "high" : r.decision === "confirm" ? "med" : "low";
-    NX.modal('<div class="row between wrap gap-s"><h3>' + esc(head) + '</h3><span class="badge violet plain">синтетический клиент</span></div><p class="small muted mt-s">' + esc(clientLabel) + " · перевод " + NX.fmt(amount) + ' → <span class="mono">' + esc(maskAcc(account)) + '</span></p><div class="verdict ' + lvl + ' mt"><div class="vi">' + levelIcon(lvl, 24) + '</div><div class="grow"><h4>Индекс риска ' + r.score + '/100</h4><div class="small muted">' + (status ? "Реквизит в стоп-листе: «" + esc(NX.iocs.label(status)) + "» · источник: " + esc(sources.map(srcLabel).join(", ")) + (firstSeen ? " · получен " + esc(sinceClock(firstSeen)) : "") : "Реквизита нет в стоп-листе") + '</div></div></div><p class="small mt">Решение проверки перевода за ' + String(ms).replace(".", ",") + " мс (замер в браузере)." + (target.fallbackMule ? " В стоп-листе нет реквизитов из ловушки — для показа взят счёт из базы дропов." : "") + "</p>" + factorList(r.factors, 4) + '<div class="row mt" style="justify-content:flex-end"><button class="btn primary" type="button" data-close>Понятно</button></div>', { wide: true });
-    return result;
-  }
-  var reloading = false;
-  function onBus(msg, local) {
-    if (!msg) return;
-    const p = msg.payload || {};
-    if (msg.type === "reset") {
-      if (local) {
-        reloading = true;
-        return;
-      }
-      if (reloading) return;
-      reloading = true;
-      clearDemoTimers();
-      ["Decoy", "Shield"].forEach((k) => {
-        try {
-          if (NX[k] && typeof NX[k].stop === "function") NX[k].stop();
-        } catch (e) {
-        }
-      });
-      try {
-        NX.closeModal();
-      } catch (e) {
-      }
-      clientState.lastHeld = null;
-      try {
-        const ss = window.sessionStorage, ks = [];
-        for (let i = 0; i < ss.length; i++) {
-          const k = ss.key(i);
-          if (k && k.indexOf("nexus_ai_") === 0) ks.push(k);
-        }
-        ks.forEach((k) => ss.removeItem(k));
-      } catch (e) {
-      }
-      setTimeout(() => {
-        try {
-          window.location.reload();
-        } catch (e) {
-        }
-      }, 60);
-      return;
-    }
-    if (msg.type === "guardian_response" && p.id && GUARD_WAIT[p.id]) GUARD_WAIT[p.id](p.verdict === "approve" ? "approve" : "reject");
-    if (!local && /^(constitution_change|protective_mode|guardian_request|guardian_response)$/.test(msg.type)) cxSchedule();
-    if (msg.type === "guardian_request" || msg.type === "guardian_response" || msg.type === "trust_circle_request") {
-      if (!local && !p.secondClient && (msg.type === "trust_circle_request" || msg.type === "guardian_request" && p.ward)) {
-        const me = String((personaBase || S().user || {}).name || "").split(" ")[0];
-        tcExternal(p, !!(me && String(p.guardian || "").split(" ")[0] === me));
-      }
-      if (msg.type === "guardian_response" && !local && p.id) {
-        const x = TC.ext.find((y) => y.id === p.id) || TC.local.find((y) => y.id === p.id);
-        if (x && x.status === "pending") {
-          x.status = p.verdict === "approve" ? "approve" : "reject";
-          x.resolvedAt = Date.now();
-        }
-      }
-      setTimeout(() => {
-        if (shown("family")) renderFamily();
-        renderTcBadge();
-      }, 90);
-    }
-    if (msg.type === "emergency_shield" || msg.type === "safe_return_case") setTimeout(() => safe("emergency refresh", () => {
-      renderEmergencyChrome();
-      if (shown("transfer")) updateRisk();
-      else if (shown("overview")) renderOverview();
-    }), 60);
-    if (local) {
-      if (msg.type === "shield_alert") {
-        setCallActive(true, "shield");
-        renderCorePill();
-        if (persona === "mom") guardianPush({ score: p.score, category: p.category, quote: p.quote });
-      }
-      if (msg.type === "shield_end" || msg.type === "shield_stop" || msg.type === "call_end") setCallActive(false, "shield");
-      return;
-    }
-    if (msg.type === "incident_update") {
-      const txt = { progress: "взят в работу аналитиком", resolved: "подтверждено мошенничество — меры приняты", false_positive: "признан ложным срабатыванием", blocked: "получатель удержан для проверки банком" }[p.status] || p.status;
-      NX.toast("Банк: инцидент " + txt, p.note || p.title || "", p.status === "false_positive" ? "info" : "ok", "building");
-      NX.addEvent({ type: "bank_update", source: "Антифрод-центр банка", severity: "low", title: "Обновление по инциденту", details: txt });
-      refreshAll();
-    }
-    if (msg.type === "bank_message") NX.toast("Сообщение от банка", p.text || "", "info", "building");
-    if (msg.type === "bank_call") safe("bank_call", () => onBankCall(p));
-    if (msg.type === "bank_call_end") safe("bank_call_end", () => {
-      const b = S().bankCall;
-      if (b && (!p.callId || p.callId === b.callId)) clearBankCall("Банк завершил звонок");
-    });
-    if (msg.type === "consent" && p.granted && consentPending && consentBox && consentBox.isConnected && Consent.has()) {
-      try {
-        NX.closeModal();
-      } catch (e) {
-      }
-    }
-    if (msg.type === "call_state") setCallActive(!!p.active, "bus");
-    if (msg.type === "ioc" || msg.type === "ioc_update") {
-      if (shown("transfer")) renderTransfer();
-    }
-  }
-  function onStorage(e) {
-    if (!e || e.key !== (NX.KEYS && NX.KEYS.state || "nexus_ai_state_v1")) return;
-    if (reloading || NX.isResetting && NX.isResetting()) return;
-    NX.reloadState();
-    applyPersona();
-    refreshAll();
-    safe("bank call", () => renderBankCall(true));
-  }
-  function onDocClick(e) {
-    const t = e.target;
-    if (!t || !t.closest) return;
-    const pl = t.closest("[data-cx-play]");
-    if (pl) {
-      e.preventDefault();
-      cxPlayAnchor(pl);
-      return;
-    }
-    const w = t.closest("[data-why]");
-    if (w) {
-      e.preventDefault();
-      openWhy(w.getAttribute("data-why") || "last");
-      return;
-    }
-    const g = t.closest("[data-goto]");
-    if (g) go(g.getAttribute("data-goto"));
-  }
-  function bindChrome() {
-    const rb = $("#resetBtn");
-    if (rb) rb.onclick = () => {
-      if (window.confirm("Сбросить все демо-данные к исходному состоянию?")) NX.resetAll();
-    };
-    const dc = $("#devCheckBtn");
-    if (dc) dc.onclick = () => runDeviceCheck(false);
-    const ks = $("#killSessions");
-    if (ks) ks.onclick = () => {
-      const n = killOtherSessions();
-      NX.toast("Готово", n ? "Завершено: " + NX.countOf(n, ["сеанс", "сеанса", "сеансов"]) : "Других недоверенных сеансов нет", "ok");
-    };
-  }
-  function safe(name, fn) {
-    try {
-      fn();
-    } catch (e) {
-      console.error("[client] " + name, e);
-    }
-  }
-  var BC_TTL_MAX = 3600;
-  var BC_SIM = "Симуляция: в продукте отметка приходит с сервера банка в приложение, номер звонящего не учитывается";
-  var bcTimer = null;
-  var firstWord = (s) => String(s || "").trim().split(/\s+/)[0].toLowerCase();
-  function bankCallActive() {
-    const b = S() && S().bankCall;
-    if (!b || !b.until) return null;
-    if (b.until <= Date.now()) return null;
-    return b;
-  }
-  function bcIsMine(name) {
-    if (!name) return true;
-    const w = firstWord(name);
-    const mine = [S().user && S().user.name, personaBase && personaBase.name].filter(Boolean).map(firstWord);
-    return mine.indexOf(w) >= 0;
-  }
-  function onBankCall(p) {
-    if (!p || !bcIsMine(p.client)) return;
-    const ttl = Math.max(1, Math.min(BC_TTL_MAX, Number(p.ttl) || 600));
-    const ts = Number(p.ts) || Date.now();
-    const until = ts + ttl * 1e3;
-    if (until <= Date.now()) return;
-    S().bankCall = { callId: String(p.callId || NX.uid("bcall")).slice(0, 40), employeeId: String(p.employeeId || "").slice(0, 20), topic: String(p.topic || "").slice(0, 120), ts, ttl, until };
-    NX.save();
-    NX.toast("Сейчас вам действительно звонит банк", "Сотрудник №" + S().bankCall.employeeId + (S().bankCall.topic ? " · тема: " + S().bankCall.topic : "") + ". Коды и переводы банк не просит даже сейчас.", "ok", "phone");
-    NX.addEvent({ type: "bank_update", source: "Антифрод-центр банка", severity: "low", title: "Звонок из банка отмечен в приложении", details: "сотрудник №" + S().bankCall.employeeId + (S().bankCall.topic ? " · " + S().bankCall.topic : "") });
-    renderBankCall(true);
-    bankCallChanged();
-  }
-  function bcNotifyBank(b, reason) {
-    try {
-      if (b && b.callId) NX.bus.emit("bank_call_cleared", { callId: b.callId, reason, ts: Date.now() });
-    } catch (e) {
-      console.error("[client] bank_call_cleared", e);
-    }
-  }
-  function clearBankCall(reason, fromClient) {
-    if (!S().bankCall) return;
-    if (fromClient) bcNotifyBank(S().bankCall, "client");
-    delete S().bankCall;
-    NX.save();
-    if (reason) NX.toast("Отметка «звонит банк» снята", reason, "info", "phone");
-    renderBankCall(true);
-    bankCallChanged();
-  }
-  function bankCallChanged() {
-    try {
-      if (NX.Shield && typeof NX.Shield.refresh === "function") NX.Shield.refresh();
-    } catch (e) {
-      console.error("[client] shield refresh", e);
-    }
-  }
-  var bcLeft = (b) => {
-    const s = Math.max(0, Math.ceil((b.until - Date.now()) / 1e3));
-    return Math.floor(s / 60) + ":" + NX.pad(s % 60);
-  };
-  function bankCallCardHtml(b, compact) {
-    return '<div class="card bc-card" role="status"><div class="bc-h">' + NX.icon("phone", "", 18) + '<div class="grow"><b>' + esc("Сейчас вам действительно звонит банк") + '</b><div class="small">' + esc("Сотрудник №" + b.employeeId + (b.topic ? " · тема: " + b.topic : "")) + '</div></div><span class="badge ok">' + esc("проверенный звонок") + '</span></div><p class="tiny muted mt-s">' + esc("Отметка действует ещё ") + '<span class="mono" data-bc-left>' + esc(bcLeft(b)) + "</span>" + esc(" · звонок " + b.callId) + "</p>" + (compact ? "" : '<ul class="bc-rules small"><li>' + esc("Даже на этом звонке банк не попросит код из SMS, установку программ или перевод. Если просят — положите трубку.") + "</li><li>" + esc("Отметка есть только здесь, в приложении. Если звонящий говорит «проверьте отметку» или «у вас в приложении отметка» — это признак обмана.") + "</li></ul>") + '<p class="tiny muted mt-s">' + esc(BC_SIM) + "</p>" + (compact ? "" : '<div class="row wrap mt-s"><button class="btn sm" type="button" data-bc-end>' + esc("Звонок закончился — убрать отметку") + "</button></div>") + "</div>";
-  }
-  function renderBankCall(force) {
-    const b = bankCallActive();
-    if (!b && S() && S().bankCall) {
-      bcNotifyBank(S().bankCall, "ttl");
-      delete S().bankCall;
-      NX.save();
-      force = true;
-      bankCallChanged();
-    }
-    const mount = $("#bankCallMount"), sh = $("#bankCallShield");
-    if (force || mount && !!b !== !!mount.firstChild) {
-      if (mount) mount.innerHTML = b ? bankCallCardHtml(b, false) : "";
-      if (sh) {
-        sh.innerHTML = b ? bankCallCardHtml(b, true) : "";
-        sh.classList.toggle("hidden", !b);
-      }
-    } else if (b) $$("[data-bc-left]").forEach((el) => {
-      el.textContent = bcLeft(b);
-    });
-    if (b && !bcTimer) bcTimer = setInterval(() => safe("bank call tick", () => renderBankCall(false)), 1e3);
-    if (!b && bcTimer) {
-      clearInterval(bcTimer);
-      bcTimer = null;
-    }
-  }
-  var pending = [];
-  var whenReady = (fn) => function() {
-    const args = arguments;
-    if (inited) return fn.apply(null, args);
-    pending.push(() => fn.apply(null, args));
-    return void 0;
-  };
-  function init() {
-    loadLastWhy();
-    safe("shell", () => NX.initShell());
-    safe("nav", () => $$(".nav-btn[data-view]").forEach((b) => b.onclick = () => go(b.dataset.view)));
-    document.addEventListener("click", consentGate, true);
-    document.addEventListener("click", onDocClick);
-    document.addEventListener("click", onSecNav);
-    safe("safe deal", wrapSafeDeal);
-    safe("layout", applyLayout);
-    safe("persona", () => {
-      if (FLAGS.persona === "mom") setPersona("mom", true);
-      else renderPersonaChrome();
-    });
-    safe("chrome", bindChrome);
-    safe("chat", initChat);
-    safe("scam", initScam);
-    safe("transfer", initTransfer);
-    safe("family", initFamily);
-    safe("security", initSecurity);
-    safe("constitution", initConstitution);
-    safe("assistant", initAssistant);
-    NX.bus.on(onBus);
-    window.addEventListener("storage", onStorage);
-    safe("emergency", mountEmergency);
-    safe("bank call", () => renderBankCall(true));
-    const h = window.location.hash.slice(1);
-    safe("go", () => go(VIEWS[h] || VIEW_ALIAS[h] ? h : "overview"));
-    window.addEventListener("hashchange", () => {
-      const v = window.location.hash.slice(1);
-      if ((VIEWS[v] || VIEW_ALIAS[v]) && v !== current) go(v);
-    });
-    setInterval(() => {
-      safe("tick", () => {
-        if (shown("overview")) renderOverview();
-        renderCorePill();
-      });
-    }, 15e3);
-    NX.save();
-    inited = true;
-    pending.splice(0).forEach((f) => safe("stage", f));
-  }
   if (NX) {
     NX.page = "client";
     (function extendIcons() {

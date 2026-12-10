@@ -4,7 +4,7 @@ import { $, $$, NX, S, esc, initials, setText } from './base.js';
 import { go, shown } from './nav.js';
 import { callActive, setCallActive, updateRisk } from './transfer.js';
 import { CX, CX_DEC, CX_HIST, CX_KIND_DEC, CX_PARAM, anchorCardHtml, cdText, cxAnchorSheet, cxArt, cxArticles, cxCtx, cxDelayH, cxDescribe, cxEnterProtectiveManual, cxExitProtective, cxFastForward, cxFlash, cxGet, cxGuardian, cxHeldText, cxHours, cxHoursShort, cxPending, cxPlayAnchor, cxProtectText, cxProtective, cxRefusedSheet, cxRequest, cxRequestGuardian, cxTry, longDate, longDateTime, nameGen, numDateTime, renderCxChrome } from './constitution.js';
-import { safe } from './main.js';
+import { safe } from './boot.js';
 
 
 /* ---------- раздел «Конституция» ---------- */

@@ -8,7 +8,8 @@ import { renderFamily } from './family.js';
 import { mountEmergency, renderRecover } from './dna.js';
 import { renderCxChrome } from './constitution.js';
 import { renderConstitution } from './constitution-view.js';
-import { runDemo, safe } from './main.js';
+import { runDemo } from './demos.js';
+import { safe } from './boot.js';
 
 
 /* ================= НАВИГАЦИЯ: 5 разделов поверх старых видов =================

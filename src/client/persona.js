@@ -2,7 +2,7 @@
 import { $, EMBED, MOM, NX, S, initials } from './base.js';
 import { refreshAll, shown } from './nav.js';
 import { renderSecurity } from './security.js';
-import { inited } from './main.js';
+import { inited } from './boot.js';
 
 export let persona = 'self';
 export let personaBase = null; // сохранённые имя/короткое имя владельца кабинета
