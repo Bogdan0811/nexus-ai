@@ -67,12 +67,13 @@ jobs:
           for p in index.html client.html bank.html stage.html assets/js/client.js assets/js/callguard.js; do
             curl -fsS -o /dev/null -w "%{http_code} $p\n" localhost:8080/$p
           done
-          curl -fsS localhost:8080/bank-api/v1/health | grep -q '"ok"'
+          # Bank API отдаёт JSON с отступами: "ключ": значение
+          curl -fsS localhost:8080/bank-api/v1/health | tee /tmp/h.json | grep -Eq '"status": ?"ok"' || { cat /tmp/h.json; exit 1; }
           curl -fsS -H 'Authorization: Bearer nx_pub_client_2026' \
-            'localhost:8080/bank-api/v1/stoplist/check?type=iban&value=KZ869KZT002144710098' | grep -q '"found"'
+            'localhost:8080/bank-api/v1/stoplist/check?type=iban&value=KZ869KZT002144710098' | tee /tmp/c.json | grep -Eq '"found": ?(true|false)' || { cat /tmp/c.json; exit 1; }
           curl -fsS -X POST -H 'Authorization: Bearer nx_test_sandbox_2026' -H 'Content-Type: application/json' \
             -d '{"client_id":"ci","call_id":"c1","speaker":"caller","text":"Служба безопасности банка. Продиктуйте код из СМС, это срочно."}' \
-            localhost:8080/bank-api/v1/calls/transcript | grep -q '"version":3'
+            localhost:8080/bank-api/v1/calls/transcript | tee /tmp/t.json | grep -Eq '"version": ?3' || { cat /tmp/t.json; exit 1; }
           docker exec nx sh -c 'ls /var/lib/nexus' | grep -q .
       - if: failure()
         run: docker logs nx || true
