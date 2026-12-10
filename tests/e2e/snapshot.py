@@ -9,7 +9,7 @@
 (или PHP_BIN / PHP_INI)."""
 import difflib, json, os, pathlib, re, shutil, socket, subprocess, sys, tempfile, time
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(os.environ.get('NEXUS_ROOT') or pathlib.Path(__file__).resolve().parents[2])  # NEXUS_ROOT — снять другую копию
 
 FREEZE = r"""
 (() => {
@@ -186,7 +186,7 @@ def compare(bases, b):
             variants = {digits(r['steps'][k]['dom']) for r in runs if k < len(r['steps'])}
             unstable = len(variants) > 1
             unstable_total += unstable
-            ok = skeleton(s['dom']) == skeleton(t['dom']) if unstable else digits(t['dom']) in variants
+            ok = skeleton(t['dom']) in [skeleton(r['steps'][k]['dom']) for r in runs if k < len(r['steps'])] if unstable else digits(t['dom']) in variants
             if not ok:
                 bad += 1
                 d = list(difflib.unified_diff(s['dom'].replace('><', '>\n<').split('\n'), t['dom'].replace('><', '>\n<').split('\n'), lineterm='', n=0))

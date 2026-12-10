@@ -225,6 +225,10 @@ JS и PHP дают те же вероятности, что Python, с точн�
 - Хранилище: `nexus_ai_state_v1`, `nexus_ai_iocs_v1`, `nexus_ai_bank_v1`, `nexus_ai_constitution_v1`, `nexus_ai_muleexit_v1`, `nexus_ai_creditlock_v1` и др.; «Сбросить демо» и `?fresh=1` чистят всё.
 - Все строки из данных, событий и LLM выводятся через `NX.esc`. Дизайн-система — токены `:root` и шкалы `--s-*`, `--fs-*` в `assets/css/style.css`.
 - `node scripts/mask-parity.mjs` — паритет маски ПДн сервер/браузер (та же проверка идёт на `bench.html`, часть 3).
+- Кабинет клиента, панель банка и сцена написаны ES-модулями в `src/client`, `src/bank`, `src/stage`;
+  `npm run build` собирает их (esbuild) в `assets/js/client.js`, `bank.js`, `stage.js` — обычные скрипты, которые подключают страницы.
+  Собранные файлы не править вручную; CI проверяет, что они совпадают с исходниками (`npm run build:check`).
+  `python tests/e2e/snapshot.py record <папка>` / `compare <эталоны…> <новый>` — снимки страниц до/после рефакторинга.
 - Тесты (их же запускает GitHub Actions, `.github/workflows/ci.yml`, на каждый push и pull request):
   `npm install && npm test` — vitest + jsdom: разбор реквизитов, стоп-лист, оценка перевода, общий стоп-лист на сервере, модель звонка (`tests/js`);
   `pip install -r requirements.txt && python -m pytest` — разбиение без утечки шаблонов, пороги, интервалы, экспорт модели (`tests/py`);
