@@ -9,7 +9,7 @@ import { mBtn, stdModal } from './monitor.js';
 import { renderImmunity } from './intel.js';
 import { renderAccounts, setStatus, transferKind } from './incidents.js';
 import { CL, MX, logCycle } from './live.js';
-import { chainSel, chainsNow, highlightChain, renderChainPanel, setChainSel } from './main.js';
+import { chainSel, chainsNow, highlightChain, renderChainPanel, setChainSel } from './chain.js';
 
 /* ================= GRAPH ================= */
 let lastPpr = [];

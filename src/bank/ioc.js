@@ -5,7 +5,7 @@ import { renderAnalyticsView, renderOverview } from './overview.js';
 import { renderMonitor } from './monitor.js';
 import { syncLegend } from './graph.js';
 import { renderAccounts, renderIncidents } from './incidents.js';
-import { renderChainPanel } from './main.js';
+import { renderChainPanel } from './chain.js';
 
 /* ---------------- IOC: чтение и статусы ---------------- */
 const iocKey = (r) => r.kind + ':' + r.value;

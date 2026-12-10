@@ -9,7 +9,8 @@ import { bmodal, sec, stdModal } from './monitor.js';
 import { nodePanel, renderRings, ringHoldStep } from './graph.js';
 import { openIncident, setStatus } from './incidents.js';
 import { logCycle } from './live.js';
-import { focusGraphOnIoc, renderChainPanel } from './main.js';
+import { renderChainPanel } from './chain.js';
+import { focusGraphOnIoc } from './main.js';
 
 /* ================= АКТИВНАЯ ЗАЩИТА · РАЗВЕДКА УГРОЗ (IOC) ================= */
 function roleSwitchHTML() {

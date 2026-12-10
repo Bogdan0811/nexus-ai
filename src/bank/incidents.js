@@ -10,7 +10,7 @@ import { auditLine, confirmIocStep, modalRefresh, openAfc, openStr, setModalRefr
 import { holdAccount, holdNodeById, nodePanel, roleB } from './graph.js';
 import { BANK_CALL_TTL, KIND_ICON, KIND_RU, MX, dnaHTML, dnaOf, dnaTierLabel, incActions, incExtraHTML, isLeakKind,
   kindSummaryHTML, logCycle, srToStopList, srUpdate } from './live.js';
-import { renderXbank } from './main.js';
+import { renderXbank } from './chain.js';
 
 /* ================= ACCOUNTS ================= */
 function renderAccounts() {

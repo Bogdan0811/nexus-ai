@@ -6,7 +6,7 @@ import { attackSince, closeBtn, isAttackLive, liveState, renderLive } from './ov
 import { CONS_WINDOW, gName, guardianOf, sameClient, str } from './constitution.js';
 import { bmodal } from './monitor.js';
 import { handleIocs, handleSeen, modalRefresh } from './intel.js';
-import { chainForAccount } from './main.js';
+import { chainForAccount } from './chain.js';
 
 /* =====================================================================
    NEXUS AI 3.0 · цикл DETECT → UNDERSTAND → PREDICT → PROTECT → INVESTIGATE → RECOVER
