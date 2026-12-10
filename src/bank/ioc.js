@@ -3,7 +3,8 @@
 import { $, $$, B, NX, PAL, VIEWS, VIEW_ALIAS, esc, rgbaOf } from './state.js';
 import { renderAnalyticsView, renderOverview } from './overview.js';
 import { renderMonitor } from './monitor.js';
-import { renderAccounts, renderChainPanel, renderIncidents, syncLegend } from './main.js';
+import { syncLegend } from './graph.js';
+import { renderAccounts, renderChainPanel, renderIncidents } from './main.js';
 
 /* ---------------- IOC: чтение и статусы ---------------- */
 const iocKey = (r) => r.kind + ':' + r.value;

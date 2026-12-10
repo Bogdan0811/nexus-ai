@@ -6,7 +6,8 @@ import { active, brief, current, dispIoc, effSt, factorText, findIoc, findIocByK
   quoteOf, remember, render, safeParse, sortIocs, srcList, srcText, stChip, stLabel, strong } from './ioc.js';
 import { isAttackLive, liveState, renderLive } from './overview.js';
 import { bmodal, sec, stdModal } from './monitor.js';
-import { focusGraphOnIoc, logCycle, nodePanel, openIncident, renderChainPanel, renderRings, ringHoldStep, setStatus } from './main.js';
+import { nodePanel, renderRings, ringHoldStep } from './graph.js';
+import { focusGraphOnIoc, logCycle, openIncident, renderChainPanel, setStatus } from './main.js';
 
 /* ================= АКТИВНАЯ ЗАЩИТА · РАЗВЕДКА УГРОЗ (IOC) ================= */
 function roleSwitchHTML() {
