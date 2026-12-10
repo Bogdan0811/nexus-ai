@@ -184,7 +184,9 @@
     // + обученная модель CallGuard (assets/js/callguard.js): её порог переводится в шкалу тревоги 55;
     // при отметке «звонит банк» модель не поднимает тревогу сама — решают только просьбы кода/перевода
     let cg = null;
-    try { cg = callerText.trim() && NX.CallGuard && !(m && m.verified) ? NX.CallGuard.score(callerText) : null; } catch (e) { cg = null; }
+    // v3 оценивает звонок пореплично (тактики давления копятся по репликам), v2 — по склеенному тексту
+    const cgLines = SH.lines.filter((l) => l.who === 's').map((l) => l.text).concat(partial ? [partial] : []);
+    try { cg = callerText.trim() && NX.CallGuard && !(m && m.verified) ? (NX.CallGuard.scoreLines ? NX.CallGuard.scoreLines(cgLines) : NX.CallGuard.score(callerText)) : null; } catch (e) { cg = null; }
     const cgRisk = cg ? (cg.alert ? Math.max(55, cg.risk) : Math.min(cg.risk, 50)) : 0;
     if (cg && cg.alert) r.reasons = (r.reasons || []).concat([{ w: 30, why: 'Модель CallGuard: ' + cg.risk + '% мошенничества' + (cg.why.length ? ' — ' + cg.why.slice(0, 3).join(', ') : '') }]);
     // «Банк мне звонит?»: клиент проверил — банк не звонит. Это сильнее любой модели: тревога сразу

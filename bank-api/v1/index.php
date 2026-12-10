@@ -181,7 +181,8 @@ if ($route === '/calls/transcript' && $method === 'POST') {
     $res = $tr['caller'] !== '' ? scan_text($tr['caller']) : ['score' => 0, 'level' => 'safe', 'category' => null, 'reasons' => [], 'requisites' => [], 'advice' => []];
     $prev = nxa_call_state($env, $client);
     // обученная модель CallGuard: её порог переводится в шкалу тревоги 55
-    $cg = nxa_callguard($tr['caller']);
+    // v3 — по репликам (транскрипт хранит склеенный текст звонящего, делим на фразы); без callguard-v3.json — v2
+    $cg = nxa_callguard_lines(preg_split('/(?<=[.!?…])\s+/u', $tr['caller']) ?: []);
     $cgRisk = $cg['alert'] ? max(55, $cg['risk']) : min($cg['risk'], 50);
     $risk = max((int)$res['score'], $cgRisk, $prev['active'] ? (int)$prev['risk_score'] : 0);
     $state = $callUpdate($client, $prev['active'] ? 'risk_update' : 'started', $risk, (string)($res['category'] ?? ''), 'transcript');
@@ -214,7 +215,7 @@ if ($route === '/calls/transcript' && $method === 'POST') {
         'stages' => $stages, 'signals' => array_map(function ($r) {
             return ['weight' => $r['w'], 'title' => $r['why']];
         }, array_slice($res['reasons'], 0, 6)),
-        'model' => ['name' => 'CallGuard', 'version' => 2, 'probability' => $cg['p'], 'threshold' => $cg['thr'], 'alert' => $cg['alert'], 'signals' => $cg['signals']],
+        'model' => ['name' => 'CallGuard', 'version' => $cg['model'], 'probability' => $cg['p'], 'threshold' => $cg['thr'], 'alert' => $cg['alert'], 'signals' => $cg['signals']],
         'reported_requisites' => $reported, 'advice' => $res['advice'] ?? [],
         'client_warning' => $risk >= 55 ? 'Положите трубку. Банк никогда не просит коды и не переводит деньги на «безопасный счёт».' : null,
         'call' => $state, 'transfers_policy' => $policy($state)]);
