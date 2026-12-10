@@ -410,7 +410,7 @@
     }
   }
 
-  // src/bank/main.js
+  // src/bank/stream.js
   var stream = [];
   var alerts = [];
   var buckets = [];
@@ -598,6 +598,11 @@
     const modal = NX.isModalOpen && NX.isModalOpen();
     el.textContent = paused ? "поток на паузе" : (modal ? "пауза: открыто окно · " : "") + tps.toFixed(1).replace(".", ",") + " опер./с";
   }
+  function setPaused(v) {
+    paused = v;
+  }
+
+  // src/bank/main.js
   var kpiHtml = "";
   function responseTime() {
     const d = [];
@@ -4191,7 +4196,7 @@
     if (ms) ms.addEventListener("input", () => renderMonitor(false));
     const stg = $("#tpsPill");
     if (stg) stg.onclick = () => {
-      paused = !paused;
+      setPaused(!paused);
       stg.setAttribute("aria-pressed", paused ? "true" : "false");
       updateTps();
     };
