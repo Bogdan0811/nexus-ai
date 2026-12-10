@@ -1,7 +1,8 @@
 // Навигация: 5 разделов поверх старых видов, go()/render(), переключатель «Перевод | Покупка», плавающий ассистент.
 import { $, $$, DEMO, EMBED, FULL, NX, esc, setText } from './base.js';
 import { maybeAskConsentOnEntry } from './persona.js';
-import { mountEmergency, renderConstitution, renderCorePill, renderCxChrome, renderFamily, renderFinance, renderOverview, renderRecover, renderSecurity, renderTransfer, runDemo, safe } from './main.js';
+import { renderCorePill, renderFinance, renderOverview } from './home.js';
+import { mountEmergency, renderConstitution, renderCxChrome, renderFamily, renderRecover, renderSecurity, renderTransfer, runDemo, safe } from './main.js';
 
 
 /* ================= НАВИГАЦИЯ: 5 разделов поверх старых видов =================
