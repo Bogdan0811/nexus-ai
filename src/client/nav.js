@@ -2,7 +2,8 @@
 import { $, $$, DEMO, EMBED, FULL, NX, esc, setText } from './base.js';
 import { maybeAskConsentOnEntry } from './persona.js';
 import { renderCorePill, renderFinance, renderOverview } from './home.js';
-import { mountEmergency, renderConstitution, renderCxChrome, renderFamily, renderRecover, renderSecurity, renderTransfer, runDemo, safe } from './main.js';
+import { renderTransfer } from './transfer.js';
+import { mountEmergency, renderConstitution, renderCxChrome, renderFamily, renderRecover, renderSecurity, runDemo, safe } from './main.js';
 
 
 /* ================= НАВИГАЦИЯ: 5 разделов поверх старых видов =================

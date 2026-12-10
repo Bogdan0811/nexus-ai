@@ -4,7 +4,9 @@ import { $, $$, FLAGS, FULL, LLM_TIMEOUT, NX, S, esc, factorList, hashStr, iocNo
 import { Consent } from './persona.js';
 import { go } from './nav.js';
 import { renderCorePill } from './home.js';
-import { DEC_VIEW, bankFactors, callActive, cxHitsHtml, killOtherSessions, lastScan, prefillTransfer, protection, runTextScan, setCardBlocked, startDecoy, switchScamTab } from './main.js';
+import { lastScan, runTextScan, startDecoy, switchScamTab } from './scam.js';
+import { DEC_VIEW, callActive, prefillTransfer } from './transfer.js';
+import { bankFactors, cxHitsHtml, killOtherSessions, protection, setCardBlocked } from './main.js';
 
 
 /* ================= AI-БАНКИР ================= */
