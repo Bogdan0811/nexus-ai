@@ -4,9 +4,9 @@ import { SHORT, S, resetSession } from './state.js';
 import { FR, call, bothReady, cover, loadFrame } from './frames.js';
 import { goStep } from './nav.js';
 import { onShieldAlert, onManipUpdate, onGuardianPush, trustAnswer } from './call.js';
-import { closeDecoy, stopJudgeAuto, updateJudgeUi, onIocExternal, onIocReceived, onIocUpdate, onConstChange,
-  onGuardianRequest, onProtective, onAttackStep, onEmergencyBus, onSafeReturnCase, onBankCall, renderResult,
-  cancelAuto } from './main.js';
+import { closeDecoy, stopJudgeAuto, updateJudgeUi, onIocExternal, onIocReceived, onIocUpdate } from './decoy.js';
+import { onConstChange, onGuardianRequest, onProtective, onAttackStep, onEmergencyBus, onSafeReturnCase, onBankCall,
+  renderResult, cancelAuto } from './main.js';
 
 /* ---------------- шина ---------------- */
 function onBus(msg, local) {
