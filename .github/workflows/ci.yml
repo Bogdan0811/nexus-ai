@@ -19,6 +19,7 @@ jobs:
           node-version: 22
       # package-lock.json не коммитим, пока не закреплена версия @anthropic-ai/sdk (см. package.json)
       - run: npm install --no-audit --no-fund
+      - run: npm run build:check
       - run: npm test
       - run: node scripts/mask-parity.mjs
 

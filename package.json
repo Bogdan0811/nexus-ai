@@ -9,7 +9,9 @@
   },
   "scripts": {
     "serve:win": "powershell -NoProfile -ExecutionPolicy Bypass -File serve.ps1",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check"
   },
   "//": [
     "@anthropic-ai/sdk оставлен на \"latest\" намеренно: точную версию здесь не выдумываем.",
@@ -20,6 +22,7 @@
     "@anthropic-ai/sdk": "latest"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "jsdom": "31.1.0",
     "vitest": "5.1.2"
   }
