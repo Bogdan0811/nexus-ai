@@ -236,7 +236,7 @@
     dead = v;
   }
 
-  // src/bank/main.js
+  // src/bank/ioc.js
   var iocKey = (r) => r.kind + ":" + r.value;
   var effSt = (r) => !r ? null : r.status === "revoked" ? "revoked" : r.expiresAt && Date.now() > r.expiresAt ? "expired" : r.status || "suspected";
   var active = (st) => NX.iocActive ? NX.iocActive(st) : st === "suspected" || st === "corroborated" || st === "confirmed";
@@ -409,6 +409,8 @@
       b.classList.toggle("hidden", !n);
     }
   }
+
+  // src/bank/main.js
   var stream = [];
   var alerts = [];
   var buckets = [];
