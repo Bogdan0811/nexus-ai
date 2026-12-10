@@ -7,7 +7,7 @@ import { renderCorePill } from './home.js';
 import { lastScan, runTextScan, startDecoy, switchScamTab } from './scam.js';
 import { DEC_VIEW, callActive, prefillTransfer } from './transfer.js';
 import { killOtherSessions, protection, setCardBlocked } from './security.js';
-import { bankFactors, cxHitsHtml } from './main.js';
+import { bankFactors, cxHitsHtml } from './constitution.js';
 
 
 /* ================= AI-БАНКИР ================= */

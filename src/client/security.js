@@ -4,7 +4,9 @@ import { Consent } from './persona.js';
 import { go, refreshAll, shown } from './nav.js';
 import { renderCorePill } from './home.js';
 import { hh } from './dna.js';
-import { cxArt, cxGet, cxGuardian, cxRequest, cxSetStable, safe } from './main.js';
+import { cxArt, cxGet, cxGuardian, cxRequest } from './constitution.js';
+import { cxSetStable } from './constitution-view.js';
+import { safe } from './main.js';
 
 
 /* ================= БЕЗОПАСНОСТЬ (индекс защиты + устройство + настройки) ================= */

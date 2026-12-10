@@ -6,7 +6,9 @@ import { renderTransfer } from './transfer.js';
 import { renderSecurity } from './security.js';
 import { renderFamily } from './family.js';
 import { mountEmergency, renderRecover } from './dna.js';
-import { renderConstitution, renderCxChrome, runDemo, safe } from './main.js';
+import { renderCxChrome } from './constitution.js';
+import { renderConstitution } from './constitution-view.js';
+import { runDemo, safe } from './main.js';
 
 
 /* ================= НАВИГАЦИЯ: 5 разделов поверх старых видов =================

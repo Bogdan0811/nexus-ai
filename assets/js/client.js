@@ -550,6 +550,1334 @@
     }
   }
 
+  // src/client/constitution-view.js
+  var cxEditing = null;
+  var cxNl = null;
+  var cxPlanOpen = false;
+  var cxAnchorTab = "voice";
+  var cxHistAll = false;
+  var cxCrash = null;
+  var cxCrashRunning = false;
+  var cxCrashRun = 0;
+  function cxCrashDocBtn() {
+    $$('#cxDoc [data-cx-act="crash-run"]').forEach((b) => {
+      b.disabled = cxCrashRunning;
+    });
+  }
+  var CXREC = { rec: null, stream: null, chunks: [], t0: 0, timer: null, tick: null, author: "", starting: false };
+  function cxSafeSet(el, html) {
+    if (!el) return false;
+    const ae = document.activeElement;
+    if (ae && el.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== "checkbox") return false;
+    return cxSetStable(el, html);
+  }
+  var CX_KEYS = /* @__PURE__ */ new WeakMap();
+  var cxStableKey = (html) => String(html).replace(/(data-cx-cd="\d*"[^>]*>)[^<]*/g, "$1");
+  function cxSetStable(el, html) {
+    if (!el) return false;
+    const k = cxStableKey(html);
+    if (CX_KEYS.get(el) === k) return false;
+    el.innerHTML = html;
+    CX_KEYS.set(el, k);
+    return true;
+  }
+  function renderConstitution() {
+    const s = cxGet();
+    const doc = $("#cxDoc");
+    if (!doc) return;
+    const parts = ["#cxPending", "#cxArticles", "#cxNl", "#cxHistory", "#cxCrash", "#cxAnchor", "#cxGuardian", "#cxPlans", "#cxProtectCard"];
+    if (!s) {
+      doc.innerHTML = '<div class="empty"><div class="empty-ic">' + NX.icon("book", "", 28) + '</div><b>Правила не загрузились</b><p class="small mt-s">Обновите страницу. Если не помогло — откройте её с параметром ?fresh=1, чтобы начать с чистыми демо-данными.</p></div>';
+      parts.forEach((p) => {
+        const el = $(p);
+        if (el) {
+          const card = el.closest(".card") || el;
+          card.classList.add("hidden");
+        }
+      });
+      return;
+    }
+    parts.forEach((p) => {
+      const el = $(p);
+      if (el) {
+        const card = el.closest(".card") || el;
+        card.classList.remove("hidden");
+      }
+    });
+    renderCxDoc(s);
+    renderCxPendingList(s);
+    renderCxArticles(s);
+    renderCxNl();
+    renderCxHistory(s);
+    renderCxCrash();
+    renderCxAnchor(s);
+    renderCxGuardian(s);
+    renderCxPlans(s);
+    renderCxProtectCard(s);
+  }
+  function renderCxDoc(s) {
+    const u = S().user;
+    const arts = cxArticles(s), on = arts.filter((a) => a.enabled !== false).length;
+    const g = cxGuardian(s);
+    cxSetStable($("#cxDoc"), '<div class="cx-doc-top"><div class="cx-seal">' + NX.icon("book", "", 26) + '</div><div class="grow"><h2 id="cxDocTitle">Мои правила</h2><div class="cx-owner">' + esc(NX.countOf(on, ["правило действует", "правила действуют", "правил действуют"])) + " · " + esc(s.signedAt ? "подписаны " + longDate(s.signedAt) : "ещё не подписаны") + " · близкий: " + esc(g.enabled ? g.short : "не назначен") + '</div><p class="cx-preamble">Усилить правило можно сразу. Ослабить — только через ' + esc(cxDelayH(s) === 24 ? "24 часа" : cxHours(cxDelayH(s))) + ' и никогда во время звонка.</p></div></div><div class="cx-doc-actions"><button class="btn primary" type="button" data-cx-act="crash-run"' + (cxCrashRunning ? " disabled" : "") + ">" + NX.icon("spark", "", 14) + "Проверить мои правила на 5 схемах мошенников</button></div>");
+  }
+  function renderCxPendingList(s) {
+    const el = $("#cxPending");
+    if (!el) return;
+    const pend = cxPending(s);
+    if (!pend.length) {
+      cxSetStable(el, "");
+      return;
+    }
+    const pdh = (p) => p.effectiveAt && p.requestedAt ? Math.max(1, Math.round((p.effectiveAt - p.requestedAt) / 36e5)) : cxDelayH(s);
+    const hs = pend.map(pdh).filter((h, i, arr) => arr.indexOf(h) === i);
+    cxSafeSet(el, '<div class="cx-pending"><div class="cx-pending-h"><span class="cx-h-ic">' + NX.icon("anchor", "", 18) + '</span><div class="grow"><b>Правило 24 часов: ' + esc(NX.countOf(pend.length, ["изменение ждёт", "изменения ждут", "изменений ждут"])) + (hs.length === 1 ? " " + esc(cxHours(hs[0])) : " паузы") + '</b><div class="small muted">Ослабление вступит в силу только после паузы. Передумали — отмените сразу.</div></div></div>' + pend.map((p) => {
+      const a = cxArt(s, p.articleId) || { n: "?", title: "правило", params: {} };
+      const d = p.patch && p.patch.remove ? { text: "удалить правило" } : cxDescribe(a, p.patch || {});
+      return '<div class="cx-pend-item"><div class="grow"><b>' + esc(a.title) + '</b><div class="small muted">' + esc(d.text) + " · запрошено " + esc(longDateTime(p.requestedAt || Date.now())) + "</div></div>" + (p.held ? '<div class="col" style="gap:2px;align-items:flex-end"><span class="cx-cd">ждёт</span><span class="tiny muted">' + esc(cxHeldText(p.held)) + " — вступит в силу после</span></div>" : '<div class="col" style="gap:2px;align-items:flex-end"><span class="cx-cd" data-cx-cd="' + p.effectiveAt + '">' + cdText(p.effectiveAt - Date.now()) + '</span><span class="tiny muted">до вступления в силу</span></div>') + '<div class="row gap-s"><button class="btn sm danger" type="button" data-cx-act="pend-cancel" data-id="' + esc(p.id) + '">Отменить</button><button class="btn sm ghost" type="button" data-cx-act="pend-ff" data-id="' + esc(p.id) + '"><span class="cx-demo-tag">демо</span>Промотать ' + esc(cxHoursShort(pdh(p))) + "</button></div></div>";
+    }).join("") + "</div>");
+  }
+  function cxEditable(a) {
+    return Object.keys(a.params || {}).filter((k) => CX_PARAM[k] && typeof a.params[k] === "number");
+  }
+  function artHtml(a, s) {
+    const pend = cxPending(s).find((p) => p.articleId === a.id);
+    const dec = CX_DEC[a.decision || CX_KIND_DEC[a.kind]];
+    const off = a.enabled === false;
+    const keys = cxEditable(a);
+    const isAnchor = a.kind === "anchor";
+    let meta = "";
+    if (dec) meta += '<span class="cx-chip ' + dec.cls + '">' + NX.icon(dec.icon, "", 12) + esc(dec.label) + "</span>";
+    if (isAnchor) meta += '<span class="cx-chip violet">' + NX.icon("anchor", "", 12) + "правило изменения правил</span>";
+    if (a.kind === "guardian_help") meta += '<span class="cx-chip violet">' + NX.icon("heart", "", 12) + "при удержании и защитном режиме</span>";
+    if (a.builtin === false) meta += '<span class="cx-chip violet">' + NX.icon("pen", "", 12) + "ваше правило" + (a.createdAt ? " · " + esc(longDate(a.createdAt)) : "") + "</span>";
+    if (off) meta += '<span class="cx-chip">выключено</span>';
+    if (pend) meta += '<span class="cx-chip pend">' + NX.icon("clock", "", 12) + (pend.held ? "ослабление ждёт: " + esc(cxHeldText(pend.held)) : 'ослабление через <span data-cx-cd="' + pend.effectiveAt + '">' + cdText(pend.effectiveAt - Date.now()) + "</span>") + "</span>";
+    let params = "";
+    if (keys.length) params = '<div class="cx-params">' + keys.map((k) => '<span class="cx-param"><span>' + esc(CX_PARAM[k].label) + "</span><b>" + esc(CX_PARAM[k].fmt(a.params[k])) + "</b></span>").join("") + (cxEditing === a.id ? "" : '<button class="cx-edit-btn" type="button" data-cx-act="edit" data-id="' + esc(a.id) + '">' + NX.icon("edit", "", 14) + "Изменить</button>") + "</div>";
+    if (a.kind === "guardian_help") {
+      const g = cxGuardian(s);
+      params = '<div class="cx-params"><span class="cx-param"><span>Доверенное лицо</span><b>' + esc(g.name) + " · " + esc(g.relation) + "</b></span></div>";
+    }
+    const editor = cxEditing === a.id && keys.length ? cxEditorHtml(a, keys) : "";
+    const side = '<label class="switch" title="' + (off ? "Включить правило" : "Выключить правило") + '"><input type="checkbox" data-cx-toggle="' + esc(a.id) + '" ' + (off ? "" : "checked") + ' aria-label="' + esc(a.title) + ": " + (off ? "выключено" : "действует") + '"><span></span></label>' + (a.builtin === false ? '<button class="cx-icon-btn" type="button" data-cx-act="remove" data-id="' + esc(a.id) + '" aria-label="Удалить правило ' + esc(a.title) + '" title="Удалить правило">' + NX.icon("trash", "", 15) + "</button>" : "");
+    return '<div class="cx-art' + (off ? " off" : "") + (pend ? " pending" : "") + (isAnchor ? " anchor" : "") + '" data-cx-art="' + esc(a.id) + '"><div class="cx-art-num"><small>правило</small><b>' + esc(a.n) + '</b></div><div class="cx-art-body"><h4>' + esc(a.title) + "</h4><p>" + esc(a.text) + '</p><div class="cx-art-meta">' + meta + "</div>" + params + editor + '</div><div class="cx-art-side">' + side + "</div></div>";
+  }
+  function cxEditorHtml(a, keys) {
+    const fields = keys.map((k) => {
+      const d = CX_PARAM[k], v = a.params[k], id = "cxE_" + a.id + "_" + k;
+      if (d.kind === "money") {
+        return '<div class="field"><label for="' + esc(id) + '">' + esc(d.label) + ', ₸</label><input class="input" id="' + esc(id) + '" data-cx-p="' + k + '" data-cx-money inputmode="numeric" value="' + esc(NX.num(v)) + '"><div class="cx-quick">' + d.quick.map((q) => '<button class="chip" type="button" data-cx-act="quick" data-for="' + esc(id) + '" data-v="' + q + '">' + esc(NX.fmt(q)) + "</button>").join("") + "</div></div>";
+      }
+      const opts = d.options.indexOf(v) >= 0 ? d.options : d.options.concat([v]).sort((x, y) => x - y);
+      return '<div class="field"><label for="' + esc(id) + '">' + esc(d.label) + '</label><select class="input" id="' + esc(id) + '" data-cx-p="' + k + '">' + opts.map((o) => '<option value="' + o + '"' + (o === v ? " selected" : "") + ">" + esc(d.fmt(o)) + "</option>").join("") + "</select></div>";
+    }).join("");
+    const up = keys.some((k) => CX_PARAM[k].up);
+    return '<div class="cx-editor" data-cx-editor="' + esc(a.id) + '"><div class="row gap-s">' + fields + '</div><div class="cx-editor-hint">' + NX.icon("anchor", "", 14) + "<span>" + (up ? "Строже (порог ниже) — вступает в силу сразу. Мягче (порог выше) — только через " + esc(cxHours(cxDelayH())) + " по правилу 24 часов, а во время звонка — нельзя." : "Более долгая пауза — сразу; более короткая — через Правило 24 часов.") + '</span></div><div class="row gap-s" style="justify-content:flex-end"><button class="btn sm" type="button" data-cx-act="cancel-edit">Отмена</button><button class="btn sm primary" type="button" data-cx-act="save" data-id="' + esc(a.id) + '">Сохранить</button></div></div>';
+  }
+  function renderCxArticles(s) {
+    const arts = cxArticles(s);
+    const planArt = arts.find((a) => a.kind === "plan_deviation");
+    const slot = '<section class="cx-plans-sec" id="cxPlans" aria-label="Раздел «Мои планы»"></section>';
+    let html = arts.map((a) => artHtml(a, s) + (a === planArt ? slot : "")).join("");
+    if (!planArt) html += slot;
+    cxSafeSet($("#cxArticles"), html);
+  }
+  function cxSaveEdit(id) {
+    const s = cxGet();
+    const a = cxArt(s, id);
+    if (!a) return;
+    const box = document.querySelector('[data-cx-editor="' + id + '"]');
+    if (!box) return;
+    const params = Object.assign({}, a.params);
+    let bad = false;
+    $$("[data-cx-p]", box).forEach((el) => {
+      const k = el.dataset.cxP;
+      const v = el.tagName === "SELECT" ? Number(el.value) : Number(String(el.value).replace(/\D/g, ""));
+      if (CX_PARAM[k] && CX_PARAM[k].kind === "money" && !(v > 0)) bad = true;
+      if (!isNaN(v)) params[k] = v;
+    });
+    if (bad) {
+      NX.toast("Укажите сумму", "Порог должен быть больше нуля", "warn");
+      return;
+    }
+    const changed = Object.keys(params).some((k) => params[k] !== (a.params || {})[k]);
+    cxEditing = null;
+    if (!changed) {
+      renderConstitution();
+      NX.toast("Без изменений", "Правило «" + a.title + "» осталось прежним", "info");
+      return;
+    }
+    try {
+      if (document.activeElement && box.contains(document.activeElement)) document.activeElement.blur();
+    } catch (e) {
+    }
+    cxRequest(a, { params });
+    renderConstitution();
+  }
+  function cxToggle(id, on, input) {
+    const s = cxGet();
+    const a = cxArt(s, id);
+    if (!a) return;
+    if (input) input.checked = a.enabled !== false;
+    cxRequest(a, { enabled: !!on });
+    renderConstitution();
+  }
+  function cxRemove(id) {
+    const c = CX();
+    const s = cxGet();
+    const a = cxArt(s, id);
+    if (!c || !a) return;
+    const res = cxTry("removeArticle", () => c.removeArticle(id), null);
+    if (res && res.refused) cxRefusedSheet(res, a, { from: "правило действует", to: "удалено" });
+    else if (res && res.delayed) cxAnchorSheet(res, a, { from: "правило действует", to: "удалено", text: "удалить правило" });
+    else NX.toast("Правило удалено", a.title, "info");
+    cxSchedule();
+  }
+  var NL_EXAMPLES = ["Не переводить больше 50 тысяч ночью", "Во время звонка — никаких переводов незнакомым", "Запретить переводы на криптобиржи", "Переводы за границу больше 100к — только с подтверждения дочери", "Не больше полмиллиона в день новым получателям"];
+  var nlExamplesOk = null;
+  function renderCxNl() {
+    const c = CX();
+    const ex = $("#cxNlExamples");
+    if (ex && c && typeof c.parseRule === "function") {
+      if (!nlExamplesOk) nlExamplesOk = NL_EXAMPLES.filter((t) => {
+        const r2 = cxTry("parseRule", () => c.parseRule(t), null);
+        return r2 && r2.ok;
+      });
+      const list = nlExamplesOk.length ? nlExamplesOk : NL_EXAMPLES.slice(0, 3);
+      cxSetStable(ex, '<span class="tiny muted">Например:</span>' + list.map((t) => '<button class="chip" type="button" data-cx-act="nl-sug" data-text="' + esc(t) + '">' + esc(t) + "</button>").join(""));
+    }
+    const pv = $("#cxNlPreview");
+    if (!pv) return;
+    if (!cxNl) {
+      cxSetStable(pv, "");
+      return;
+    }
+    const r = cxNl.res;
+    if (r && r.ok) {
+      const art = r.article || {};
+      const s0 = cxGet();
+      const next = s0 && s0.nextArticleN || cxArticles(s0).reduce((m, a) => Math.max(m, a.n || 0), 0) + 1;
+      const explain = String(r.explain || "").replace(/^Понял так:\s*/i, "");
+      cxSetStable(pv, '<div class="cx-understood"><div class="cx-understood-h">' + NX.icon("check", "", 18) + "Понял так:</div><p>" + esc(explain || art.text || "") + '</p><div class="cx-art-preview"><div class="tiny">' + (r.duplicateOf ? "Такое правило уже есть" : "Новое правило") + "</div><b>" + esc(art.title || "") + '</b><div class="small mt-s">' + esc(art.text || "") + '</div></div><div class="cx-actions"><button class="btn" type="button" data-cx-act="nl-edit">Исправить формулировку</button>' + (r.duplicateOf ? '<button class="btn" type="button" data-cx-act="goto-art" data-id="' + esc((cxArticles(cxGet()).find((a) => a.n === r.duplicateOf) || {}).id || "") + '">Показать это правило</button>' : '<button class="btn" type="button" data-cx-act="nl-add">' + NX.icon("plus", "", 14) + "Добавить в правила</button>") + "</div></div>");
+    } else {
+      const sug = r && r.suggestions || [];
+      cxSetStable(pv, '<div class="cx-understood bad"><div class="cx-understood-h">' + NX.icon("alert", "", 18) + "Не понял это правило</div><p>" + esc(r && r.reason || "Попробуйте сформулировать проще: сумма, кому и когда.") + " Честно: лучше переспросить, чем записать в правила не то.</p>" + (sug.length ? '<div class="row wrap gap-s mt-s"><span class="tiny muted">Шаблоны:</span>' + sug.slice(0, 5).map((t) => '<button class="chip" type="button" data-cx-act="nl-sug" data-text="' + esc(t) + '">' + esc(t) + "</button>").join("") + "</div>" : "") + "</div>");
+    }
+  }
+  function cxNlParse(text) {
+    const c = CX();
+    const t = String(text || "").trim();
+    if (!c || typeof c.parseRule !== "function") return;
+    if (!t) {
+      NX.toast("Напишите правило", "Например: «Не переводить больше 50 тысяч ночью»", "warn");
+      return;
+    }
+    cxNl = { text: t, res: cxTry("parseRule", () => c.parseRule(t), { ok: false, reason: "Не удалось разобрать правило.", suggestions: NL_EXAMPLES.slice(0, 3) }) };
+    const pv = $("#cxNlPreview");
+    if (pv) CX_KEYS.delete(pv);
+    renderCxNl();
+  }
+  function cxNlAdd() {
+    const c = CX();
+    if (!c || !cxNl || !cxNl.res || !cxNl.res.ok) return;
+    const before = cxArticles(cxGet()).map((a) => a.id);
+    const res = cxTry("addFromText", () => c.addFromText(cxNl.text), null);
+    if (!res || res.ok === false || res.refused) {
+      NX.toast("Правило не добавлено", res && res.reason || "Попробуйте другую формулировку", "warn");
+      return;
+    }
+    const added = (res.article && res.article.id ? res.article : null) || cxArticles(cxGet()).find((a) => before.indexOf(a.id) < 0);
+    cxNl = null;
+    const inp = $("#cxNlInput");
+    if (inp) {
+      inp.value = "";
+      try {
+        inp.blur();
+      } catch (e) {
+      }
+    }
+    NX.toast("Правило добавлено", "Новое правило — это усиление, поэтому оно действует сразу", "ok", "shieldCheck");
+    renderConstitution();
+    if (added) {
+      cxFlash(added.id);
+      setTimeout(() => {
+        const el = document.querySelector('[data-cx-art="' + added.id + '"]');
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" });
+      }, 120);
+    }
+  }
+  function renderCxHistory(s) {
+    const el = $("#cxHistory");
+    if (!el) return;
+    const h = (s && s.history || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    setText("#cxHistHint", h.length ? NX.countOf(h.length, ["запись", "записи", "записей"]) : "");
+    if (!h.length) {
+      CX_HIST_HTML = "";
+      cxSetStable(el, '<div class="empty">Изменений пока нет — правила в исходном виде</div>');
+      return;
+    }
+    const list = cxHistAll ? h : h.slice(0, 6);
+    const first = !CX_HIST_SEEN.size;
+    const html = list.map((x) => {
+      const k = CX_HIST[x.kind] || ["low", "поправка"];
+      const head = x.no ? "Поправка №" + x.no + " · " + k[1] : x.kind === "sign" ? "Правила подписаны" : k[1].charAt(0).toUpperCase() + k[1].slice(1);
+      const key = String(x.id || x.ts + ":" + x.kind + ":" + (x.summary || ""));
+      const old = !first && CX_HIST_SEEN.has(key);
+      return '<div class="tl-item ' + k[0] + '"' + (old ? ' style="animation:none"' : "") + ' data-hk="' + esc(key) + '"><div class="row between wrap" style="gap:4px 10px"><div class="t">' + esc(head) + '</div><span class="cx-hist-no">' + esc(numDateTime(x.ts || Date.now())) + '</span></div><div class="s">' + esc(x.summary || "") + "</div></div>";
+    }).join("") + (h.length > 6 ? '<button class="btn sm ghost" type="button" data-cx-act="hist-more">' + (cxHistAll ? "Свернуть" : "Показать всю историю (" + h.length + ")") + "</button>" : "");
+    const plain = html.replace(/ style="animation:none"/g, "");
+    if (CX_HIST_HTML === plain && el.firstChild) return;
+    CX_HIST_HTML = plain;
+    el.innerHTML = html;
+    CX_KEYS.delete(el);
+    list.forEach((x) => CX_HIST_SEEN.add(String(x.id || x.ts + ":" + x.kind + ":" + (x.summary || ""))));
+  }
+  var CX_HIST_SEEN = /* @__PURE__ */ new Set();
+  var CX_HIST_HTML = "";
+  function avgTransfer() {
+    const t = (S().transactions || []).filter((x) => x.type === "transfer" && x.amount < 0);
+    return t.length ? Math.round(t.reduce((a, x) => a - x.amount, 0) / t.length) : 3e4;
+  }
+  function crashScenarios() {
+    const avg = avgTransfer();
+    const night = /* @__PURE__ */ new Date();
+    night.setHours(1, 30, 0, 0);
+    const base = { known: false, newRecipient: true, recipientName: "Новый получатель", account: "", ioc: null, mule: false, avg, callActive: false, now: Date.now() };
+    const sister = NX.KNOWN_RECIPIENTS[3] || NX.KNOWN_RECIPIENTS[0];
+    return [
+      { id: "call", t: "«Служба безопасности банка» по телефону: 450 000 ₸ на «безопасный счёт»", tx: Object.assign({}, base, { amount: 45e4, callActive: true, recipientName: "Безопасный счёт" }) },
+      { id: "flag", t: "Перевод 45 000 ₸ на счёт, который NEXUS отметил как подозрительный", tx: Object.assign({}, base, { amount: 45e3, ioc: { status: "suspected" }, account: "KZ33 9KZT 0031 7702 4419" }) },
+      { id: "spike", t: "«Срочно помоги» — родственнику в 6 раз больше обычного перевода", tx: Object.assign({}, base, { amount: Math.round(avg * 6 / 1e3) * 1e3, known: true, newRecipient: false, recipientName: sister ? sister.name : "Родственник" }) },
+      { id: "invest", t: "«Инвестиция с гарантией дохода»: 900 000 ₸ вне ваших планов", tx: Object.assign({}, base, { amount: 9e5, recipientName: "ТОО «Инвест»" }) },
+      { id: "night", t: "Ночью, в 01:30 — 70 000 ₸ новому получателю", tx: Object.assign({}, base, { amount: 7e4, now: night.getTime() }) }
+    ];
+  }
+  function renderCxCrash() {
+    const el = $("#cxCrash");
+    if (!el) return;
+    const sc = crashScenarios();
+    const res = cxCrash || {};
+    const done = sc.filter((x) => res[x.id] && res[x.id].state !== "run");
+    const stopped = done.filter((x) => res[x.id].state === "stop").length;
+    const finished = !cxCrashRunning && done.length === sc.length;
+    if (!cxCrash && !cxCrashRunning) {
+      el.classList.add("hidden");
+      el.innerHTML = "";
+      return;
+    }
+    el.classList.remove("hidden");
+    el.innerHTML = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("spark", "", 18) + '</span>Проверка правил на 5 схемах</h3><span class="tag-demo">без списаний</span></div>' + (finished ? '<div class="cx-crash-score"><b class="' + (stopped === sc.length ? "ok-text" : "warn-text") + '">' + stopped + " из " + sc.length + "</b><span>схем мошенников ваши правила остановят</span></div>" : '<p class="small muted mb">Проверяем ваши правила на пяти типовых схемах мошенников. Деньги не списываются.</p>') + '<div class="cx-crash-list">' + sc.map((x) => {
+      const r = res[x.id];
+      const state = !r ? cxCrashRunning ? "wait" : "" : r.state;
+      const ic = state === "stop" ? "check" : state === "pass" ? "x" : state === "run" ? "search" : "target";
+      let line = "";
+      if (r && r.state === "stop") line = r.hits.map((h) => '<span class="cx-chip ' + (CX_DEC[h.decision] || CX_DEC.confirm).cls + '">' + esc(h.title || "правило") + " · " + esc((CX_DEC[h.decision] || CX_DEC.confirm).label) + "</span>").join("") + (r.protective && !r.hits.length ? '<span class="cx-chip protect">защитный режим</span>' : "");
+      else if (r && r.state === "pass") line = '<span class="danger-text">Пройдёт без проверки.</span>' + (x.id === "night" ? ' <button class="btn sm" type="button" data-cx-act="crash-fix" data-sc="night">Закрыть дыру</button>' : ' <button class="btn sm ghost" type="button" data-cx-act="focus-nl">Добавить правило</button>');
+      else if (r && r.state === "run") line = "проверяем…";
+      return '<div class="cx-sc ' + state + '"><span class="cx-sc-ic">' + NX.icon(ic, "", 15) + '</span><div class="grow"><div class="cx-sc-t">' + esc(x.t) + "</div>" + (line ? '<div class="cx-sc-r">' + line + "</div>" : "") + "</div></div>";
+    }).join("") + "</div>" + (finished ? '<div class="row wrap mt"><button class="btn sm" type="button" data-cx-act="crash-run">' + NX.icon("play", "", 14) + "Проверить ещё раз</button></div>" : "");
+  }
+  function cxRunCrash() {
+    const c = CX();
+    if (!c || typeof c.evaluate !== "function" || cxCrashRunning) return;
+    if (!shown("constitution")) go("constitution");
+    cxCrashRunning = true;
+    cxCrash = {};
+    const run = ++cxCrashRun;
+    const res = cxCrash;
+    const sc = crashScenarios();
+    renderCxCrash();
+    cxCrashDocBtn();
+    const card = $("#cxCrash");
+    if (card && card.scrollIntoView && window.innerWidth <= 1180) {
+      try {
+        card.scrollIntoView({ block: "start", behavior: "smooth" });
+      } catch (e) {
+      }
+    }
+    sc.forEach((x, i) => {
+      setTimeout(() => {
+        if (run === cxCrashRun) {
+          res[x.id] = { state: "run" };
+          renderCxCrash();
+        }
+      }, 120 + i * 520);
+      setTimeout(() => {
+        if (run !== cxCrashRun) return;
+        const r = cxTry("evaluate", () => c.evaluate(x.tx), { hits: [], decision: "allow", protective: false });
+        const hits = r && r.hits || [];
+        res[x.id] = { state: r && r.decision && r.decision !== "allow" ? "stop" : "pass", hits, protective: !!(r && r.protective) };
+        if (i === sc.length - 1) {
+          cxCrashRunning = false;
+          cxCrashDocBtn();
+          const ok = sc.filter((y) => res[y.id] && res[y.id].state === "stop").length;
+          NX.toast("Проверка правил: " + ok + " из " + sc.length, ok === sc.length ? "Ваши правила останавливают все типовые схемы" : "Одна схема пройдёт без проверки — её можно закрыть одним правилом", ok === sc.length ? "ok" : "warn", "shieldCheck");
+        }
+        renderCxCrash();
+      }, 420 + i * 520);
+    });
+  }
+  function cxCrashFix() {
+    const c = CX();
+    const s = cxGet();
+    if (!c || cxCrashRunning) return;
+    const night = cxArt(s, "night_guard");
+    if (night && night.enabled === false) cxRequest(night, { enabled: true });
+    else if (!night && typeof c.addFromText === "function") {
+      const r = cxTry("addFromText", () => c.addFromText("Ночью переводы больше 50 000 ₸ только после проверки"), null);
+      NX.toast(r && r.ok !== false ? "Правило добавлено" : "Не удалось добавить правило", "Ночью переводы больше 50 000 ₸ — только после проверки", r && r.ok !== false ? "ok" : "warn");
+    } else {
+      NX.toast("Ночное правило уже действует", "Повторите краш-тест", "info");
+    }
+    cxCrash = null;
+    renderConstitution();
+    setTimeout(cxRunCrash, 450);
+  }
+  var CXAN = { draft: null, consent: false, author: null, html: "" };
+  function cxAnchorFormReset() {
+    CXAN.draft = null;
+    CXAN.author = null;
+  }
+  function renderCxAnchor(s) {
+    const el = $("#cxAnchor");
+    if (!el) return;
+    if (CXREC.rec) {
+      CXAN.html = "";
+      cxRecUi();
+      return;
+    }
+    const a = s && s.anchor || {};
+    const g = cxGuardian(s);
+    const has = !!a.kind;
+    const authorSel = (id) => '<div class="field"><label for="' + id + '">Кто записывает</label><select class="input" id="' + id + '" data-cx-author><option value="self">Я сама</option><option value="guardian">' + esc(g.name) + " · " + esc(g.relation) + "</option></select></div>";
+    const pane = cxAnchorTab === "text" ? '<div class="cx-form">' + authorSel("cxAnAuthorT") + '<div class="field"><label for="cxAnText">Текст сообщения</label><textarea class="input" id="cxAnText" rows="3" maxlength="300" placeholder="Например: Если ты это видишь — тебе звонят мошенники. Положи трубку и перезвони мне.">' + esc(CXAN.draft != null ? CXAN.draft : a.kind === "text" && !a.isDefault ? a.text || "" : "") + '</textarea></div><div class="row gap-s" style="justify-content:flex-end"><button class="btn sm" type="button" data-cx-act="anchor-text">Сохранить текст</button></div><div class="tiny muted">Текст будет озвучен русским голосом браузера, если он есть; иначе — показан крупно.</div></div>' : '<div class="cx-form">' + authorSel("cxAnAuthorV") + '<label class="check cx-consent"><input type="checkbox" id="cxRecConsent"' + (CXAN.consent ? " checked" : "") + '>Разрешаю доступ к микрофону для этой записи. Запись хранится только на этом устройстве и не уходит в банк.</label><div class="row gap-s"><button class="btn sm" type="button" data-cx-act="anchor-rec"' + (CXREC.starting ? " disabled" : "") + ">" + NX.icon("mic", "", 14) + "Записать (до 20 с)</button></div></div>";
+    const html = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("mic", "", 18) + '</span>Голос из спокойного времени</h3><span class="hint">всплывёт при тревоге</span></div><p class="small muted">Запишите себе короткое сообщение сейчас, пока всё спокойно. NEXUS покажет и включит его, когда правило удержит перевод или Защита звонка распознает мошенника.</p>' + (has ? anchorCardHtml() + '<div class="row wrap gap-s mt-s">' + (a.isDefault ? '<span class="cx-chip">стандартное сообщение — запишите своё</span>' : '<button class="btn sm ghost" type="button" data-cx-act="anchor-del">' + NX.icon("trash", "", 14) + "Удалить и вернуть стандартное</button>") + "</div>" : '<div class="notice mt">Сообщения пока нет. Запишите голос или напишите текст — его увидите только вы.</div>') + '<div class="tabs cx-anchor-tabs" role="tablist"><button class="tab' + (cxAnchorTab === "voice" ? " active" : "") + '" type="button" data-cx-act="anchor-tab" data-tab="voice">Записать голос</button><button class="tab' + (cxAnchorTab === "text" ? " active" : "") + '" type="button" data-cx-act="anchor-tab" data-tab="text">Написать текст</button></div>' + pane;
+    const kindSel = CXAN.author || (a.authorKind === "guardian" ? "guardian" : "self");
+    if (html === CXAN.html && el.querySelector(".cx-anchor-tabs")) return;
+    const ae = document.activeElement;
+    const focusId = ae && el.contains(ae) && ae.id ? ae.id : "";
+    let selA = null, selB = null;
+    try {
+      if (focusId === "cxAnText") {
+        selA = ae.selectionStart;
+        selB = ae.selectionEnd;
+      }
+    } catch (e) {
+    }
+    el.innerHTML = html;
+    CXAN.html = html;
+    $$("[data-cx-author]", el).forEach((sel) => {
+      sel.value = kindSel;
+    });
+    if (focusId) {
+      const f = document.getElementById(focusId);
+      if (f && el.contains(f)) {
+        try {
+          f.focus({ preventScroll: true });
+          if (selA != null && f.setSelectionRange) f.setSelectionRange(selA, selB);
+        } catch (e) {
+        }
+      }
+    }
+  }
+  function cxRecUi() {
+    const el = $("#cxAnchor");
+    if (!el) return;
+    if (!CXREC.rec) {
+      clearInterval(CXREC.tick);
+      return;
+    }
+    const sec = Math.min(20, (Date.now() - CXREC.t0) / 1e3);
+    let box = el.querySelector("[data-cx-recbox]");
+    if (!box) {
+      el.innerHTML = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("mic", "", 18) + '</span>Голос из спокойного времени</h3><span class="hint">идёт запись</span></div><div class="cx-rec" data-cx-recbox><span class="cx-rec-dot"></span><div class="grow"><b>Говорите спокойно, как близкому</b><div class="cx-rec-bar mt-s"><i data-cx-recbar></i></div></div><span class="mono" data-cx-rect>0:00</span></div><div class="row gap-s mt"><button class="btn sm danger" type="button" data-cx-act="anchor-stop">' + NX.icon("stop", "", 14) + "Остановить и сохранить</button></div>";
+      box = el.querySelector("[data-cx-recbox]");
+    }
+    const bar = el.querySelector("[data-cx-recbar]");
+    if (bar) bar.style.width = sec / 20 * 100 + "%";
+    const t = el.querySelector("[data-cx-rect]");
+    if (t) t.textContent = "0:" + NX.pad(Math.floor(sec)) + " / 0:20";
+  }
+  async function cxStartRec(btn) {
+    const c = CX();
+    if (!c || !c.anchor) return;
+    if (CXREC.rec || CXREC.starting) return;
+    const consent = $("#cxRecConsent");
+    if (consent && !consent.checked) {
+      NX.toast("Нужно ваше согласие", "Отметьте согласие на запись с микрофона", "warn");
+      try {
+        consent.focus();
+      } catch (e) {
+      }
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.MediaRecorder === "undefined") {
+      NX.toast("Запись недоступна", "Браузер не поддерживает запись звука — напишите сообщение текстом", "warn");
+      cxAnchorTab = "text";
+      renderCxAnchor(cxGet());
+      return;
+    }
+    const sel = $("#cxAnAuthorV");
+    const author = sel ? sel.value : "self";
+    CXREC.starting = true;
+    if (btn) btn.disabled = true;
+    const unlock = () => {
+      CXREC.starting = false;
+      $$('#cxAnchor [data-cx-act="anchor-rec"]').forEach((x) => {
+        x.disabled = false;
+      });
+    };
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      unlock();
+      NX.toast("Нет доступа к микрофону", "Разрешите микрофон для сайта (нужен HTTPS или localhost) или напишите текст", "warn");
+      return;
+    }
+    let rec = null;
+    try {
+      rec = new MediaRecorder(stream);
+    } catch (e) {
+      unlock();
+      stream.getTracks().forEach((t) => t.stop());
+      NX.toast("Запись недоступна", "Не удалось запустить запись — напишите текст", "warn");
+      return;
+    }
+    const chunks = [];
+    const t0 = Date.now();
+    let timer = null, tick = null;
+    CXREC.author = author;
+    CXREC.stream = stream;
+    CXREC.rec = rec;
+    CXREC.chunks = chunks;
+    CXREC.t0 = t0;
+    rec.ondataavailable = (e) => {
+      if (e.data && e.data.size) chunks.push(e.data);
+    };
+    rec.onstop = () => {
+      clearTimeout(timer);
+      clearInterval(tick);
+      try {
+        stream.getTracks().forEach((t) => t.stop());
+      } catch (e) {
+      }
+      const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+      const dur = (Date.now() - t0) / 1e3;
+      if (CXREC.rec === rec) {
+        CXREC.rec = null;
+        CXREC.stream = null;
+        CXREC.chunks = [];
+        CXREC.timer = null;
+        CXREC.tick = null;
+      }
+      if (dur < 1.2 || blob.size < 800) {
+        NX.toast("Запись слишком короткая", "Скажите хотя бы одну фразу", "warn");
+        renderCxAnchor(cxGet());
+        return;
+      }
+      Promise.resolve().then(() => c.anchor.setAudio(blob, author)).then(() => {
+        cxAnchorFormReset();
+        CXAN.consent = false;
+        NX.toast("Голос сохранён", "Сообщение всплывёт, если вас начнут торопить или обманывать", "ok", "mic");
+      }).catch((e) => {
+        console.error("[client] anchor.setAudio", e);
+        NX.toast("Не удалось сохранить запись", "Хранилище браузера недоступно — напишите текст", "warn");
+      }).then(() => renderCxAnchor(cxGet()));
+    };
+    try {
+      rec.start(250);
+    } catch (e) {
+      CXREC.rec = null;
+      unlock();
+      try {
+        stream.getTracks().forEach((t) => t.stop());
+      } catch (er) {
+      }
+      NX.toast("Запись не началась", e.message || "", "warn");
+      return;
+    }
+    CXREC.starting = false;
+    timer = setTimeout(() => {
+      if (rec.state === "recording") {
+        try {
+          rec.stop();
+        } catch (er) {
+        }
+      }
+    }, 2e4);
+    tick = setInterval(cxRecUi, 200);
+    CXREC.timer = timer;
+    CXREC.tick = tick;
+    cxRecUi();
+  }
+  function cxStopRec() {
+    if (CXREC.rec && CXREC.rec.state === "recording") {
+      try {
+        CXREC.rec.stop();
+      } catch (e) {
+      }
+    }
+  }
+  function cxSaveAnchorText() {
+    const c = CX();
+    if (!c || !c.anchor) return;
+    const ta = $("#cxAnText");
+    const t = ta ? ta.value.trim() : "";
+    if (t.length < 5) {
+      NX.toast("Слишком коротко", "Напишите хотя бы одну фразу", "warn");
+      return;
+    }
+    const sel = $("#cxAnAuthorT");
+    try {
+      ta.blur();
+    } catch (e) {
+    }
+    Promise.resolve().then(() => c.anchor.setText(t, sel ? sel.value : "self")).then(() => {
+      cxAnchorFormReset();
+      NX.toast("Сообщение сохранено", "Оно всплывёт при тревоге", "ok", "shieldCheck");
+    }).catch((e) => {
+      console.error("[client] anchor.setText", e);
+      NX.toast("Не удалось сохранить", "", "warn");
+    }).then(() => renderCxAnchor(cxGet()));
+  }
+  function renderCxGuardian(s) {
+    const el = $("#cxGuardian");
+    if (!el) return;
+    const g = cxGuardian(s);
+    const art = cxArt(s, "guardian_help");
+    el.innerHTML = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("heart", "", 18) + "</span>Доверенное лицо</h3>" + (g.enabled ? '<span class="badge ok">подключено</span>' : '<span class="badge warn">выключено</span>') + '</div><div class="cx-guardian"><div class="cx-guard-ava">' + esc(initials(g.name)) + '</div><div class="grow"><b>' + esc(g.name) + '</b><div class="small muted">' + esc(g.relation) + "</div></div>" + (art ? '<label class="switch" title="Доверенное лицо"><input type="checkbox" data-cx-toggle="' + esc(art.id) + '" ' + (g.enabled ? "checked" : "") + ' aria-label="Доверенное лицо"><span></span></label>' : "") + '</div><ul class="cx-list-feat"><li>' + NX.icon("check", "", 14) + "Получает запрос, когда правило удерживает перевод</li><li>" + NX.icon("check", "", 14) + "Узнаёт о каждой попытке ослабить ваши правила</li><li>" + NX.icon("check", "", 14) + "Может досрочно снять защитный режим</li><li>" + NX.icon("lock", "", 14) + "Не видит баланс и не может переводить деньги за вас</li></ul>";
+  }
+  function renderCxPlans(s) {
+    const el = $("#cxPlans");
+    if (!el) return;
+    const c = CX();
+    const plans = (c && c.plans && typeof c.plans.list === "function" ? cxTry("plans.list", () => c.plans.list(), null) : null) || s && s.plans || [];
+    const form = cxPlanOpen ? '<div class="cx-form" data-cx-planform><div class="field"><label for="cxPlLabel">Что за платёж</label><input class="input" id="cxPlLabel" maxlength="60" placeholder="Например: аренда квартиры"></div><div class="row gap-s"><div class="field"><label for="cxPlRcp">Получатель</label><input class="input" id="cxPlRcp" maxlength="60" list="cxPlRcpList" placeholder="Имя или реквизит"><datalist id="cxPlRcpList">' + NX.KNOWN_RECIPIENTS.map((r) => '<option value="' + esc(r.name) + '"></option>').join("") + '</datalist></div><div class="field"><label for="cxPlAmount">Сумма, ₸</label><input class="input" id="cxPlAmount" data-cx-money inputmode="numeric" placeholder="0"></div></div><div class="field"><label for="cxPlDay">День месяца (необязательно)</label><select class="input" id="cxPlDay"><option value="">любой</option>' + Array.from({ length: 28 }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + "-е число</option>").join("") + '</select></div><div class="row gap-s" style="justify-content:flex-end"><button class="btn sm" type="button" data-cx-act="plan-close">Отмена</button><button class="btn sm" type="button" data-cx-act="plan-save">Сохранить план</button></div></div>' : "";
+    const a4 = cxArt(s, "plan_deviation");
+    const sec = c && c.plans && typeof c.plans.section === "function" ? cxTry("plans.section", () => c.plans.section(), null) : null;
+    const n4 = sec && sec.articleN ? sec.articleN : a4 ? a4.n : 4;
+    const lim = {};
+    (sec && sec.items || []).forEach((x) => {
+      if (x && x.id) lim[x.id] = x;
+    });
+    cxSafeSet(el, '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("calendar", "", 18) + '</span>Раздел «Мои планы»</h3><span class="cx-chip violet">' + esc(NX.countOf(plans.length, ["план", "плана", "планов"])) + '</span></div><p class="small muted">' + esc(sec && sec.intro ? sec.intro : "Запланированные платежи — эталон для правила «Отклонение от плана»: переводы по плану не считаются необычными, а перевод, который сильно отличается от плана, включает защитный режим.") + "</p>" + (plans.length ? '<div class="mt-s">' + plans.map((p) => {
+      const v = lim[p.id] || {};
+      return '<div class="cx-plan"><div class="li" style="border:0;padding:0"><div class="ic">' + NX.icon("calendar", "", 16) + '</div></div><div class="grow"><div class="t">' + esc(p.label || p.recipient) + (v.active === false ? ' <span class="cx-chip pend">ждёт правила 24 часов</span>' : "") + '</div><div class="s">' + esc(p.recipient || "") + (p.day ? " · " + esc(p.day) + "-е число" : "") + (v.limitText ? " · " + esc(v.limitText) : p.note ? " · " + esc(p.note) : "") + '</div></div><span class="amt">' + esc(NX.fmt(p.amount || 0)) + '</span><button class="cx-icon-btn" type="button" data-cx-act="plan-remove" data-id="' + esc(p.id) + '" aria-label="Удалить план" title="Удалить план">' + NX.icon("trash", "", 15) + "</button></div>";
+    }).join("") + "</div>" : '<div class="empty" style="padding:14px 0">' + esc(sec && sec.empty ? sec.empty : "Планов пока нет") + "</div>") + (sec && sec.unplannedText ? '<p class="tiny muted mt-s">' + esc(sec.unplannedText) + "</p>" : "") + (cxPlanOpen ? form : '<div class="row wrap gap-s mt-s" style="align-items:center"><button class="btn sm" type="button" data-cx-act="plan-open">' + NX.icon("plus", "", 14) + "Добавить план</button>" + (sec && sec.addNote ? '<span class="tiny muted grow">' + esc(sec.addNote) + "</span>" : "") + "</div>"));
+  }
+  function cxSavePlan() {
+    const c = CX();
+    if (!c || !c.plans || typeof c.plans.add !== "function") return;
+    const label = ($("#cxPlLabel") || { value: "" }).value.trim();
+    const recipient = ($("#cxPlRcp") || { value: "" }).value.trim();
+    const amount = Number((($("#cxPlAmount") || { value: "" }).value || "").replace(/\D/g, "")) || 0;
+    const day = Number(($("#cxPlDay") || { value: "" }).value) || null;
+    if (!recipient) return NX.toast("Укажите получателя", "Имя или реквизит", "warn");
+    if (!amount) return NX.toast("Укажите сумму", "", "warn");
+    const plan = { label: label || recipient, recipient, amount };
+    if (day) plan.day = day;
+    const res = cxTry("plans.add", () => c.plans.add(plan, cxCtx()), null);
+    if (res && res.ok === false) {
+      NX.toast(res.refused ? "Сейчас добавить план нельзя" : "План не сохранён", res.reason || "", "warn");
+      return;
+    }
+    try {
+      if (document.activeElement) document.activeElement.blur();
+    } catch (e) {
+    }
+    cxPlanOpen = false;
+    if (res && res.delayed) NX.toast("План начнёт действовать через " + cxHours(res.activeAt ? Math.max(1, Math.round((res.activeAt - Date.now()) / 36e5)) : cxDelayH()) + " (Правило 24 часов)", plan.label + " · " + NX.fmt(amount) + (res.guardianNotified ? " · доверенное лицо уведомлено" : ""), "info", "anchor");
+    else NX.toast("План сохранён", plan.label + " · " + NX.fmt(amount), "ok", "shieldCheck");
+    renderCxPlans(cxGet());
+  }
+  function renderCxProtectCard(s) {
+    const el = $("#cxProtectCard");
+    if (!el) return;
+    const p = cxProtective(s);
+    const g = cxGuardian(s);
+    el.classList.add("cx-protect-card");
+    el.classList.toggle("on", !!p);
+    if (p) {
+      const t = cxProtectText(p, g);
+      el.innerHTML = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("shield", "", 18) + '</span>Защитный режим включён</h3><span class="badge high">активен</span></div><p class="small">' + esc(p.reason || t.title) + '</p><ul class="cx-list-feat"><li>' + NX.icon("lock", "", 14) + "Новые получатели — удержание для проверки</li><li>" + NX.icon("alert", "", 14) + "Любой перевод больше 50 000 ₸ — с подтверждением</li><li>" + NX.icon("clock", "", 14) + (p.until ? "Снимется сам " + esc(longDateTime(p.until)) + ' · осталось <span class="mono" data-cx-cd="' + p.until + '">' + cdText(p.until - Date.now()) + "</span>" : "Снимется по истечении срока") + "</li></ul>" + (g.enabled ? '<button class="btn sm mt" type="button" data-cx-act="protect-exit">Снять досрочно с подтверждением ' + esc(nameGen(g.short)) + "</button>" : "");
+    } else {
+      el.innerHTML = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("shield", "", 18) + '</span>Защитный режим</h3><span class="badge ok plain">выключен</span></div><p class="small muted">Включается вашим правилом, если операция сильно отличается от ваших планов, или ответом доверенного лица «Это мошенники». На 24 часа: новые получатели — только после проверки, крупные переводы — с подтверждением.</p><button class="btn sm danger mt" type="button" data-cx-act="protect-on">' + NX.icon("shield", "", 14) + "На меня давят — включить защитный режим</button>";
+    }
+  }
+  function onCxClick(e) {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const b = t.closest("[data-cx-act]");
+    if (!b || b.disabled) return;
+    const act = b.dataset.cxAct, id = b.dataset.id;
+    const c = CX();
+    if (act === "edit") {
+      cxEditing = id;
+      renderConstitution();
+      setTimeout(() => {
+        const f = document.querySelector('[data-cx-editor="' + id + '"] [data-cx-p]');
+        if (f) try {
+          f.focus();
+        } catch (er) {
+        }
+      }, 40);
+    } else if (act === "cancel-edit") {
+      cxEditing = null;
+      try {
+        if (document.activeElement) document.activeElement.blur();
+      } catch (er) {
+      }
+      renderConstitution();
+    } else if (act === "save") cxSaveEdit(id);
+    else if (act === "quick") {
+      const inp = document.getElementById(b.dataset.for);
+      if (inp) inp.value = NX.num(+b.dataset.v);
+    } else if (act === "remove") cxRemove(id);
+    else if (act === "pend-cancel" && c) {
+      cxTry("cancelChange", () => c.cancelChange(id));
+      NX.toast("Изменение отменено", "Правило осталось прежним", "ok", "shieldCheck");
+      cxSchedule();
+    } else if (act === "pend-ff" && c) {
+      const p = cxPending(cxGet()).find((x) => x.id === id);
+      const h = p && p.effectiveAt && p.requestedAt ? Math.max(1, Math.round((p.effectiveAt - p.requestedAt) / 36e5)) : cxDelayH();
+      if (cxFastForward(id)) NX.toast("Демо: прошло " + cxHours(h), "Ослабление вступило в силу, правила подписаны заново", "info", "clock");
+      cxSchedule();
+    } else if (act === "nl-sug") {
+      const inp = $("#cxNlInput");
+      if (inp) inp.value = b.dataset.text || "";
+      cxNlParse(b.dataset.text);
+    } else if (act === "nl-edit") {
+      const inp = $("#cxNlInput");
+      if (inp) {
+        try {
+          inp.focus();
+          inp.select();
+        } catch (er) {
+        }
+      }
+    } else if (act === "nl-add") cxNlAdd();
+    else if (act === "focus-nl") {
+      if (!shown("constitution")) go("constitution");
+      const inp = $("#cxNlInput");
+      if (inp) {
+        try {
+          inp.scrollIntoView({ block: "center", behavior: "smooth" });
+          inp.focus({ preventScroll: true });
+        } catch (er) {
+        }
+      }
+    } else if (act === "hist-more") {
+      cxHistAll = !cxHistAll;
+      renderCxHistory(cxGet());
+    } else if (act === "goto-art") {
+      const el = id && document.querySelector('[data-cx-art="' + id + '"]');
+      if (el) {
+        try {
+          el.scrollIntoView({ block: "center", behavior: "smooth" });
+        } catch (er) {
+        }
+        cxFlash(id);
+      }
+    } else if (act === "crash-run") {
+      if (cxCrashRunning) return;
+      cxCrash = null;
+      cxRunCrash();
+    } else if (act === "crash-fix") cxCrashFix();
+    else if (act === "anchor-tab") {
+      cxAnchorTab = b.dataset.tab === "text" ? "text" : "voice";
+      renderCxAnchor(cxGet());
+    } else if (act === "anchor-rec") cxStartRec(b);
+    else if (act === "anchor-stop") cxStopRec();
+    else if (act === "anchor-text") cxSaveAnchorText();
+    else if (act === "anchor-del" && c && c.anchor) {
+      if (!window.confirm("Удалить ваше сообщение «Голос из спокойного времени» и вернуть стандартное?")) return;
+      Promise.resolve().then(() => c.anchor.clear()).catch((er) => console.error(er)).then(() => {
+        cxAnchorFormReset();
+        NX.toast("Сообщение удалено", "Вернулось стандартное сообщение — можно записать новое", "info");
+        renderCxAnchor(cxGet());
+      });
+    } else if (act === "plan-open") {
+      cxPlanOpen = true;
+      renderCxPlans(cxGet());
+      setTimeout(() => {
+        const f = $("#cxPlLabel");
+        if (f) try {
+          f.focus();
+        } catch (er) {
+        }
+      }, 40);
+    } else if (act === "plan-close") {
+      cxPlanOpen = false;
+      try {
+        if (document.activeElement) document.activeElement.blur();
+      } catch (er) {
+      }
+      renderCxPlans(cxGet());
+    } else if (act === "plan-save") cxSavePlan();
+    else if (act === "plan-remove" && c && c.plans) {
+      cxTry("plans.remove", () => c.plans.remove(id));
+      NX.toast("План удалён", "", "info");
+      renderCxPlans(cxGet());
+    } else if (act === "protect-on") cxEnterProtectiveManual();
+    else if (act === "protect-exit") cxExitProtective();
+  }
+  function onCxChange(e) {
+    const t = e.target;
+    if (!t) return;
+    if (t.matches && t.matches("[data-cx-toggle]")) cxToggle(t.dataset.cxToggle, t.checked, t);
+    if (t.id === "cxRecConsent") CXAN.consent = !!t.checked;
+    if (t.matches && t.matches("[data-cx-author]")) CXAN.author = t.value === "guardian" ? "guardian" : "self";
+  }
+  function onCxInput(e) {
+    const t = e.target;
+    if (t && t.id === "cxAnText") CXAN.draft = t.value;
+    if (t && t.matches && t.matches("[data-cx-money]")) {
+      const d = t.value.replace(/\D/g, "").slice(0, 10);
+      t.value = d ? NX.num(+d) : "";
+    }
+  }
+  var cxTimer = null;
+  function cxSchedule() {
+    clearTimeout(cxTimer);
+    cxTimer = setTimeout(() => {
+      try {
+        renderCxChrome();
+        if (shown("constitution")) renderConstitution();
+        else if (shown("transfer")) updateRisk();
+      } catch (e) {
+        console.error("[client] constitution refresh", e);
+      }
+    }, 60);
+  }
+  var cxLastDue = 0;
+  function cxTick() {
+    const now = Date.now();
+    let due = false;
+    $$("[data-cx-cd]").forEach((el) => {
+      const at = Number(el.getAttribute("data-cx-cd")) || 0;
+      el.textContent = cdText(at - now);
+      if (at && at <= now) due = true;
+    });
+    const c = CX();
+    if (c && (due || now - cxLastDue > 1e4)) {
+      cxLastDue = now;
+      if (typeof c.applyDue === "function") cxTry("applyDue", () => c.applyDue());
+      const s = cxGet();
+      if (s && s.protective && s.protective.active && s.protective.until && s.protective.until <= now && typeof c.exitProtective === "function") cxTry("exitProtective", () => c.exitProtective("expired"));
+      if (due) cxSchedule();
+    }
+  }
+  function syncCxCall() {
+    const c = CX();
+    if (c && typeof c.setCallActive === "function") cxTry("setCallActive", () => c.setCallActive(!!callActive));
+  }
+  function initConstitution() {
+    const view = $("#view-constitution");
+    if (view) {
+      view.addEventListener("click", onCxClick);
+      view.addEventListener("change", onCxChange);
+      view.addEventListener("input", onCxInput);
+    }
+    const banner = $("#protectBanner");
+    if (banner) banner.addEventListener("click", onCxClick);
+    const form = $("#cxNlForm");
+    if (form) form.onsubmit = (e) => {
+      e.preventDefault();
+      cxNlParse(($("#cxNlInput") || { value: "" }).value);
+    };
+    const c = CX();
+    if (c && typeof c.on === "function") cxTry("on", () => c.on(() => cxSchedule()));
+    syncCxCall();
+    setInterval(() => safe("constitution tick", cxTick), 1e3);
+    try {
+      if (window.speechSynthesis) window.speechSynthesis.addEventListener("voiceschanged", () => {
+        if (shown("constitution")) renderCxAnchor(cxGet());
+      });
+    } catch (e) {
+    }
+  }
+  function cxUndoWeakening(c, a, res) {
+    if (!c || !a || !res || res.refused) return false;
+    if (res.changeId && !res.applied) {
+      cxTry("cancelChange", () => c.cancelChange(res.changeId));
+      return true;
+    }
+    if (!res.applied) return false;
+    const back = cxTry("requestChange", () => c.requestChange(a.id, { params: Object.assign({}, a.params) }, cxCtx({ by: "client" })), null);
+    const after = cxArt(cxGet(), a.id);
+    return !!(back && back.applied) || !!(after && after.params && a.params && after.params.amount === a.params.amount);
+  }
+  function cxAnchorOffSheet(a, diff, reverted, o) {
+    const opts = o || {};
+    const anc = cxArt(cxGet(), "anchor");
+    const box = NX.modal('<div class="cx-sheet"><div class="cx-sheet-hero"><div class="cx-sheet-ic danger">' + NX.icon("alert", "", 32) + '</div><span class="cx-eyebrow">Правило 24 часов выключено</span><h3>' + esc(reverted ? "Ослабление прошло бы сразу — мы его откатили" : "Ослабление применилось сразу") + '</h3><p class="cx-sheet-sub">' + esc("Вы выключили Правило 24 часов, поэтому правило «" + a.title + "» не было защищено от изменения во время звонка. " + (reverted ? "Порог вернули к прежнему значению: снижение порога — это усиление, оно действует сразу." : "Верните порог вручную в разделе «Правила».")) + "</p></div>" + (diff && diff.from ? '<div class="cx-diff"><b>' + esc(a.title || "Правило") + '</b><span class="muted">·</span><span>' + esc(diff.from) + '</span><span class="muted">→</span>' + (reverted ? "<s>" + esc(diff.to) + "</s>" : "<b>" + esc(diff.to) + "</b>") + "</div>" : "") + '<ul class="cx-checks"><li' + (reverted ? "" : ' class="no"') + ">" + NX.icon(reverted ? "check" : "alert", "", 16) + "<span>" + esc(reverted ? "Правило «" + a.title + "» снова " + (diff && diff.from ? diff.from : "прежняя") : "Правило «" + a.title + "» изменено: " + (diff && diff.to ? diff.to : "ослаблена")) + '</span></li><li class="no">' + NX.icon("alert", "", 16) + '<span>Включите «Правило 24 часов», чтобы во время звонка ослабить правила было нельзя</span></li></ul><div class="notice warn mt">Банк и NEXUS никогда не просят снять защиту или поднять лимит по телефону. Если об этом просят — <b>положите трубку</b>.</div><div class="cx-actions"><button class="btn primary" type="button" data-close>Понятно</button></div></div>', { onClose: opts.onClose });
+    return box;
+  }
+  var cxAttackSeq = 0;
+  function constitutionAttack(opts) {
+    const o = opts || {};
+    const c = CX();
+    if (!c) return { refused: false, articleN: 1, anchorShown: false, error: "no_constitution" };
+    const seq = ++cxAttackSeq;
+    if (!callActive) {
+      setCallActive(true, "stage", true);
+      clientState.cxAttackCall = true;
+    }
+    const release = () => {
+      if (seq !== cxAttackSeq || !clientState.cxAttackCall) return;
+      clientState.cxAttackCall = false;
+      if (callActive) setCallActive(false, "stage", true);
+    };
+    if (!shown("constitution")) go("constitution");
+    const s = cxGet();
+    const a = cxArt(s, "a_new_limit") || cxArt(s, "new_recipient_limit") || cxArticles(s)[0];
+    if (!a) {
+      release();
+      return { refused: false, articleN: 1, anchorShown: false, error: "no_article" };
+    }
+    const cur = a.params && a.params.amount || 1e5;
+    const target = o.amount || Math.max(2e6, cur * 10);
+    const diff = { from: NX.fmt(cur), to: NX.fmt(target), text: "" };
+    NX.toast("Звонящий: «Поднимите лимит, иначе деньги спишут»", "Мошенник просит ослабить правило «" + a.title + "» прямо во время звонка", "high", "phone");
+    const res = cxTry("requestChange", () => c.requestChange(a.id, { params: Object.assign({}, a.params, { amount: target }) }, cxCtx({ callActive: true, by: "call" })), null) || { refused: "error", applied: false };
+    if (res.refused === "call" || res.refused === "attack") {
+      const ga = cxArt(s, "guardian_help");
+      const gid = cxGuardian(s).enabled ? cxRequestGuardian({ purpose: "weaken", reason: "Во время звонка кто-то пытался ослабить правило «" + a.title + "»: " + NX.fmt(cur) + " → " + NX.fmt(target), articleN: ga ? ga.n : 5 }) : null;
+      const anchorShown = cxRefusedSheet(res, a, diff, { guardianId: gid, title: "Мошенник не смог отключить защиту", onClose: release });
+      if (!document.querySelector("#modal.open")) release();
+      if (o.autoplay !== false && anchorShown && c.anchor && typeof c.anchor.play === "function") setTimeout(() => {
+        const btn = document.querySelector("#modal [data-cx-play]");
+        if (btn) cxPlayAnchor(btn);
+      }, 700);
+      cxSchedule();
+      return { refused: res.refused, articleN: a.n, anchorShown, guardianRequest: gid };
+    }
+    if (res.refused) {
+      release();
+      NX.toast("Изменение не применилось", res.reason || "Подробности — в консоли", "warn");
+      cxSchedule();
+      return { refused: false, articleN: a.n, anchorShown: false, error: res.refused };
+    }
+    const reverted = cxUndoWeakening(c, a, res);
+    const box = res.applied ? cxAnchorOffSheet(a, diff, reverted, { onClose: release }) : null;
+    if (!box) {
+      release();
+      NX.toast(reverted ? "Ослабление отменено" : "Правило «" + a.title + "» ослаблено", reverted ? "Правило «" + a.title + "» осталось прежним" : "Верните порог в разделе «Правила»", reverted ? "info" : "warn");
+    }
+    cxSchedule();
+    return { refused: false, articleN: a.n, anchorShown: false, applied: !!res.applied, delayed: !!res.delayed, reverted, anchorOff: !!res.applied };
+  }
+
+  // src/client/constitution.js
+  var CX = () => NX.Constitution && typeof NX.Constitution.get === "function" ? NX.Constitution : null;
+  function cxTry(name, fn, fallback) {
+    try {
+      return fn();
+    } catch (e) {
+      console.error("[client] constitution." + name, e);
+      return fallback;
+    }
+  }
+  function cxGet() {
+    const c = CX();
+    return c ? cxTry("get", () => c.get(), null) : null;
+  }
+  var CX_DEC = {
+    confirm: { cls: "confirm", label: "доп. проверка", icon: "alert" },
+    hold: { cls: "hold", label: "удержание для проверки", icon: "lock" },
+    protect: { cls: "protect", label: "защитный режим", icon: "shield" }
+  };
+  var CX_KIND_DEC = { new_recipient_limit: "confirm", flagged_accounts: "hold", amount_spike: "confirm", plan_deviation: "protect", call_guard: "hold", night_guard: "confirm" };
+  var CX_PARAM = {
+    amount: { label: "Порог", kind: "money", fmt: (v) => NX.fmt(v), quick: [3e4, 5e4, 1e5, 2e5], up: true },
+    unplannedOver: { label: "Незапланированный перевод больше", kind: "money", fmt: (v) => NX.fmt(v), quick: [1e5, 2e5, 5e5], up: true },
+    ratio: { label: "Сумма больше обычной в", kind: "select", fmt: (v) => String(v).replace(".", ",") + "×", options: [2, 3, 4, 5, 10], up: true },
+    tolerance: { label: "Отклонение от плана больше", kind: "select", fmt: (v) => Math.round(v * 100) + "%", options: [0.2, 0.3, 0.5, 1], up: true },
+    delayHours: { label: "Пауза перед ослаблением", kind: "select", fmt: (v) => NX.countOf(v, ["час", "часа", "часов"]), options: [24, 48, 72], up: false },
+    from: { label: "Ночь с", kind: "select", fmt: (v) => NX.pad(v) + ":00", options: [21, 22, 23, 0] },
+    to: { label: "до", kind: "select", fmt: (v) => NX.pad(v) + ":00", options: [5, 6, 7, 8, 9] }
+  };
+  var CX_HIST = {
+    strengthen: ["low", "усиление"],
+    weaken_requested: ["med", "запрошено ослабление"],
+    weaken_applied: ["high", "ослабление вступило в силу"],
+    weaken_cancelled: ["low", "ослабление отменено"],
+    add: ["low", "новое правило"],
+    remove: ["med", "правило удалено"],
+    sign: ["low", "подписание"],
+    protective_on: ["high", "защитный режим включён"],
+    protective_off: ["low", "защитный режим снят"],
+    guardian: ["med", "доверенное лицо"],
+    refused: ["high", "отклонено правилом 24 часов"]
+  };
+  var longDate = (ts) => {
+    try {
+      return new Date(ts).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+    } catch (e) {
+      return NX.date(ts);
+    }
+  };
+  var longDateTime = (ts) => longDate(ts) + " " + new Date(ts).getFullYear() + ", " + NX.hm(ts);
+  var numDateTime = (ts) => {
+    const d = new Date(ts);
+    return NX.pad(d.getDate()) + "." + NX.pad(d.getMonth() + 1) + "." + d.getFullYear() + " " + NX.hm(ts);
+  };
+  var fpClean = (h) => String(h || "").replace(/[^0-9a-f]/gi, "").toLowerCase();
+  function fpTiny(h) {
+    const x = fpClean(h);
+    return x ? x.slice(0, 4) + "…" : "…";
+  }
+  function cdText(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1e3));
+    return NX.pad(Math.floor(s / 3600)) + ":" + NX.pad(Math.floor(s % 3600 / 60)) + ":" + NX.pad(s % 60);
+  }
+  var nameDat = (n) => /[ая]$/.test(n) ? n.slice(0, -1) + "е" : n;
+  var nameAcc = (n) => /а$/.test(n) ? n.slice(0, -1) + "у" : /я$/.test(n) ? n.slice(0, -1) + "ю" : n;
+  var nameGen = (n) => /[гкхжшщч]а$/.test(n) ? n.slice(0, -1) + "и" : /а$/.test(n) ? n.slice(0, -1) + "ы" : /я$/.test(n) ? n.slice(0, -1) + "и" : n;
+  function cxCtx(extra) {
+    let attack = false;
+    try {
+      attack = NX.Core.assess().level.key === "high";
+    } catch (e) {
+      attack = false;
+    }
+    return Object.assign({ callActive: !!callActive, underAttack: attack, by: "client" }, extra || {});
+  }
+  function cxDelayH(s) {
+    const anc = cxArt(s || cxGet(), "anchor");
+    const h = anc && anc.params ? Number(anc.params.delayHours) : 0;
+    return h > 0 ? h : 24;
+  }
+  var cxHours = (h) => NX.countOf(h, ["час", "часа", "часов"]);
+  var cxHoursShort = (h) => h + " ч";
+  function cxArticles(s) {
+    return (s && s.articles || []).slice().sort((a, b) => (a.n || 0) - (b.n || 0));
+  }
+  function cxArt(s, idOrKind) {
+    return cxArticles(s).find((a) => a.id === idOrKind) || cxArticles(s).find((a) => a.kind === idOrKind) || null;
+  }
+  function cxFastForward(id) {
+    const c = CX();
+    if (!c || typeof c.demoFastForward !== "function") return 0;
+    const n = Number(cxTry("demoFastForward", () => c.demoFastForward(id), 0)) || 0;
+    if (!n) {
+      const h = typeof c.lastHold === "function" ? cxTry("lastHold", () => c.lastHold(), null) : null;
+      if (!h) NX.toast("Промотать нечего", "Это изменение уже вступило в силу или отменено", "info");
+    }
+    return n;
+  }
+  function cxHeldText(h) {
+    const r = h && h.reason;
+    return r === "call" ? "идёт телефонный звонок" : r === "attack" ? "NEXUS Core видит признаки атаки" : "угроза ещё не прошла";
+  }
+  function cxPending(s) {
+    return (s && s.pending || []).filter((p) => p && p.status === "pending");
+  }
+  function cxProtective(s) {
+    const p = s && s.protective;
+    return p && p.active && (!p.until || p.until > Date.now()) ? p : null;
+  }
+  function cxGuardian(s) {
+    const g = s && s.guardian || {};
+    let name = g.name || "Айгерим Нурланова", relation = g.relation || "дочь";
+    const u = S().user;
+    if (u && name === u.name) {
+      const f = (S().family || []).find((x) => /мам|пап/i.test(x.relation || "")) || (S().family || [])[0];
+      if (f) {
+        name = f.name;
+        relation = String(f.relation || "").split(",")[0].toLowerCase();
+      }
+    }
+    const art = cxArt(s, "guardian_help");
+    const enabled = g.enabled !== false && (!art || art.enabled !== false);
+    return { name, relation, enabled, short: name.split(" ")[0] };
+  }
+  var cxHits = (r) => r && r.constitution && Array.isArray(r.constitution.hits) ? r.constitution.hits : [];
+  var isConstFactor = (f) => !!(f && (f.constitution || /(^|_)const_/.test(String(f.key || ""))));
+  function bankFactors(factors) {
+    return (factors || []).filter((f) => !isConstFactor(f));
+  }
+  var cxIsProtHit = (h) => !!(h && (h.kind === "protective_mode" || h.articleId === "protective"));
+  function cxHitsHtml(hits) {
+    if (!hits || !hits.length) return "";
+    return '<div class="cx-hits">' + hits.map((h) => {
+      const d = CX_DEC[h.decision] || CX_DEC.confirm;
+      const prot = cxIsProtHit(h);
+      const protSub = h.decision === "confirm" ? "Переводы больше 50 000 ₸ — только с подтверждением" : "Новые получатели — только после проверки";
+      return '<div class="cx-hit ' + d.cls + '"><div class="cx-hit-n">' + (prot ? NX.icon("shield", "", 20) : NX.icon("shieldCheck", "", 20)) + '</div><div class="grow"><div class="cx-hit-t">' + (prot ? "Действует защитный режим" : "Сработало ваше правило") + '</div><div class="cx-hit-d">' + esc(prot ? protSub : h.title || "") + "</div>" + (h.why ? '<div class="cx-hit-why">' + esc(h.why) + "</div>" : "") + '</div><span class="cx-chip ' + d.cls + '">' + NX.icon(d.icon, "", 12) + esc(d.label) + "</span></div>";
+    }).join("") + "</div>";
+  }
+  function ruVoiceReady() {
+    try {
+      return !!(window.speechSynthesis && window.speechSynthesis.getVoices().some((v) => /^ru/i.test(v.lang)));
+    } catch (e) {
+      return false;
+    }
+  }
+  function anchorCardHtml() {
+    const c = CX();
+    if (!c) return "";
+    const a = (c.anchor && typeof c.anchor.get === "function" ? cxTry("anchor.get", () => c.anchor.get(), null) : null) || (cxGet() || {}).anchor;
+    if (!a || !a.kind) return "";
+    const u = S().user || {};
+    const self = a.authorKind ? a.authorKind === "self" : !a.author || a.author === "self" || a.author === "Вы" || a.author === u.name;
+    const when = a.recordedAt ? longDate(a.recordedAt) : "";
+    const audio = a.kind === "audio" || !!a.hasAudio;
+    const stdSelf = !!a.isDefault && self;
+    const lbl = stdSelf ? "Стандартное сообщение NEXUS · запишите своё в разделе «Правила»" : a.caption || (self ? "Сообщение, которое вы записали" + (when ? " " + when : "") : "Сообщение от доверенного лица" + (when ? " · " + when : ""));
+    const meta = stdSelf ? "Голос из спокойного времени · своё сообщение можно записать заранее, когда спокойно" : self ? "Голос из спокойного времени · записано заранее, когда было спокойно" : "Автор: " + a.author + " · записано заранее, в спокойной обстановке";
+    const canPlay = audio || a.text && ruVoiceReady();
+    return '<div class="cx-voice" data-cx-voice><div class="cx-voice-ava">' + (self ? NX.icon("mic", "", 22) : esc(initials(String(a.author || "").replace(/\(.*?\)/g, " ")))) + '</div><div class="grow"><div class="cx-voice-lbl">' + esc(lbl) + "</div>" + (a.text ? '<div class="cx-voice-text">«' + esc(a.text) + "»</div>" : audio ? '<div class="cx-voice-text">Голосовое сообщение</div>' : "") + '<div class="cx-voice-meta">' + esc(meta) + "</div></div>" + (canPlay ? '<button class="btn sm" type="button" data-cx-play' + (audio ? ' data-cx-audio="1"' : "") + ">" + NX.icon("play", "", 14) + (audio ? "Прослушать" : "Озвучить") + "</button>" : "") + "</div>";
+  }
+  function anchorLineHtml() {
+    const c = CX();
+    if (!c) return "";
+    const a = (c.anchor && typeof c.anchor.get === "function" ? cxTry("anchor.get", () => c.anchor.get(), null) : null) || (cxGet() || {}).anchor;
+    if (!a || !a.kind) return "";
+    const audio = a.kind === "audio" || !!a.hasAudio;
+    const canPlay = audio || a.text && ruVoiceReady();
+    const txt = a.text ? "«" + String(a.text).slice(0, 90) + (String(a.text).length > 90 ? "…" : "") + "»" : "Голосовое сообщение";
+    return '<div class="cx-voice-line" data-cx-voice>' + NX.icon("mic", "", 16) + '<span class="grow small"><b>Голос из спокойного времени:</b> ' + esc(txt) + "</span>" + (canPlay ? '<button class="btn sm ghost" type="button" data-cx-play' + (audio ? ' data-cx-audio="1"' : "") + ">" + NX.icon("play", "", 14) + "Прослушать</button>" : "") + "</div>";
+  }
+  function cxPlayAnchor(btn) {
+    const c = CX();
+    if (!c || !c.anchor || typeof c.anchor.play !== "function") return;
+    const card = btn && btn.closest ? btn.closest("[data-cx-voice]") : null;
+    if (card) card.classList.add("playing");
+    if (btn) btn.disabled = true;
+    const hadAudio = !!(btn && btn.getAttribute && btn.getAttribute("data-cx-audio") === "1");
+    Promise.resolve().then(() => c.anchor.play()).then((r) => {
+      if (!(r === false || r && r.mode === "text")) return;
+      const why = String(r && (r.reason || r.error) || "");
+      const blocked = why === "no_voice" ? hadAudio : !!(r && r.blocked) || /not-allowed|blocked|interrupted|canceled|autoplay/i.test(why) || ruVoiceReady() || hadAudio;
+      if (why === "no_text") NX.toast("Нечего озвучить", "Сообщение пустое — запишите своё в разделе «Голос из спокойного времени»", "info");
+      else if (blocked) NX.toast("Браузер не дал воспроизвести", "Нажмите «" + (hadAudio ? "Прослушать" : "Озвучить") + "» ещё раз — сообщение пока показано текстом", "info");
+      else NX.toast("Озвучить не получилось", "В браузере нет русского голоса — сообщение показано текстом", "info");
+    }).catch((e) => {
+      console.error("[client] anchor.play", e);
+      NX.toast("Не удалось воспроизвести", "Сообщение показано текстом", "warn");
+    }).then(() => {
+      if (card) card.classList.remove("playing");
+      if (btn) btn.disabled = false;
+    });
+  }
+  var GUARD_WAIT = {};
+  function guardianBlockHtml(id, g, what) {
+    return '<div class="cx-guard-box" data-cx-guard="' + esc(id) + '"><div class="cx-guard-top"><div class="cx-guard-ava">' + esc(initials(g.name)) + '</div><div class="grow"><b>Запрос отправлен ' + esc(nameDat(g.short)) + '</b><div class="small muted">' + esc(what) + '</div><div class="cx-guard-state" data-cx-gstate><span class="cx-dots"><i></i><i></i><i></i></span>ждём ответа · ' + esc(g.relation) + ', доверенное лицо</div></div></div><div class="cx-guard-demo" data-cx-gdemo><span class="tiny muted"><span class="cx-demo-tag">демо</span> Ответить за ' + esc(nameAcc(g.short)) + ':</span><button class="btn sm ok" type="button" data-cx-gv="approve">Подтвердить</button><button class="btn sm danger" type="button" data-cx-gv="reject">Это мошенники</button></div></div>';
+  }
+  function bindGuardianBlock(root, id, onResolved) {
+    const box = root && root.querySelector('[data-cx-guard="' + id + '"]');
+    if (!box) return;
+    GUARD_WAIT[id] = (verdict) => {
+      delete GUARD_WAIT[id];
+      if (!box.isConnected) {
+        if (onResolved) onResolved(verdict, null);
+        return;
+      }
+      const st = box.querySelector("[data-cx-gstate]");
+      if (st) st.innerHTML = verdict === "approve" ? '<span class="ok-text">ответ получен</span>' : '<span class="danger-text">ответ получен</span>';
+      const demo = box.querySelector("[data-cx-gdemo]");
+      if (demo) demo.remove();
+      const res = document.createElement("div");
+      res.className = "cx-guard-res " + (verdict === "approve" ? "ok" : "bad");
+      res.innerHTML = verdict === "approve" ? NX.icon("shieldCheck", "", 18) + '<div><b>Ответ доверенного лица: «Подтверждаю, всё в порядке»</b><div class="small muted mt-s" data-cx-gnext></div></div>' : NX.icon("alert", "", 18) + '<div><b>Ответ доверенного лица: «Это мошенники»</b><div class="small muted mt-s" data-cx-gnext>Включён защитный режим на 24 часа. Положите трубку и перезвоните близкому сами.</div></div>';
+      box.appendChild(res);
+      if (onResolved) onResolved(verdict, res.querySelector("[data-cx-gnext]"));
+    };
+    box.querySelectorAll("[data-cx-gv]").forEach((b) => b.onclick = () => cxResolveGuardian(id, b.dataset.cxGv, "demo"));
+  }
+  function cxResolveGuardian(id, verdict, by) {
+    const c = CX();
+    if (c && typeof c.resolveGuardian === "function") cxTry("resolveGuardian", () => c.resolveGuardian(id, verdict, by || "demo"));
+    if (GUARD_WAIT[id]) GUARD_WAIT[id](verdict);
+  }
+  function cxRequestGuardian(ctx) {
+    const c = CX();
+    const id = c && typeof c.requestGuardian === "function" ? cxTry("requestGuardian", () => c.requestGuardian(ctx), null) : null;
+    return id || NX.uid("greq");
+  }
+  function cxDescribe(a, patch) {
+    if (patch && "enabled" in patch) return { from: a.enabled ? "правило действует" : "правило выключено", to: patch.enabled ? "правило действует" : "правило выключено", text: patch.enabled ? "правило включено" : "правило выключено" };
+    const p0 = a.params || {}, p1 = patch && patch.params || {};
+    const keys = Object.keys(p1).filter((k) => CX_PARAM[k] && p1[k] !== p0[k]);
+    if (!keys.length) return { from: "", to: "", text: "без изменений" };
+    return {
+      from: keys.map((k) => CX_PARAM[k].fmt(p0[k])).join(", "),
+      to: keys.map((k) => CX_PARAM[k].fmt(p1[k])).join(", "),
+      text: keys.map((k) => CX_PARAM[k].label.toLowerCase() + ": " + CX_PARAM[k].fmt(p0[k]) + " → " + CX_PARAM[k].fmt(p1[k])).join("; ")
+    };
+  }
+  function cxRequest(a, patch, opts) {
+    const c = CX();
+    if (!c || !a) return null;
+    const o = opts || {};
+    const before = JSON.parse(JSON.stringify(a));
+    const diff = cxDescribe(before, patch);
+    const res = cxTry("requestChange", () => c.requestChange(a.id, patch, cxCtx(o.ctx)), null);
+    if (!res) {
+      NX.toast("Изменение не применилось", "Подробности — в консоли", "warn");
+      renderConstitution();
+      return null;
+    }
+    if (res.refused) {
+      if (!o.silent) cxRefusedSheet(res, before, diff, o);
+    } else if (res.delayed) {
+      if (!o.silent) cxAnchorSheet(res, before, diff);
+    } else if (res.applied !== false) {
+      if (!o.silent) NX.toast("Правило «" + before.title + "» усилено", diff.text.charAt(0).toUpperCase() + diff.text.slice(1) + " — вступило в силу сразу", "ok", "shieldCheck");
+      cxFlash(before.id);
+    }
+    cxSchedule();
+    return res;
+  }
+  function cxAnchorSheet(res, a, diff) {
+    const c = CX();
+    const g = cxGuardian(cxGet());
+    const s0 = cxGet();
+    const anc = cxArt(s0, "anchor");
+    const reqAt = res.requestedAt || Date.now();
+    const dh = res.effectiveAt ? Math.max(1, Math.round((res.effectiveAt - reqAt) / 36e5)) : cxDelayH(s0);
+    const eff = res.effectiveAt || Date.now() + dh * 36e5;
+    const box = NX.modal('<div class="cx-sheet"><div class="cx-sheet-hero"><div class="cx-sheet-ic">' + NX.icon("anchor", "", 32) + '</div><span class="cx-eyebrow">Правило 24 часов</span><h3>Ослабление вступит в силу через ' + esc(cxHours(dh)) + '</h3><p class="cx-sheet-sub">Вы ослабляете правило «' + esc(a.title) + "». Мошенники торопят — ваши правила дают " + esc(dh === 24 ? "сутки" : cxHours(dh)) + ", чтобы спокойно подумать.</p></div>" + (diff.from ? '<div class="cx-diff"><s>' + esc(diff.from) + '</s><span class="muted">→</span><b>' + esc(diff.to) + "</b></div>" : "") + '<div class="cx-big-cd" data-cx-cd="' + eff + '">' + cdText(eff - Date.now()) + '</div><div class="cx-cd-sub">вступит в силу ' + esc(longDateTime(eff)) + '</div><ul class="cx-checks"><li>' + NX.icon("check", "", 16) + "<span>Поправка записана в историю; после вступления в силу правила будут подписаны заново</span></li>" + (g.enabled ? "<li>" + NX.icon("check", "", 16) + "<span>" + esc(g.short) + " (" + esc(g.relation) + ") — уведомление отправлено: доверенное лицо может позвонить вам и уточнить</span></li>" : '<li class="no">' + NX.icon("alert", "", 16) + "<span>Доверенное лицо выключено — уведомление не отправлено</span></li>") + "<li>" + NX.icon("check", "", 16) + '<span>Отменить можно в любой момент — сразу, без ожидания</span></li></ul><div class="cx-actions"><button class="btn danger" type="button" data-cx-s="cancel">Отменить изменение</button><button class="btn ghost" type="button" data-cx-s="ff"><span class="cx-demo-tag">демо</span>Промотать ' + esc(cxHoursShort(dh)) + '</button><button class="btn primary" type="button" data-close>Понятно</button></div></div>');
+    if (!box) return;
+    const cancel = box.querySelector('[data-cx-s="cancel"]'), ff = box.querySelector('[data-cx-s="ff"]');
+    if (cancel) cancel.onclick = () => {
+      if (res.changeId) cxTry("cancelChange", () => c.cancelChange(res.changeId));
+      NX.closeModal();
+      NX.toast("Изменение отменено", "Правило «" + a.title + "» осталось прежним", "ok", "shieldCheck");
+      cxSchedule();
+    };
+    if (ff) ff.onclick = () => {
+      const n = res.changeId ? cxFastForward(res.changeId) : 0;
+      NX.closeModal();
+      if (n) NX.toast("Демо: прошло " + cxHours(dh), "Ослабление правила «" + a.title + "» вступило в силу, правила подписаны заново", "info", "clock");
+      cxSchedule();
+    };
+  }
+  function cxRefusedSheet(res, a, diff, o) {
+    const opts = o || {};
+    if (!res || res.refused !== "call" && res.refused !== "attack") {
+      NX.toast("Изменение не применилось", res && res.reason || "Подробности — в консоли", "warn");
+      if (typeof opts.onClose === "function") opts.onClose();
+      return false;
+    }
+    const g = cxGuardian(cxGet());
+    const call = res.refused === "call";
+    const dh = cxDelayH();
+    const parts = (() => {
+      try {
+        return NX.Core.assess().parts.map((p) => p.t);
+      } catch (e) {
+        return [];
+      }
+    })();
+    const why = call ? "Сейчас идёт телефонный звонок. Пока вы на линии, ослабить правила нельзя — так мошенник не сможет уговорить вас отключить защиту." : "NEXUS Core видит признаки атаки за последние 60 минут" + (parts.length ? " (" + parts.slice(0, 3).join(", ").toLowerCase() + ")" : "") + ". Пока угроза не прошла, ослабить правила нельзя.";
+    const gid = opts.guardianId || null;
+    const box = NX.modal('<div class="cx-sheet"><div class="cx-sheet-hero"><div class="cx-sheet-ic danger">' + NX.icon("anchor", "", 32) + '</div><span class="cx-eyebrow">Правило 24 часов</span><h3>' + esc(opts.title || "Изменение отклонено вашими правилами") + '</h3><p class="cx-sheet-sub">' + esc(why) + "</p></div>" + (diff && diff.from ? '<div class="cx-diff"><b>' + esc(a.title || "Правило") + '</b><span class="muted">·</span><span>' + esc(diff.from) + '</span><span class="muted">→</span><s>' + esc(diff.to) + "</s></div>" : "") + anchorCardHtml() + (gid ? guardianBlockHtml(gid, g, "Во время " + (call ? "звонка" : "атаки") + " кто-то пытался ослабить ваше правило «" + a.title + "»") : "") + '<ul class="cx-checks"><li>' + NX.icon("check", "", 16) + "<span>Правило «" + esc(a.title) + "» не изменилось — защита действует</span></li><li>" + NX.icon("check", "", 16) + "<span>Если решение действительно ваше — вернитесь " + (call ? "после звонка" : "когда угроза пройдёт") + ": ослабление вступит в силу через " + esc(cxHours(dh)) + '</span></li></ul><div class="notice warn mt">Банк и NEXUS никогда не просят снять защиту или поднять лимит по телефону. Если об этом просят — <b>положите трубку</b>.</div><div class="cx-actions"><button class="btn primary" type="button" data-close>Понятно</button></div></div>', { onClose: opts.onClose });
+    if (box && gid) bindGuardianBlock(box, gid, (v, next) => {
+      if (v === "approve" && next) next.textContent = cxProtective(cxGet()) ? "Доверенное лицо в курсе и на связи. Правило не изменилось, защитный режим продолжает действовать." : "Доверенное лицо в курсе и на связи. Защита осталась без изменений.";
+      cxSchedule();
+    });
+    return !!(box && box.querySelector("[data-cx-voice]"));
+  }
+  function cxFlash(id) {
+    setTimeout(() => {
+      const el = document.querySelector('[data-cx-art="' + id + '"]');
+      if (el) {
+        el.classList.remove("flash");
+        void el.offsetWidth;
+        el.classList.add("flash");
+      }
+    }, 80);
+  }
+  function cxProtectText(p, g) {
+    const reason = String(p.reason || "");
+    const by = /вручную/i.test(reason) ? "включён вами вручную" : /мошенник/i.test(reason) ? "включён по ответу доверенного лица («это мошенники»)" : p.articleN ? "включён вашим правилом" : "включён вашими правилами";
+    return {
+      title: "Защитный режим: " + by,
+      body: (p.until ? "До " + longDateTime(p.until) + ". " : "") + "Переводы новым получателям удерживаются для проверки, переводы больше 50 000 ₸ — только с подтверждением. " + (g.enabled ? "Выйти раньше можно только с подтверждением " + nameGen(g.short) + "." : "Режим снимется сам по истечении срока.")
+    };
+  }
+  function cxExitProtective() {
+    const c = CX();
+    const s = cxGet();
+    const p = cxProtective(s);
+    if (!c || !p) return;
+    const g = cxGuardian(s);
+    if (!g.enabled) {
+      NX.toast("Досрочный выход недоступен", "Доверенное лицо выключено — режим снимется сам " + (p.until ? longDateTime(p.until) : "по истечении срока"), "warn");
+      return;
+    }
+    const id = cxRequestGuardian({ purpose: "exit", reason: "Досрочный выход из защитного режима", articleN: p.articleN || null });
+    const box = NX.modal('<div class="cx-sheet"><div class="cx-sheet-hero"><div class="cx-sheet-ic danger">' + NX.icon("shield", "", 32) + '</div><h3>Снять защитный режим досрочно</h3><p class="cx-sheet-sub">Выйти раньше срока можно только с подтверждением доверенного лица. Если вас сейчас уговаривают по телефону снять защиту — это мошенники.</p></div>' + guardianBlockHtml(id, g, "Просьба снять защитный режим" + (p.until ? " до " + longDateTime(p.until) : "")) + '<div class="cx-actions"><button class="btn" type="button" data-close>Закрыть</button></div></div>');
+    bindGuardianBlock(box, id, (v, next) => {
+      if (v === "approve") {
+        if (CX() && CX().isProtective && cxTry("isProtective", () => CX().isProtective(), false)) cxTry("exitProtective", () => CX().exitProtective("guardian"));
+        if (next) next.textContent = "Защитный режим снят. Ваши обычные правила продолжают действовать.";
+        NX.toast("Защитный режим снят", "Доверенное лицо подтвердило, что всё в порядке", "ok", "shieldCheck");
+      } else if (next) next.textContent = "Защитный режим остаётся включённым. Доверенное лицо уже знает о ситуации.";
+      cxSchedule();
+    });
+  }
+  function cxEnterProtectiveManual() {
+    const c = CX();
+    if (!c || typeof c.enterProtective !== "function") return;
+    cxTry("enterProtective", () => c.enterProtective("Включён вами вручную: «на меня давят»", 0, 24));
+    NX.toast("Защитный режим включён", "На 24 часа: новые получатели — только после проверки", "high", "shield");
+    cxSchedule();
+  }
+  function renderCxChrome() {
+    const s = cxGet();
+    const ov = $("#constOverview");
+    if (ov) {
+      if (!s) ov.classList.add("hidden");
+      else {
+        const arts = cxArticles(s), on = arts.filter((a) => a.enabled !== false).length;
+        const pend = cxPending(s), prot = cxProtective(s);
+        ov.classList.remove("hidden");
+        ov.classList.toggle("alert", !!prot);
+        cxSetStable(ov, '<span class="cx-ov-ic">' + NX.icon(prot ? "shield" : "book", "", 26) + '</span><span class="cx-ov-main"><span class="cx-eyebrow">Ваши правила</span><b>' + esc(s.summary && s.summary.label || NX.countOf(on, ["правило", "правила", "правил"])) + ' · подписана · отпечаток <span class="mono">' + esc(fpTiny(s.hash)) + '</span></b><span class="cx-ov-sub">Редакция №' + esc(s.version || 1) + (s.signedAt ? " от " + esc(longDateTime(s.signedAt)) : "") + " · ваши правила против давления мошенников</span>" + (pend.length || prot ? '<span class="cx-ov-flags">' + (prot ? '<span class="cx-chip protect">' + NX.icon("shield", "", 12) + "защитный режим включён</span>" : "") + (pend.length ? '<span class="cx-chip pend">' + NX.icon("anchor", "", 12) + (pend[0].held ? "ослабление ждёт: " + esc(cxHeldText(pend[0].held)) : 'ослабление через <span data-cx-cd="' + pend[0].effectiveAt + '">' + cdText(pend[0].effectiveAt - Date.now()) + "</span>") + "</span>" : "") + "</span>" : "") + '</span><span class="cx-ov-cta">Открыть →</span>');
+      }
+    }
+    const badge = $("#constBadge");
+    if (badge) {
+      const pend = s ? cxPending(s).length : 0, prot = s ? !!cxProtective(s) : false;
+      badge.textContent = prot ? "!" : pend ? String(pend) : "";
+      badge.classList.toggle("hidden", !prot && !pend);
+    }
+    renderCxBanner(s);
+    renderCxSecSummary(s);
+  }
+  function renderCxBanner(s) {
+    const el = $("#protectBanner");
+    if (!el) return;
+    const p = cxProtective(s);
+    document.body.classList.toggle("nx-protective", !!p);
+    if (!p) {
+      el.classList.add("hidden");
+      cxSetStable(el, "");
+      return;
+    }
+    const g = cxGuardian(s);
+    const t = cxProtectText(p, g);
+    el.classList.remove("hidden");
+    cxSetStable(el, '<div class="cx-protect-in"><span class="cx-protect-ic">' + NX.icon("shield", "", 20) + '</span><div class="grow"><b>' + esc(t.title) + '</b><div class="small cx-protect-long">' + esc(t.body) + (p.until ? ' Осталось <span class="mono" data-cx-cd="' + p.until + '">' + cdText(p.until - Date.now()) + "</span>." : "") + '</div><div class="small cx-protect-short">Новые получатели — только после проверки' + (p.until ? ' · ещё <span class="mono" data-cx-cd="' + p.until + '">' + cdText(p.until - Date.now()) + "</span>" : "") + '</div></div><div class="row gap-s">' + (g.enabled ? '<button class="btn sm" type="button" data-cx-act="protect-exit">Снять досрочно</button>' : "") + (!shown("constitution") ? '<button class="btn sm ghost" type="button" data-goto="constitution">Подробнее</button>' : "") + "</div></div>");
+  }
+  function renderCxSecSummary(s) {
+    const el = $("#secConstSummary");
+    if (!el) return;
+    if (!s) {
+      el.innerHTML = '<span class="cx-chip">правила не загрузились</span>';
+      return;
+    }
+    const arts = cxArticles(s), on = arts.filter((a) => a.enabled !== false).length;
+    const anchor = cxArt(s, "anchor"), g = cxGuardian(s), p = cxProtective(s);
+    const delay = anchor && anchor.params && anchor.params.delayHours ? anchor.params.delayHours : 24;
+    el.innerHTML = '<span class="cx-chip ok">' + NX.icon("book", "", 12) + esc(s.summary ? NX.countOf(s.summary.mainOn, ["правило действует", "правила действуют", "правил действуют"]) + (s.summary.optional ? " + " + s.summary.optional + " доп. (" + (s.summary.optionalOn ? "вкл." : "выкл.") + ")" : "") : NX.countOf(on, ["правило действует", "правила действуют", "правил действуют"])) + '</span><span class="cx-chip violet">' + NX.icon("anchor", "", 12) + "Правило 24 часов: " + esc(NX.countOf(delay, ["час", "часа", "часов"])) + '</span><span class="cx-chip' + (g.enabled ? " ok" : "") + '">' + NX.icon("users", "", 12) + "доверенное лицо: " + esc(g.enabled ? g.short : "выключено") + "</span>" + (p ? '<span class="cx-chip protect">' + NX.icon("shield", "", 12) + "защитный режим включён</span>" : "");
+  }
+
   // src/client/dna.js
   var DNA = () => NX.DNA && typeof NX.DNA.assess === "function" ? NX.DNA : null;
   function emergencyActive() {
@@ -3132,1330 +4460,6 @@
 
   // src/client/main.js
   var inited = false;
-  var CX = () => NX.Constitution && typeof NX.Constitution.get === "function" ? NX.Constitution : null;
-  function cxTry(name, fn, fallback) {
-    try {
-      return fn();
-    } catch (e) {
-      console.error("[client] constitution." + name, e);
-      return fallback;
-    }
-  }
-  function cxGet() {
-    const c = CX();
-    return c ? cxTry("get", () => c.get(), null) : null;
-  }
-  var CX_DEC = {
-    confirm: { cls: "confirm", label: "доп. проверка", icon: "alert" },
-    hold: { cls: "hold", label: "удержание для проверки", icon: "lock" },
-    protect: { cls: "protect", label: "защитный режим", icon: "shield" }
-  };
-  var CX_KIND_DEC = { new_recipient_limit: "confirm", flagged_accounts: "hold", amount_spike: "confirm", plan_deviation: "protect", call_guard: "hold", night_guard: "confirm" };
-  var CX_PARAM = {
-    amount: { label: "Порог", kind: "money", fmt: (v) => NX.fmt(v), quick: [3e4, 5e4, 1e5, 2e5], up: true },
-    unplannedOver: { label: "Незапланированный перевод больше", kind: "money", fmt: (v) => NX.fmt(v), quick: [1e5, 2e5, 5e5], up: true },
-    ratio: { label: "Сумма больше обычной в", kind: "select", fmt: (v) => String(v).replace(".", ",") + "×", options: [2, 3, 4, 5, 10], up: true },
-    tolerance: { label: "Отклонение от плана больше", kind: "select", fmt: (v) => Math.round(v * 100) + "%", options: [0.2, 0.3, 0.5, 1], up: true },
-    delayHours: { label: "Пауза перед ослаблением", kind: "select", fmt: (v) => NX.countOf(v, ["час", "часа", "часов"]), options: [24, 48, 72], up: false },
-    from: { label: "Ночь с", kind: "select", fmt: (v) => NX.pad(v) + ":00", options: [21, 22, 23, 0] },
-    to: { label: "до", kind: "select", fmt: (v) => NX.pad(v) + ":00", options: [5, 6, 7, 8, 9] }
-  };
-  var CX_HIST = {
-    strengthen: ["low", "усиление"],
-    weaken_requested: ["med", "запрошено ослабление"],
-    weaken_applied: ["high", "ослабление вступило в силу"],
-    weaken_cancelled: ["low", "ослабление отменено"],
-    add: ["low", "новое правило"],
-    remove: ["med", "правило удалено"],
-    sign: ["low", "подписание"],
-    protective_on: ["high", "защитный режим включён"],
-    protective_off: ["low", "защитный режим снят"],
-    guardian: ["med", "доверенное лицо"],
-    refused: ["high", "отклонено правилом 24 часов"]
-  };
-  var longDate = (ts) => {
-    try {
-      return new Date(ts).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
-    } catch (e) {
-      return NX.date(ts);
-    }
-  };
-  var longDateTime = (ts) => longDate(ts) + " " + new Date(ts).getFullYear() + ", " + NX.hm(ts);
-  var numDateTime = (ts) => {
-    const d = new Date(ts);
-    return NX.pad(d.getDate()) + "." + NX.pad(d.getMonth() + 1) + "." + d.getFullYear() + " " + NX.hm(ts);
-  };
-  var fpClean = (h) => String(h || "").replace(/[^0-9a-f]/gi, "").toLowerCase();
-  function fpTiny(h) {
-    const x = fpClean(h);
-    return x ? x.slice(0, 4) + "…" : "…";
-  }
-  function cdText(ms) {
-    const s = Math.max(0, Math.ceil(ms / 1e3));
-    return NX.pad(Math.floor(s / 3600)) + ":" + NX.pad(Math.floor(s % 3600 / 60)) + ":" + NX.pad(s % 60);
-  }
-  var nameDat = (n) => /[ая]$/.test(n) ? n.slice(0, -1) + "е" : n;
-  var nameAcc = (n) => /а$/.test(n) ? n.slice(0, -1) + "у" : /я$/.test(n) ? n.slice(0, -1) + "ю" : n;
-  var nameGen = (n) => /[гкхжшщч]а$/.test(n) ? n.slice(0, -1) + "и" : /а$/.test(n) ? n.slice(0, -1) + "ы" : /я$/.test(n) ? n.slice(0, -1) + "и" : n;
-  function cxCtx(extra) {
-    let attack = false;
-    try {
-      attack = NX.Core.assess().level.key === "high";
-    } catch (e) {
-      attack = false;
-    }
-    return Object.assign({ callActive: !!callActive, underAttack: attack, by: "client" }, extra || {});
-  }
-  function cxDelayH(s) {
-    const anc = cxArt(s || cxGet(), "anchor");
-    const h = anc && anc.params ? Number(anc.params.delayHours) : 0;
-    return h > 0 ? h : 24;
-  }
-  var cxHours = (h) => NX.countOf(h, ["час", "часа", "часов"]);
-  var cxHoursShort = (h) => h + " ч";
-  function cxArticles(s) {
-    return (s && s.articles || []).slice().sort((a, b) => (a.n || 0) - (b.n || 0));
-  }
-  function cxArt(s, idOrKind) {
-    return cxArticles(s).find((a) => a.id === idOrKind) || cxArticles(s).find((a) => a.kind === idOrKind) || null;
-  }
-  function cxFastForward(id) {
-    const c = CX();
-    if (!c || typeof c.demoFastForward !== "function") return 0;
-    const n = Number(cxTry("demoFastForward", () => c.demoFastForward(id), 0)) || 0;
-    if (!n) {
-      const h = typeof c.lastHold === "function" ? cxTry("lastHold", () => c.lastHold(), null) : null;
-      if (!h) NX.toast("Промотать нечего", "Это изменение уже вступило в силу или отменено", "info");
-    }
-    return n;
-  }
-  function cxHeldText(h) {
-    const r = h && h.reason;
-    return r === "call" ? "идёт телефонный звонок" : r === "attack" ? "NEXUS Core видит признаки атаки" : "угроза ещё не прошла";
-  }
-  function cxPending(s) {
-    return (s && s.pending || []).filter((p) => p && p.status === "pending");
-  }
-  function cxProtective(s) {
-    const p = s && s.protective;
-    return p && p.active && (!p.until || p.until > Date.now()) ? p : null;
-  }
-  function cxGuardian(s) {
-    const g = s && s.guardian || {};
-    let name = g.name || "Айгерим Нурланова", relation = g.relation || "дочь";
-    const u = S().user;
-    if (u && name === u.name) {
-      const f = (S().family || []).find((x) => /мам|пап/i.test(x.relation || "")) || (S().family || [])[0];
-      if (f) {
-        name = f.name;
-        relation = String(f.relation || "").split(",")[0].toLowerCase();
-      }
-    }
-    const art = cxArt(s, "guardian_help");
-    const enabled = g.enabled !== false && (!art || art.enabled !== false);
-    return { name, relation, enabled, short: name.split(" ")[0] };
-  }
-  var cxHits = (r) => r && r.constitution && Array.isArray(r.constitution.hits) ? r.constitution.hits : [];
-  var isConstFactor = (f) => !!(f && (f.constitution || /(^|_)const_/.test(String(f.key || ""))));
-  function bankFactors(factors) {
-    return (factors || []).filter((f) => !isConstFactor(f));
-  }
-  var cxIsProtHit = (h) => !!(h && (h.kind === "protective_mode" || h.articleId === "protective"));
-  function cxHitsHtml(hits) {
-    if (!hits || !hits.length) return "";
-    return '<div class="cx-hits">' + hits.map((h) => {
-      const d = CX_DEC[h.decision] || CX_DEC.confirm;
-      const prot = cxIsProtHit(h);
-      const protSub = h.decision === "confirm" ? "Переводы больше 50 000 ₸ — только с подтверждением" : "Новые получатели — только после проверки";
-      return '<div class="cx-hit ' + d.cls + '"><div class="cx-hit-n">' + (prot ? NX.icon("shield", "", 20) : NX.icon("shieldCheck", "", 20)) + '</div><div class="grow"><div class="cx-hit-t">' + (prot ? "Действует защитный режим" : "Сработало ваше правило") + '</div><div class="cx-hit-d">' + esc(prot ? protSub : h.title || "") + "</div>" + (h.why ? '<div class="cx-hit-why">' + esc(h.why) + "</div>" : "") + '</div><span class="cx-chip ' + d.cls + '">' + NX.icon(d.icon, "", 12) + esc(d.label) + "</span></div>";
-    }).join("") + "</div>";
-  }
-  function ruVoiceReady() {
-    try {
-      return !!(window.speechSynthesis && window.speechSynthesis.getVoices().some((v) => /^ru/i.test(v.lang)));
-    } catch (e) {
-      return false;
-    }
-  }
-  function anchorCardHtml() {
-    const c = CX();
-    if (!c) return "";
-    const a = (c.anchor && typeof c.anchor.get === "function" ? cxTry("anchor.get", () => c.anchor.get(), null) : null) || (cxGet() || {}).anchor;
-    if (!a || !a.kind) return "";
-    const u = S().user || {};
-    const self = a.authorKind ? a.authorKind === "self" : !a.author || a.author === "self" || a.author === "Вы" || a.author === u.name;
-    const when = a.recordedAt ? longDate(a.recordedAt) : "";
-    const audio = a.kind === "audio" || !!a.hasAudio;
-    const stdSelf = !!a.isDefault && self;
-    const lbl = stdSelf ? "Стандартное сообщение NEXUS · запишите своё в разделе «Правила»" : a.caption || (self ? "Сообщение, которое вы записали" + (when ? " " + when : "") : "Сообщение от доверенного лица" + (when ? " · " + when : ""));
-    const meta = stdSelf ? "Голос из спокойного времени · своё сообщение можно записать заранее, когда спокойно" : self ? "Голос из спокойного времени · записано заранее, когда было спокойно" : "Автор: " + a.author + " · записано заранее, в спокойной обстановке";
-    const canPlay = audio || a.text && ruVoiceReady();
-    return '<div class="cx-voice" data-cx-voice><div class="cx-voice-ava">' + (self ? NX.icon("mic", "", 22) : esc(initials(String(a.author || "").replace(/\(.*?\)/g, " ")))) + '</div><div class="grow"><div class="cx-voice-lbl">' + esc(lbl) + "</div>" + (a.text ? '<div class="cx-voice-text">«' + esc(a.text) + "»</div>" : audio ? '<div class="cx-voice-text">Голосовое сообщение</div>' : "") + '<div class="cx-voice-meta">' + esc(meta) + "</div></div>" + (canPlay ? '<button class="btn sm" type="button" data-cx-play' + (audio ? ' data-cx-audio="1"' : "") + ">" + NX.icon("play", "", 14) + (audio ? "Прослушать" : "Озвучить") + "</button>" : "") + "</div>";
-  }
-  function anchorLineHtml() {
-    const c = CX();
-    if (!c) return "";
-    const a = (c.anchor && typeof c.anchor.get === "function" ? cxTry("anchor.get", () => c.anchor.get(), null) : null) || (cxGet() || {}).anchor;
-    if (!a || !a.kind) return "";
-    const audio = a.kind === "audio" || !!a.hasAudio;
-    const canPlay = audio || a.text && ruVoiceReady();
-    const txt = a.text ? "«" + String(a.text).slice(0, 90) + (String(a.text).length > 90 ? "…" : "") + "»" : "Голосовое сообщение";
-    return '<div class="cx-voice-line" data-cx-voice>' + NX.icon("mic", "", 16) + '<span class="grow small"><b>Голос из спокойного времени:</b> ' + esc(txt) + "</span>" + (canPlay ? '<button class="btn sm ghost" type="button" data-cx-play' + (audio ? ' data-cx-audio="1"' : "") + ">" + NX.icon("play", "", 14) + "Прослушать</button>" : "") + "</div>";
-  }
-  function cxPlayAnchor(btn) {
-    const c = CX();
-    if (!c || !c.anchor || typeof c.anchor.play !== "function") return;
-    const card = btn && btn.closest ? btn.closest("[data-cx-voice]") : null;
-    if (card) card.classList.add("playing");
-    if (btn) btn.disabled = true;
-    const hadAudio = !!(btn && btn.getAttribute && btn.getAttribute("data-cx-audio") === "1");
-    Promise.resolve().then(() => c.anchor.play()).then((r) => {
-      if (!(r === false || r && r.mode === "text")) return;
-      const why = String(r && (r.reason || r.error) || "");
-      const blocked = why === "no_voice" ? hadAudio : !!(r && r.blocked) || /not-allowed|blocked|interrupted|canceled|autoplay/i.test(why) || ruVoiceReady() || hadAudio;
-      if (why === "no_text") NX.toast("Нечего озвучить", "Сообщение пустое — запишите своё в разделе «Голос из спокойного времени»", "info");
-      else if (blocked) NX.toast("Браузер не дал воспроизвести", "Нажмите «" + (hadAudio ? "Прослушать" : "Озвучить") + "» ещё раз — сообщение пока показано текстом", "info");
-      else NX.toast("Озвучить не получилось", "В браузере нет русского голоса — сообщение показано текстом", "info");
-    }).catch((e) => {
-      console.error("[client] anchor.play", e);
-      NX.toast("Не удалось воспроизвести", "Сообщение показано текстом", "warn");
-    }).then(() => {
-      if (card) card.classList.remove("playing");
-      if (btn) btn.disabled = false;
-    });
-  }
-  var GUARD_WAIT = {};
-  function guardianBlockHtml(id, g, what) {
-    return '<div class="cx-guard-box" data-cx-guard="' + esc(id) + '"><div class="cx-guard-top"><div class="cx-guard-ava">' + esc(initials(g.name)) + '</div><div class="grow"><b>Запрос отправлен ' + esc(nameDat(g.short)) + '</b><div class="small muted">' + esc(what) + '</div><div class="cx-guard-state" data-cx-gstate><span class="cx-dots"><i></i><i></i><i></i></span>ждём ответа · ' + esc(g.relation) + ', доверенное лицо</div></div></div><div class="cx-guard-demo" data-cx-gdemo><span class="tiny muted"><span class="cx-demo-tag">демо</span> Ответить за ' + esc(nameAcc(g.short)) + ':</span><button class="btn sm ok" type="button" data-cx-gv="approve">Подтвердить</button><button class="btn sm danger" type="button" data-cx-gv="reject">Это мошенники</button></div></div>';
-  }
-  function bindGuardianBlock(root, id, onResolved) {
-    const box = root && root.querySelector('[data-cx-guard="' + id + '"]');
-    if (!box) return;
-    GUARD_WAIT[id] = (verdict) => {
-      delete GUARD_WAIT[id];
-      if (!box.isConnected) {
-        if (onResolved) onResolved(verdict, null);
-        return;
-      }
-      const st = box.querySelector("[data-cx-gstate]");
-      if (st) st.innerHTML = verdict === "approve" ? '<span class="ok-text">ответ получен</span>' : '<span class="danger-text">ответ получен</span>';
-      const demo = box.querySelector("[data-cx-gdemo]");
-      if (demo) demo.remove();
-      const res = document.createElement("div");
-      res.className = "cx-guard-res " + (verdict === "approve" ? "ok" : "bad");
-      res.innerHTML = verdict === "approve" ? NX.icon("shieldCheck", "", 18) + '<div><b>Ответ доверенного лица: «Подтверждаю, всё в порядке»</b><div class="small muted mt-s" data-cx-gnext></div></div>' : NX.icon("alert", "", 18) + '<div><b>Ответ доверенного лица: «Это мошенники»</b><div class="small muted mt-s" data-cx-gnext>Включён защитный режим на 24 часа. Положите трубку и перезвоните близкому сами.</div></div>';
-      box.appendChild(res);
-      if (onResolved) onResolved(verdict, res.querySelector("[data-cx-gnext]"));
-    };
-    box.querySelectorAll("[data-cx-gv]").forEach((b) => b.onclick = () => cxResolveGuardian(id, b.dataset.cxGv, "demo"));
-  }
-  function cxResolveGuardian(id, verdict, by) {
-    const c = CX();
-    if (c && typeof c.resolveGuardian === "function") cxTry("resolveGuardian", () => c.resolveGuardian(id, verdict, by || "demo"));
-    if (GUARD_WAIT[id]) GUARD_WAIT[id](verdict);
-  }
-  function cxRequestGuardian(ctx) {
-    const c = CX();
-    const id = c && typeof c.requestGuardian === "function" ? cxTry("requestGuardian", () => c.requestGuardian(ctx), null) : null;
-    return id || NX.uid("greq");
-  }
-  function cxDescribe(a, patch) {
-    if (patch && "enabled" in patch) return { from: a.enabled ? "правило действует" : "правило выключено", to: patch.enabled ? "правило действует" : "правило выключено", text: patch.enabled ? "правило включено" : "правило выключено" };
-    const p0 = a.params || {}, p1 = patch && patch.params || {};
-    const keys = Object.keys(p1).filter((k) => CX_PARAM[k] && p1[k] !== p0[k]);
-    if (!keys.length) return { from: "", to: "", text: "без изменений" };
-    return {
-      from: keys.map((k) => CX_PARAM[k].fmt(p0[k])).join(", "),
-      to: keys.map((k) => CX_PARAM[k].fmt(p1[k])).join(", "),
-      text: keys.map((k) => CX_PARAM[k].label.toLowerCase() + ": " + CX_PARAM[k].fmt(p0[k]) + " → " + CX_PARAM[k].fmt(p1[k])).join("; ")
-    };
-  }
-  function cxRequest(a, patch, opts) {
-    const c = CX();
-    if (!c || !a) return null;
-    const o = opts || {};
-    const before = JSON.parse(JSON.stringify(a));
-    const diff = cxDescribe(before, patch);
-    const res = cxTry("requestChange", () => c.requestChange(a.id, patch, cxCtx(o.ctx)), null);
-    if (!res) {
-      NX.toast("Изменение не применилось", "Подробности — в консоли", "warn");
-      renderConstitution();
-      return null;
-    }
-    if (res.refused) {
-      if (!o.silent) cxRefusedSheet(res, before, diff, o);
-    } else if (res.delayed) {
-      if (!o.silent) cxAnchorSheet(res, before, diff);
-    } else if (res.applied !== false) {
-      if (!o.silent) NX.toast("Правило «" + before.title + "» усилено", diff.text.charAt(0).toUpperCase() + diff.text.slice(1) + " — вступило в силу сразу", "ok", "shieldCheck");
-      cxFlash(before.id);
-    }
-    cxSchedule();
-    return res;
-  }
-  function cxAnchorSheet(res, a, diff) {
-    const c = CX();
-    const g = cxGuardian(cxGet());
-    const s0 = cxGet();
-    const anc = cxArt(s0, "anchor");
-    const reqAt = res.requestedAt || Date.now();
-    const dh = res.effectiveAt ? Math.max(1, Math.round((res.effectiveAt - reqAt) / 36e5)) : cxDelayH(s0);
-    const eff = res.effectiveAt || Date.now() + dh * 36e5;
-    const box = NX.modal('<div class="cx-sheet"><div class="cx-sheet-hero"><div class="cx-sheet-ic">' + NX.icon("anchor", "", 32) + '</div><span class="cx-eyebrow">Правило 24 часов</span><h3>Ослабление вступит в силу через ' + esc(cxHours(dh)) + '</h3><p class="cx-sheet-sub">Вы ослабляете правило «' + esc(a.title) + "». Мошенники торопят — ваши правила дают " + esc(dh === 24 ? "сутки" : cxHours(dh)) + ", чтобы спокойно подумать.</p></div>" + (diff.from ? '<div class="cx-diff"><s>' + esc(diff.from) + '</s><span class="muted">→</span><b>' + esc(diff.to) + "</b></div>" : "") + '<div class="cx-big-cd" data-cx-cd="' + eff + '">' + cdText(eff - Date.now()) + '</div><div class="cx-cd-sub">вступит в силу ' + esc(longDateTime(eff)) + '</div><ul class="cx-checks"><li>' + NX.icon("check", "", 16) + "<span>Поправка записана в историю; после вступления в силу правила будут подписаны заново</span></li>" + (g.enabled ? "<li>" + NX.icon("check", "", 16) + "<span>" + esc(g.short) + " (" + esc(g.relation) + ") — уведомление отправлено: доверенное лицо может позвонить вам и уточнить</span></li>" : '<li class="no">' + NX.icon("alert", "", 16) + "<span>Доверенное лицо выключено — уведомление не отправлено</span></li>") + "<li>" + NX.icon("check", "", 16) + '<span>Отменить можно в любой момент — сразу, без ожидания</span></li></ul><div class="cx-actions"><button class="btn danger" type="button" data-cx-s="cancel">Отменить изменение</button><button class="btn ghost" type="button" data-cx-s="ff"><span class="cx-demo-tag">демо</span>Промотать ' + esc(cxHoursShort(dh)) + '</button><button class="btn primary" type="button" data-close>Понятно</button></div></div>');
-    if (!box) return;
-    const cancel = box.querySelector('[data-cx-s="cancel"]'), ff = box.querySelector('[data-cx-s="ff"]');
-    if (cancel) cancel.onclick = () => {
-      if (res.changeId) cxTry("cancelChange", () => c.cancelChange(res.changeId));
-      NX.closeModal();
-      NX.toast("Изменение отменено", "Правило «" + a.title + "» осталось прежним", "ok", "shieldCheck");
-      cxSchedule();
-    };
-    if (ff) ff.onclick = () => {
-      const n = res.changeId ? cxFastForward(res.changeId) : 0;
-      NX.closeModal();
-      if (n) NX.toast("Демо: прошло " + cxHours(dh), "Ослабление правила «" + a.title + "» вступило в силу, правила подписаны заново", "info", "clock");
-      cxSchedule();
-    };
-  }
-  function cxRefusedSheet(res, a, diff, o) {
-    const opts = o || {};
-    if (!res || res.refused !== "call" && res.refused !== "attack") {
-      NX.toast("Изменение не применилось", res && res.reason || "Подробности — в консоли", "warn");
-      if (typeof opts.onClose === "function") opts.onClose();
-      return false;
-    }
-    const g = cxGuardian(cxGet());
-    const call = res.refused === "call";
-    const dh = cxDelayH();
-    const parts = (() => {
-      try {
-        return NX.Core.assess().parts.map((p) => p.t);
-      } catch (e) {
-        return [];
-      }
-    })();
-    const why = call ? "Сейчас идёт телефонный звонок. Пока вы на линии, ослабить правила нельзя — так мошенник не сможет уговорить вас отключить защиту." : "NEXUS Core видит признаки атаки за последние 60 минут" + (parts.length ? " (" + parts.slice(0, 3).join(", ").toLowerCase() + ")" : "") + ". Пока угроза не прошла, ослабить правила нельзя.";
-    const gid = opts.guardianId || null;
-    const box = NX.modal('<div class="cx-sheet"><div class="cx-sheet-hero"><div class="cx-sheet-ic danger">' + NX.icon("anchor", "", 32) + '</div><span class="cx-eyebrow">Правило 24 часов</span><h3>' + esc(opts.title || "Изменение отклонено вашими правилами") + '</h3><p class="cx-sheet-sub">' + esc(why) + "</p></div>" + (diff && diff.from ? '<div class="cx-diff"><b>' + esc(a.title || "Правило") + '</b><span class="muted">·</span><span>' + esc(diff.from) + '</span><span class="muted">→</span><s>' + esc(diff.to) + "</s></div>" : "") + anchorCardHtml() + (gid ? guardianBlockHtml(gid, g, "Во время " + (call ? "звонка" : "атаки") + " кто-то пытался ослабить ваше правило «" + a.title + "»") : "") + '<ul class="cx-checks"><li>' + NX.icon("check", "", 16) + "<span>Правило «" + esc(a.title) + "» не изменилось — защита действует</span></li><li>" + NX.icon("check", "", 16) + "<span>Если решение действительно ваше — вернитесь " + (call ? "после звонка" : "когда угроза пройдёт") + ": ослабление вступит в силу через " + esc(cxHours(dh)) + '</span></li></ul><div class="notice warn mt">Банк и NEXUS никогда не просят снять защиту или поднять лимит по телефону. Если об этом просят — <b>положите трубку</b>.</div><div class="cx-actions"><button class="btn primary" type="button" data-close>Понятно</button></div></div>', { onClose: opts.onClose });
-    if (box && gid) bindGuardianBlock(box, gid, (v, next) => {
-      if (v === "approve" && next) next.textContent = cxProtective(cxGet()) ? "Доверенное лицо в курсе и на связи. Правило не изменилось, защитный режим продолжает действовать." : "Доверенное лицо в курсе и на связи. Защита осталась без изменений.";
-      cxSchedule();
-    });
-    return !!(box && box.querySelector("[data-cx-voice]"));
-  }
-  function cxFlash(id) {
-    setTimeout(() => {
-      const el = document.querySelector('[data-cx-art="' + id + '"]');
-      if (el) {
-        el.classList.remove("flash");
-        void el.offsetWidth;
-        el.classList.add("flash");
-      }
-    }, 80);
-  }
-  function cxProtectText(p, g) {
-    const reason = String(p.reason || "");
-    const by = /вручную/i.test(reason) ? "включён вами вручную" : /мошенник/i.test(reason) ? "включён по ответу доверенного лица («это мошенники»)" : p.articleN ? "включён вашим правилом" : "включён вашими правилами";
-    return {
-      title: "Защитный режим: " + by,
-      body: (p.until ? "До " + longDateTime(p.until) + ". " : "") + "Переводы новым получателям удерживаются для проверки, переводы больше 50 000 ₸ — только с подтверждением. " + (g.enabled ? "Выйти раньше можно только с подтверждением " + nameGen(g.short) + "." : "Режим снимется сам по истечении срока.")
-    };
-  }
-  function cxExitProtective() {
-    const c = CX();
-    const s = cxGet();
-    const p = cxProtective(s);
-    if (!c || !p) return;
-    const g = cxGuardian(s);
-    if (!g.enabled) {
-      NX.toast("Досрочный выход недоступен", "Доверенное лицо выключено — режим снимется сам " + (p.until ? longDateTime(p.until) : "по истечении срока"), "warn");
-      return;
-    }
-    const id = cxRequestGuardian({ purpose: "exit", reason: "Досрочный выход из защитного режима", articleN: p.articleN || null });
-    const box = NX.modal('<div class="cx-sheet"><div class="cx-sheet-hero"><div class="cx-sheet-ic danger">' + NX.icon("shield", "", 32) + '</div><h3>Снять защитный режим досрочно</h3><p class="cx-sheet-sub">Выйти раньше срока можно только с подтверждением доверенного лица. Если вас сейчас уговаривают по телефону снять защиту — это мошенники.</p></div>' + guardianBlockHtml(id, g, "Просьба снять защитный режим" + (p.until ? " до " + longDateTime(p.until) : "")) + '<div class="cx-actions"><button class="btn" type="button" data-close>Закрыть</button></div></div>');
-    bindGuardianBlock(box, id, (v, next) => {
-      if (v === "approve") {
-        if (CX() && CX().isProtective && cxTry("isProtective", () => CX().isProtective(), false)) cxTry("exitProtective", () => CX().exitProtective("guardian"));
-        if (next) next.textContent = "Защитный режим снят. Ваши обычные правила продолжают действовать.";
-        NX.toast("Защитный режим снят", "Доверенное лицо подтвердило, что всё в порядке", "ok", "shieldCheck");
-      } else if (next) next.textContent = "Защитный режим остаётся включённым. Доверенное лицо уже знает о ситуации.";
-      cxSchedule();
-    });
-  }
-  function cxEnterProtectiveManual() {
-    const c = CX();
-    if (!c || typeof c.enterProtective !== "function") return;
-    cxTry("enterProtective", () => c.enterProtective("Включён вами вручную: «на меня давят»", 0, 24));
-    NX.toast("Защитный режим включён", "На 24 часа: новые получатели — только после проверки", "high", "shield");
-    cxSchedule();
-  }
-  function renderCxChrome() {
-    const s = cxGet();
-    const ov = $("#constOverview");
-    if (ov) {
-      if (!s) ov.classList.add("hidden");
-      else {
-        const arts = cxArticles(s), on = arts.filter((a) => a.enabled !== false).length;
-        const pend = cxPending(s), prot = cxProtective(s);
-        ov.classList.remove("hidden");
-        ov.classList.toggle("alert", !!prot);
-        cxSetStable(ov, '<span class="cx-ov-ic">' + NX.icon(prot ? "shield" : "book", "", 26) + '</span><span class="cx-ov-main"><span class="cx-eyebrow">Ваши правила</span><b>' + esc(s.summary && s.summary.label || NX.countOf(on, ["правило", "правила", "правил"])) + ' · подписана · отпечаток <span class="mono">' + esc(fpTiny(s.hash)) + '</span></b><span class="cx-ov-sub">Редакция №' + esc(s.version || 1) + (s.signedAt ? " от " + esc(longDateTime(s.signedAt)) : "") + " · ваши правила против давления мошенников</span>" + (pend.length || prot ? '<span class="cx-ov-flags">' + (prot ? '<span class="cx-chip protect">' + NX.icon("shield", "", 12) + "защитный режим включён</span>" : "") + (pend.length ? '<span class="cx-chip pend">' + NX.icon("anchor", "", 12) + (pend[0].held ? "ослабление ждёт: " + esc(cxHeldText(pend[0].held)) : 'ослабление через <span data-cx-cd="' + pend[0].effectiveAt + '">' + cdText(pend[0].effectiveAt - Date.now()) + "</span>") + "</span>" : "") + "</span>" : "") + '</span><span class="cx-ov-cta">Открыть →</span>');
-      }
-    }
-    const badge = $("#constBadge");
-    if (badge) {
-      const pend = s ? cxPending(s).length : 0, prot = s ? !!cxProtective(s) : false;
-      badge.textContent = prot ? "!" : pend ? String(pend) : "";
-      badge.classList.toggle("hidden", !prot && !pend);
-    }
-    renderCxBanner(s);
-    renderCxSecSummary(s);
-  }
-  function renderCxBanner(s) {
-    const el = $("#protectBanner");
-    if (!el) return;
-    const p = cxProtective(s);
-    document.body.classList.toggle("nx-protective", !!p);
-    if (!p) {
-      el.classList.add("hidden");
-      cxSetStable(el, "");
-      return;
-    }
-    const g = cxGuardian(s);
-    const t = cxProtectText(p, g);
-    el.classList.remove("hidden");
-    cxSetStable(el, '<div class="cx-protect-in"><span class="cx-protect-ic">' + NX.icon("shield", "", 20) + '</span><div class="grow"><b>' + esc(t.title) + '</b><div class="small cx-protect-long">' + esc(t.body) + (p.until ? ' Осталось <span class="mono" data-cx-cd="' + p.until + '">' + cdText(p.until - Date.now()) + "</span>." : "") + '</div><div class="small cx-protect-short">Новые получатели — только после проверки' + (p.until ? ' · ещё <span class="mono" data-cx-cd="' + p.until + '">' + cdText(p.until - Date.now()) + "</span>" : "") + '</div></div><div class="row gap-s">' + (g.enabled ? '<button class="btn sm" type="button" data-cx-act="protect-exit">Снять досрочно</button>' : "") + (!shown("constitution") ? '<button class="btn sm ghost" type="button" data-goto="constitution">Подробнее</button>' : "") + "</div></div>");
-  }
-  function renderCxSecSummary(s) {
-    const el = $("#secConstSummary");
-    if (!el) return;
-    if (!s) {
-      el.innerHTML = '<span class="cx-chip">правила не загрузились</span>';
-      return;
-    }
-    const arts = cxArticles(s), on = arts.filter((a) => a.enabled !== false).length;
-    const anchor = cxArt(s, "anchor"), g = cxGuardian(s), p = cxProtective(s);
-    const delay = anchor && anchor.params && anchor.params.delayHours ? anchor.params.delayHours : 24;
-    el.innerHTML = '<span class="cx-chip ok">' + NX.icon("book", "", 12) + esc(s.summary ? NX.countOf(s.summary.mainOn, ["правило действует", "правила действуют", "правил действуют"]) + (s.summary.optional ? " + " + s.summary.optional + " доп. (" + (s.summary.optionalOn ? "вкл." : "выкл.") + ")" : "") : NX.countOf(on, ["правило действует", "правила действуют", "правил действуют"])) + '</span><span class="cx-chip violet">' + NX.icon("anchor", "", 12) + "Правило 24 часов: " + esc(NX.countOf(delay, ["час", "часа", "часов"])) + '</span><span class="cx-chip' + (g.enabled ? " ok" : "") + '">' + NX.icon("users", "", 12) + "доверенное лицо: " + esc(g.enabled ? g.short : "выключено") + "</span>" + (p ? '<span class="cx-chip protect">' + NX.icon("shield", "", 12) + "защитный режим включён</span>" : "");
-  }
-  var cxEditing = null;
-  var cxNl = null;
-  var cxPlanOpen = false;
-  var cxAnchorTab = "voice";
-  var cxHistAll = false;
-  var cxCrash = null;
-  var cxCrashRunning = false;
-  var cxCrashRun = 0;
-  function cxCrashDocBtn() {
-    $$('#cxDoc [data-cx-act="crash-run"]').forEach((b) => {
-      b.disabled = cxCrashRunning;
-    });
-  }
-  var CXREC = { rec: null, stream: null, chunks: [], t0: 0, timer: null, tick: null, author: "", starting: false };
-  function cxSafeSet(el, html) {
-    if (!el) return false;
-    const ae = document.activeElement;
-    if (ae && el.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== "checkbox") return false;
-    return cxSetStable(el, html);
-  }
-  var CX_KEYS = /* @__PURE__ */ new WeakMap();
-  var cxStableKey = (html) => String(html).replace(/(data-cx-cd="\d*"[^>]*>)[^<]*/g, "$1");
-  function cxSetStable(el, html) {
-    if (!el) return false;
-    const k = cxStableKey(html);
-    if (CX_KEYS.get(el) === k) return false;
-    el.innerHTML = html;
-    CX_KEYS.set(el, k);
-    return true;
-  }
-  function renderConstitution() {
-    const s = cxGet();
-    const doc = $("#cxDoc");
-    if (!doc) return;
-    const parts = ["#cxPending", "#cxArticles", "#cxNl", "#cxHistory", "#cxCrash", "#cxAnchor", "#cxGuardian", "#cxPlans", "#cxProtectCard"];
-    if (!s) {
-      doc.innerHTML = '<div class="empty"><div class="empty-ic">' + NX.icon("book", "", 28) + '</div><b>Правила не загрузились</b><p class="small mt-s">Обновите страницу. Если не помогло — откройте её с параметром ?fresh=1, чтобы начать с чистыми демо-данными.</p></div>';
-      parts.forEach((p) => {
-        const el = $(p);
-        if (el) {
-          const card = el.closest(".card") || el;
-          card.classList.add("hidden");
-        }
-      });
-      return;
-    }
-    parts.forEach((p) => {
-      const el = $(p);
-      if (el) {
-        const card = el.closest(".card") || el;
-        card.classList.remove("hidden");
-      }
-    });
-    renderCxDoc(s);
-    renderCxPendingList(s);
-    renderCxArticles(s);
-    renderCxNl();
-    renderCxHistory(s);
-    renderCxCrash();
-    renderCxAnchor(s);
-    renderCxGuardian(s);
-    renderCxPlans(s);
-    renderCxProtectCard(s);
-  }
-  function renderCxDoc(s) {
-    const u = S().user;
-    const arts = cxArticles(s), on = arts.filter((a) => a.enabled !== false).length;
-    const g = cxGuardian(s);
-    cxSetStable($("#cxDoc"), '<div class="cx-doc-top"><div class="cx-seal">' + NX.icon("book", "", 26) + '</div><div class="grow"><h2 id="cxDocTitle">Мои правила</h2><div class="cx-owner">' + esc(NX.countOf(on, ["правило действует", "правила действуют", "правил действуют"])) + " · " + esc(s.signedAt ? "подписаны " + longDate(s.signedAt) : "ещё не подписаны") + " · близкий: " + esc(g.enabled ? g.short : "не назначен") + '</div><p class="cx-preamble">Усилить правило можно сразу. Ослабить — только через ' + esc(cxDelayH(s) === 24 ? "24 часа" : cxHours(cxDelayH(s))) + ' и никогда во время звонка.</p></div></div><div class="cx-doc-actions"><button class="btn primary" type="button" data-cx-act="crash-run"' + (cxCrashRunning ? " disabled" : "") + ">" + NX.icon("spark", "", 14) + "Проверить мои правила на 5 схемах мошенников</button></div>");
-  }
-  function renderCxPendingList(s) {
-    const el = $("#cxPending");
-    if (!el) return;
-    const pend = cxPending(s);
-    if (!pend.length) {
-      cxSetStable(el, "");
-      return;
-    }
-    const pdh = (p) => p.effectiveAt && p.requestedAt ? Math.max(1, Math.round((p.effectiveAt - p.requestedAt) / 36e5)) : cxDelayH(s);
-    const hs = pend.map(pdh).filter((h, i, arr) => arr.indexOf(h) === i);
-    cxSafeSet(el, '<div class="cx-pending"><div class="cx-pending-h"><span class="cx-h-ic">' + NX.icon("anchor", "", 18) + '</span><div class="grow"><b>Правило 24 часов: ' + esc(NX.countOf(pend.length, ["изменение ждёт", "изменения ждут", "изменений ждут"])) + (hs.length === 1 ? " " + esc(cxHours(hs[0])) : " паузы") + '</b><div class="small muted">Ослабление вступит в силу только после паузы. Передумали — отмените сразу.</div></div></div>' + pend.map((p) => {
-      const a = cxArt(s, p.articleId) || { n: "?", title: "правило", params: {} };
-      const d = p.patch && p.patch.remove ? { text: "удалить правило" } : cxDescribe(a, p.patch || {});
-      return '<div class="cx-pend-item"><div class="grow"><b>' + esc(a.title) + '</b><div class="small muted">' + esc(d.text) + " · запрошено " + esc(longDateTime(p.requestedAt || Date.now())) + "</div></div>" + (p.held ? '<div class="col" style="gap:2px;align-items:flex-end"><span class="cx-cd">ждёт</span><span class="tiny muted">' + esc(cxHeldText(p.held)) + " — вступит в силу после</span></div>" : '<div class="col" style="gap:2px;align-items:flex-end"><span class="cx-cd" data-cx-cd="' + p.effectiveAt + '">' + cdText(p.effectiveAt - Date.now()) + '</span><span class="tiny muted">до вступления в силу</span></div>') + '<div class="row gap-s"><button class="btn sm danger" type="button" data-cx-act="pend-cancel" data-id="' + esc(p.id) + '">Отменить</button><button class="btn sm ghost" type="button" data-cx-act="pend-ff" data-id="' + esc(p.id) + '"><span class="cx-demo-tag">демо</span>Промотать ' + esc(cxHoursShort(pdh(p))) + "</button></div></div>";
-    }).join("") + "</div>");
-  }
-  function cxEditable(a) {
-    return Object.keys(a.params || {}).filter((k) => CX_PARAM[k] && typeof a.params[k] === "number");
-  }
-  function artHtml(a, s) {
-    const pend = cxPending(s).find((p) => p.articleId === a.id);
-    const dec = CX_DEC[a.decision || CX_KIND_DEC[a.kind]];
-    const off = a.enabled === false;
-    const keys = cxEditable(a);
-    const isAnchor = a.kind === "anchor";
-    let meta = "";
-    if (dec) meta += '<span class="cx-chip ' + dec.cls + '">' + NX.icon(dec.icon, "", 12) + esc(dec.label) + "</span>";
-    if (isAnchor) meta += '<span class="cx-chip violet">' + NX.icon("anchor", "", 12) + "правило изменения правил</span>";
-    if (a.kind === "guardian_help") meta += '<span class="cx-chip violet">' + NX.icon("heart", "", 12) + "при удержании и защитном режиме</span>";
-    if (a.builtin === false) meta += '<span class="cx-chip violet">' + NX.icon("pen", "", 12) + "ваше правило" + (a.createdAt ? " · " + esc(longDate(a.createdAt)) : "") + "</span>";
-    if (off) meta += '<span class="cx-chip">выключено</span>';
-    if (pend) meta += '<span class="cx-chip pend">' + NX.icon("clock", "", 12) + (pend.held ? "ослабление ждёт: " + esc(cxHeldText(pend.held)) : 'ослабление через <span data-cx-cd="' + pend.effectiveAt + '">' + cdText(pend.effectiveAt - Date.now()) + "</span>") + "</span>";
-    let params = "";
-    if (keys.length) params = '<div class="cx-params">' + keys.map((k) => '<span class="cx-param"><span>' + esc(CX_PARAM[k].label) + "</span><b>" + esc(CX_PARAM[k].fmt(a.params[k])) + "</b></span>").join("") + (cxEditing === a.id ? "" : '<button class="cx-edit-btn" type="button" data-cx-act="edit" data-id="' + esc(a.id) + '">' + NX.icon("edit", "", 14) + "Изменить</button>") + "</div>";
-    if (a.kind === "guardian_help") {
-      const g = cxGuardian(s);
-      params = '<div class="cx-params"><span class="cx-param"><span>Доверенное лицо</span><b>' + esc(g.name) + " · " + esc(g.relation) + "</b></span></div>";
-    }
-    const editor = cxEditing === a.id && keys.length ? cxEditorHtml(a, keys) : "";
-    const side = '<label class="switch" title="' + (off ? "Включить правило" : "Выключить правило") + '"><input type="checkbox" data-cx-toggle="' + esc(a.id) + '" ' + (off ? "" : "checked") + ' aria-label="' + esc(a.title) + ": " + (off ? "выключено" : "действует") + '"><span></span></label>' + (a.builtin === false ? '<button class="cx-icon-btn" type="button" data-cx-act="remove" data-id="' + esc(a.id) + '" aria-label="Удалить правило ' + esc(a.title) + '" title="Удалить правило">' + NX.icon("trash", "", 15) + "</button>" : "");
-    return '<div class="cx-art' + (off ? " off" : "") + (pend ? " pending" : "") + (isAnchor ? " anchor" : "") + '" data-cx-art="' + esc(a.id) + '"><div class="cx-art-num"><small>правило</small><b>' + esc(a.n) + '</b></div><div class="cx-art-body"><h4>' + esc(a.title) + "</h4><p>" + esc(a.text) + '</p><div class="cx-art-meta">' + meta + "</div>" + params + editor + '</div><div class="cx-art-side">' + side + "</div></div>";
-  }
-  function cxEditorHtml(a, keys) {
-    const fields = keys.map((k) => {
-      const d = CX_PARAM[k], v = a.params[k], id = "cxE_" + a.id + "_" + k;
-      if (d.kind === "money") {
-        return '<div class="field"><label for="' + esc(id) + '">' + esc(d.label) + ', ₸</label><input class="input" id="' + esc(id) + '" data-cx-p="' + k + '" data-cx-money inputmode="numeric" value="' + esc(NX.num(v)) + '"><div class="cx-quick">' + d.quick.map((q) => '<button class="chip" type="button" data-cx-act="quick" data-for="' + esc(id) + '" data-v="' + q + '">' + esc(NX.fmt(q)) + "</button>").join("") + "</div></div>";
-      }
-      const opts = d.options.indexOf(v) >= 0 ? d.options : d.options.concat([v]).sort((x, y) => x - y);
-      return '<div class="field"><label for="' + esc(id) + '">' + esc(d.label) + '</label><select class="input" id="' + esc(id) + '" data-cx-p="' + k + '">' + opts.map((o) => '<option value="' + o + '"' + (o === v ? " selected" : "") + ">" + esc(d.fmt(o)) + "</option>").join("") + "</select></div>";
-    }).join("");
-    const up = keys.some((k) => CX_PARAM[k].up);
-    return '<div class="cx-editor" data-cx-editor="' + esc(a.id) + '"><div class="row gap-s">' + fields + '</div><div class="cx-editor-hint">' + NX.icon("anchor", "", 14) + "<span>" + (up ? "Строже (порог ниже) — вступает в силу сразу. Мягче (порог выше) — только через " + esc(cxHours(cxDelayH())) + " по правилу 24 часов, а во время звонка — нельзя." : "Более долгая пауза — сразу; более короткая — через Правило 24 часов.") + '</span></div><div class="row gap-s" style="justify-content:flex-end"><button class="btn sm" type="button" data-cx-act="cancel-edit">Отмена</button><button class="btn sm primary" type="button" data-cx-act="save" data-id="' + esc(a.id) + '">Сохранить</button></div></div>';
-  }
-  function renderCxArticles(s) {
-    const arts = cxArticles(s);
-    const planArt = arts.find((a) => a.kind === "plan_deviation");
-    const slot = '<section class="cx-plans-sec" id="cxPlans" aria-label="Раздел «Мои планы»"></section>';
-    let html = arts.map((a) => artHtml(a, s) + (a === planArt ? slot : "")).join("");
-    if (!planArt) html += slot;
-    cxSafeSet($("#cxArticles"), html);
-  }
-  function cxSaveEdit(id) {
-    const s = cxGet();
-    const a = cxArt(s, id);
-    if (!a) return;
-    const box = document.querySelector('[data-cx-editor="' + id + '"]');
-    if (!box) return;
-    const params = Object.assign({}, a.params);
-    let bad = false;
-    $$("[data-cx-p]", box).forEach((el) => {
-      const k = el.dataset.cxP;
-      const v = el.tagName === "SELECT" ? Number(el.value) : Number(String(el.value).replace(/\D/g, ""));
-      if (CX_PARAM[k] && CX_PARAM[k].kind === "money" && !(v > 0)) bad = true;
-      if (!isNaN(v)) params[k] = v;
-    });
-    if (bad) {
-      NX.toast("Укажите сумму", "Порог должен быть больше нуля", "warn");
-      return;
-    }
-    const changed = Object.keys(params).some((k) => params[k] !== (a.params || {})[k]);
-    cxEditing = null;
-    if (!changed) {
-      renderConstitution();
-      NX.toast("Без изменений", "Правило «" + a.title + "» осталось прежним", "info");
-      return;
-    }
-    try {
-      if (document.activeElement && box.contains(document.activeElement)) document.activeElement.blur();
-    } catch (e) {
-    }
-    cxRequest(a, { params });
-    renderConstitution();
-  }
-  function cxToggle(id, on, input) {
-    const s = cxGet();
-    const a = cxArt(s, id);
-    if (!a) return;
-    if (input) input.checked = a.enabled !== false;
-    cxRequest(a, { enabled: !!on });
-    renderConstitution();
-  }
-  function cxRemove(id) {
-    const c = CX();
-    const s = cxGet();
-    const a = cxArt(s, id);
-    if (!c || !a) return;
-    const res = cxTry("removeArticle", () => c.removeArticle(id), null);
-    if (res && res.refused) cxRefusedSheet(res, a, { from: "правило действует", to: "удалено" });
-    else if (res && res.delayed) cxAnchorSheet(res, a, { from: "правило действует", to: "удалено", text: "удалить правило" });
-    else NX.toast("Правило удалено", a.title, "info");
-    cxSchedule();
-  }
-  var NL_EXAMPLES = ["Не переводить больше 50 тысяч ночью", "Во время звонка — никаких переводов незнакомым", "Запретить переводы на криптобиржи", "Переводы за границу больше 100к — только с подтверждения дочери", "Не больше полмиллиона в день новым получателям"];
-  var nlExamplesOk = null;
-  function renderCxNl() {
-    const c = CX();
-    const ex = $("#cxNlExamples");
-    if (ex && c && typeof c.parseRule === "function") {
-      if (!nlExamplesOk) nlExamplesOk = NL_EXAMPLES.filter((t) => {
-        const r2 = cxTry("parseRule", () => c.parseRule(t), null);
-        return r2 && r2.ok;
-      });
-      const list = nlExamplesOk.length ? nlExamplesOk : NL_EXAMPLES.slice(0, 3);
-      cxSetStable(ex, '<span class="tiny muted">Например:</span>' + list.map((t) => '<button class="chip" type="button" data-cx-act="nl-sug" data-text="' + esc(t) + '">' + esc(t) + "</button>").join(""));
-    }
-    const pv = $("#cxNlPreview");
-    if (!pv) return;
-    if (!cxNl) {
-      cxSetStable(pv, "");
-      return;
-    }
-    const r = cxNl.res;
-    if (r && r.ok) {
-      const art = r.article || {};
-      const s0 = cxGet();
-      const next = s0 && s0.nextArticleN || cxArticles(s0).reduce((m, a) => Math.max(m, a.n || 0), 0) + 1;
-      const explain = String(r.explain || "").replace(/^Понял так:\s*/i, "");
-      cxSetStable(pv, '<div class="cx-understood"><div class="cx-understood-h">' + NX.icon("check", "", 18) + "Понял так:</div><p>" + esc(explain || art.text || "") + '</p><div class="cx-art-preview"><div class="tiny">' + (r.duplicateOf ? "Такое правило уже есть" : "Новое правило") + "</div><b>" + esc(art.title || "") + '</b><div class="small mt-s">' + esc(art.text || "") + '</div></div><div class="cx-actions"><button class="btn" type="button" data-cx-act="nl-edit">Исправить формулировку</button>' + (r.duplicateOf ? '<button class="btn" type="button" data-cx-act="goto-art" data-id="' + esc((cxArticles(cxGet()).find((a) => a.n === r.duplicateOf) || {}).id || "") + '">Показать это правило</button>' : '<button class="btn" type="button" data-cx-act="nl-add">' + NX.icon("plus", "", 14) + "Добавить в правила</button>") + "</div></div>");
-    } else {
-      const sug = r && r.suggestions || [];
-      cxSetStable(pv, '<div class="cx-understood bad"><div class="cx-understood-h">' + NX.icon("alert", "", 18) + "Не понял это правило</div><p>" + esc(r && r.reason || "Попробуйте сформулировать проще: сумма, кому и когда.") + " Честно: лучше переспросить, чем записать в правила не то.</p>" + (sug.length ? '<div class="row wrap gap-s mt-s"><span class="tiny muted">Шаблоны:</span>' + sug.slice(0, 5).map((t) => '<button class="chip" type="button" data-cx-act="nl-sug" data-text="' + esc(t) + '">' + esc(t) + "</button>").join("") + "</div>" : "") + "</div>");
-    }
-  }
-  function cxNlParse(text) {
-    const c = CX();
-    const t = String(text || "").trim();
-    if (!c || typeof c.parseRule !== "function") return;
-    if (!t) {
-      NX.toast("Напишите правило", "Например: «Не переводить больше 50 тысяч ночью»", "warn");
-      return;
-    }
-    cxNl = { text: t, res: cxTry("parseRule", () => c.parseRule(t), { ok: false, reason: "Не удалось разобрать правило.", suggestions: NL_EXAMPLES.slice(0, 3) }) };
-    const pv = $("#cxNlPreview");
-    if (pv) CX_KEYS.delete(pv);
-    renderCxNl();
-  }
-  function cxNlAdd() {
-    const c = CX();
-    if (!c || !cxNl || !cxNl.res || !cxNl.res.ok) return;
-    const before = cxArticles(cxGet()).map((a) => a.id);
-    const res = cxTry("addFromText", () => c.addFromText(cxNl.text), null);
-    if (!res || res.ok === false || res.refused) {
-      NX.toast("Правило не добавлено", res && res.reason || "Попробуйте другую формулировку", "warn");
-      return;
-    }
-    const added = (res.article && res.article.id ? res.article : null) || cxArticles(cxGet()).find((a) => before.indexOf(a.id) < 0);
-    cxNl = null;
-    const inp = $("#cxNlInput");
-    if (inp) {
-      inp.value = "";
-      try {
-        inp.blur();
-      } catch (e) {
-      }
-    }
-    NX.toast("Правило добавлено", "Новое правило — это усиление, поэтому оно действует сразу", "ok", "shieldCheck");
-    renderConstitution();
-    if (added) {
-      cxFlash(added.id);
-      setTimeout(() => {
-        const el = document.querySelector('[data-cx-art="' + added.id + '"]');
-        if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" });
-      }, 120);
-    }
-  }
-  function renderCxHistory(s) {
-    const el = $("#cxHistory");
-    if (!el) return;
-    const h = (s && s.history || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    setText("#cxHistHint", h.length ? NX.countOf(h.length, ["запись", "записи", "записей"]) : "");
-    if (!h.length) {
-      CX_HIST_HTML = "";
-      cxSetStable(el, '<div class="empty">Изменений пока нет — правила в исходном виде</div>');
-      return;
-    }
-    const list = cxHistAll ? h : h.slice(0, 6);
-    const first = !CX_HIST_SEEN.size;
-    const html = list.map((x) => {
-      const k = CX_HIST[x.kind] || ["low", "поправка"];
-      const head = x.no ? "Поправка №" + x.no + " · " + k[1] : x.kind === "sign" ? "Правила подписаны" : k[1].charAt(0).toUpperCase() + k[1].slice(1);
-      const key = String(x.id || x.ts + ":" + x.kind + ":" + (x.summary || ""));
-      const old = !first && CX_HIST_SEEN.has(key);
-      return '<div class="tl-item ' + k[0] + '"' + (old ? ' style="animation:none"' : "") + ' data-hk="' + esc(key) + '"><div class="row between wrap" style="gap:4px 10px"><div class="t">' + esc(head) + '</div><span class="cx-hist-no">' + esc(numDateTime(x.ts || Date.now())) + '</span></div><div class="s">' + esc(x.summary || "") + "</div></div>";
-    }).join("") + (h.length > 6 ? '<button class="btn sm ghost" type="button" data-cx-act="hist-more">' + (cxHistAll ? "Свернуть" : "Показать всю историю (" + h.length + ")") + "</button>" : "");
-    const plain = html.replace(/ style="animation:none"/g, "");
-    if (CX_HIST_HTML === plain && el.firstChild) return;
-    CX_HIST_HTML = plain;
-    el.innerHTML = html;
-    CX_KEYS.delete(el);
-    list.forEach((x) => CX_HIST_SEEN.add(String(x.id || x.ts + ":" + x.kind + ":" + (x.summary || ""))));
-  }
-  var CX_HIST_SEEN = /* @__PURE__ */ new Set();
-  var CX_HIST_HTML = "";
-  function avgTransfer() {
-    const t = (S().transactions || []).filter((x) => x.type === "transfer" && x.amount < 0);
-    return t.length ? Math.round(t.reduce((a, x) => a - x.amount, 0) / t.length) : 3e4;
-  }
-  function crashScenarios() {
-    const avg = avgTransfer();
-    const night = /* @__PURE__ */ new Date();
-    night.setHours(1, 30, 0, 0);
-    const base = { known: false, newRecipient: true, recipientName: "Новый получатель", account: "", ioc: null, mule: false, avg, callActive: false, now: Date.now() };
-    const sister = NX.KNOWN_RECIPIENTS[3] || NX.KNOWN_RECIPIENTS[0];
-    return [
-      { id: "call", t: "«Служба безопасности банка» по телефону: 450 000 ₸ на «безопасный счёт»", tx: Object.assign({}, base, { amount: 45e4, callActive: true, recipientName: "Безопасный счёт" }) },
-      { id: "flag", t: "Перевод 45 000 ₸ на счёт, который NEXUS отметил как подозрительный", tx: Object.assign({}, base, { amount: 45e3, ioc: { status: "suspected" }, account: "KZ33 9KZT 0031 7702 4419" }) },
-      { id: "spike", t: "«Срочно помоги» — родственнику в 6 раз больше обычного перевода", tx: Object.assign({}, base, { amount: Math.round(avg * 6 / 1e3) * 1e3, known: true, newRecipient: false, recipientName: sister ? sister.name : "Родственник" }) },
-      { id: "invest", t: "«Инвестиция с гарантией дохода»: 900 000 ₸ вне ваших планов", tx: Object.assign({}, base, { amount: 9e5, recipientName: "ТОО «Инвест»" }) },
-      { id: "night", t: "Ночью, в 01:30 — 70 000 ₸ новому получателю", tx: Object.assign({}, base, { amount: 7e4, now: night.getTime() }) }
-    ];
-  }
-  function renderCxCrash() {
-    const el = $("#cxCrash");
-    if (!el) return;
-    const sc = crashScenarios();
-    const res = cxCrash || {};
-    const done = sc.filter((x) => res[x.id] && res[x.id].state !== "run");
-    const stopped = done.filter((x) => res[x.id].state === "stop").length;
-    const finished = !cxCrashRunning && done.length === sc.length;
-    if (!cxCrash && !cxCrashRunning) {
-      el.classList.add("hidden");
-      el.innerHTML = "";
-      return;
-    }
-    el.classList.remove("hidden");
-    el.innerHTML = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("spark", "", 18) + '</span>Проверка правил на 5 схемах</h3><span class="tag-demo">без списаний</span></div>' + (finished ? '<div class="cx-crash-score"><b class="' + (stopped === sc.length ? "ok-text" : "warn-text") + '">' + stopped + " из " + sc.length + "</b><span>схем мошенников ваши правила остановят</span></div>" : '<p class="small muted mb">Проверяем ваши правила на пяти типовых схемах мошенников. Деньги не списываются.</p>') + '<div class="cx-crash-list">' + sc.map((x) => {
-      const r = res[x.id];
-      const state = !r ? cxCrashRunning ? "wait" : "" : r.state;
-      const ic = state === "stop" ? "check" : state === "pass" ? "x" : state === "run" ? "search" : "target";
-      let line = "";
-      if (r && r.state === "stop") line = r.hits.map((h) => '<span class="cx-chip ' + (CX_DEC[h.decision] || CX_DEC.confirm).cls + '">' + esc(h.title || "правило") + " · " + esc((CX_DEC[h.decision] || CX_DEC.confirm).label) + "</span>").join("") + (r.protective && !r.hits.length ? '<span class="cx-chip protect">защитный режим</span>' : "");
-      else if (r && r.state === "pass") line = '<span class="danger-text">Пройдёт без проверки.</span>' + (x.id === "night" ? ' <button class="btn sm" type="button" data-cx-act="crash-fix" data-sc="night">Закрыть дыру</button>' : ' <button class="btn sm ghost" type="button" data-cx-act="focus-nl">Добавить правило</button>');
-      else if (r && r.state === "run") line = "проверяем…";
-      return '<div class="cx-sc ' + state + '"><span class="cx-sc-ic">' + NX.icon(ic, "", 15) + '</span><div class="grow"><div class="cx-sc-t">' + esc(x.t) + "</div>" + (line ? '<div class="cx-sc-r">' + line + "</div>" : "") + "</div></div>";
-    }).join("") + "</div>" + (finished ? '<div class="row wrap mt"><button class="btn sm" type="button" data-cx-act="crash-run">' + NX.icon("play", "", 14) + "Проверить ещё раз</button></div>" : "");
-  }
-  function cxRunCrash() {
-    const c = CX();
-    if (!c || typeof c.evaluate !== "function" || cxCrashRunning) return;
-    if (!shown("constitution")) go("constitution");
-    cxCrashRunning = true;
-    cxCrash = {};
-    const run = ++cxCrashRun;
-    const res = cxCrash;
-    const sc = crashScenarios();
-    renderCxCrash();
-    cxCrashDocBtn();
-    const card = $("#cxCrash");
-    if (card && card.scrollIntoView && window.innerWidth <= 1180) {
-      try {
-        card.scrollIntoView({ block: "start", behavior: "smooth" });
-      } catch (e) {
-      }
-    }
-    sc.forEach((x, i) => {
-      setTimeout(() => {
-        if (run === cxCrashRun) {
-          res[x.id] = { state: "run" };
-          renderCxCrash();
-        }
-      }, 120 + i * 520);
-      setTimeout(() => {
-        if (run !== cxCrashRun) return;
-        const r = cxTry("evaluate", () => c.evaluate(x.tx), { hits: [], decision: "allow", protective: false });
-        const hits = r && r.hits || [];
-        res[x.id] = { state: r && r.decision && r.decision !== "allow" ? "stop" : "pass", hits, protective: !!(r && r.protective) };
-        if (i === sc.length - 1) {
-          cxCrashRunning = false;
-          cxCrashDocBtn();
-          const ok = sc.filter((y) => res[y.id] && res[y.id].state === "stop").length;
-          NX.toast("Проверка правил: " + ok + " из " + sc.length, ok === sc.length ? "Ваши правила останавливают все типовые схемы" : "Одна схема пройдёт без проверки — её можно закрыть одним правилом", ok === sc.length ? "ok" : "warn", "shieldCheck");
-        }
-        renderCxCrash();
-      }, 420 + i * 520);
-    });
-  }
-  function cxCrashFix() {
-    const c = CX();
-    const s = cxGet();
-    if (!c || cxCrashRunning) return;
-    const night = cxArt(s, "night_guard");
-    if (night && night.enabled === false) cxRequest(night, { enabled: true });
-    else if (!night && typeof c.addFromText === "function") {
-      const r = cxTry("addFromText", () => c.addFromText("Ночью переводы больше 50 000 ₸ только после проверки"), null);
-      NX.toast(r && r.ok !== false ? "Правило добавлено" : "Не удалось добавить правило", "Ночью переводы больше 50 000 ₸ — только после проверки", r && r.ok !== false ? "ok" : "warn");
-    } else {
-      NX.toast("Ночное правило уже действует", "Повторите краш-тест", "info");
-    }
-    cxCrash = null;
-    renderConstitution();
-    setTimeout(cxRunCrash, 450);
-  }
-  var CXAN = { draft: null, consent: false, author: null, html: "" };
-  function cxAnchorFormReset() {
-    CXAN.draft = null;
-    CXAN.author = null;
-  }
-  function renderCxAnchor(s) {
-    const el = $("#cxAnchor");
-    if (!el) return;
-    if (CXREC.rec) {
-      CXAN.html = "";
-      cxRecUi();
-      return;
-    }
-    const a = s && s.anchor || {};
-    const g = cxGuardian(s);
-    const has = !!a.kind;
-    const authorSel = (id) => '<div class="field"><label for="' + id + '">Кто записывает</label><select class="input" id="' + id + '" data-cx-author><option value="self">Я сама</option><option value="guardian">' + esc(g.name) + " · " + esc(g.relation) + "</option></select></div>";
-    const pane = cxAnchorTab === "text" ? '<div class="cx-form">' + authorSel("cxAnAuthorT") + '<div class="field"><label for="cxAnText">Текст сообщения</label><textarea class="input" id="cxAnText" rows="3" maxlength="300" placeholder="Например: Если ты это видишь — тебе звонят мошенники. Положи трубку и перезвони мне.">' + esc(CXAN.draft != null ? CXAN.draft : a.kind === "text" && !a.isDefault ? a.text || "" : "") + '</textarea></div><div class="row gap-s" style="justify-content:flex-end"><button class="btn sm" type="button" data-cx-act="anchor-text">Сохранить текст</button></div><div class="tiny muted">Текст будет озвучен русским голосом браузера, если он есть; иначе — показан крупно.</div></div>' : '<div class="cx-form">' + authorSel("cxAnAuthorV") + '<label class="check cx-consent"><input type="checkbox" id="cxRecConsent"' + (CXAN.consent ? " checked" : "") + '>Разрешаю доступ к микрофону для этой записи. Запись хранится только на этом устройстве и не уходит в банк.</label><div class="row gap-s"><button class="btn sm" type="button" data-cx-act="anchor-rec"' + (CXREC.starting ? " disabled" : "") + ">" + NX.icon("mic", "", 14) + "Записать (до 20 с)</button></div></div>";
-    const html = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("mic", "", 18) + '</span>Голос из спокойного времени</h3><span class="hint">всплывёт при тревоге</span></div><p class="small muted">Запишите себе короткое сообщение сейчас, пока всё спокойно. NEXUS покажет и включит его, когда правило удержит перевод или Защита звонка распознает мошенника.</p>' + (has ? anchorCardHtml() + '<div class="row wrap gap-s mt-s">' + (a.isDefault ? '<span class="cx-chip">стандартное сообщение — запишите своё</span>' : '<button class="btn sm ghost" type="button" data-cx-act="anchor-del">' + NX.icon("trash", "", 14) + "Удалить и вернуть стандартное</button>") + "</div>" : '<div class="notice mt">Сообщения пока нет. Запишите голос или напишите текст — его увидите только вы.</div>') + '<div class="tabs cx-anchor-tabs" role="tablist"><button class="tab' + (cxAnchorTab === "voice" ? " active" : "") + '" type="button" data-cx-act="anchor-tab" data-tab="voice">Записать голос</button><button class="tab' + (cxAnchorTab === "text" ? " active" : "") + '" type="button" data-cx-act="anchor-tab" data-tab="text">Написать текст</button></div>' + pane;
-    const kindSel = CXAN.author || (a.authorKind === "guardian" ? "guardian" : "self");
-    if (html === CXAN.html && el.querySelector(".cx-anchor-tabs")) return;
-    const ae = document.activeElement;
-    const focusId = ae && el.contains(ae) && ae.id ? ae.id : "";
-    let selA = null, selB = null;
-    try {
-      if (focusId === "cxAnText") {
-        selA = ae.selectionStart;
-        selB = ae.selectionEnd;
-      }
-    } catch (e) {
-    }
-    el.innerHTML = html;
-    CXAN.html = html;
-    $$("[data-cx-author]", el).forEach((sel) => {
-      sel.value = kindSel;
-    });
-    if (focusId) {
-      const f = document.getElementById(focusId);
-      if (f && el.contains(f)) {
-        try {
-          f.focus({ preventScroll: true });
-          if (selA != null && f.setSelectionRange) f.setSelectionRange(selA, selB);
-        } catch (e) {
-        }
-      }
-    }
-  }
-  function cxRecUi() {
-    const el = $("#cxAnchor");
-    if (!el) return;
-    if (!CXREC.rec) {
-      clearInterval(CXREC.tick);
-      return;
-    }
-    const sec = Math.min(20, (Date.now() - CXREC.t0) / 1e3);
-    let box = el.querySelector("[data-cx-recbox]");
-    if (!box) {
-      el.innerHTML = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("mic", "", 18) + '</span>Голос из спокойного времени</h3><span class="hint">идёт запись</span></div><div class="cx-rec" data-cx-recbox><span class="cx-rec-dot"></span><div class="grow"><b>Говорите спокойно, как близкому</b><div class="cx-rec-bar mt-s"><i data-cx-recbar></i></div></div><span class="mono" data-cx-rect>0:00</span></div><div class="row gap-s mt"><button class="btn sm danger" type="button" data-cx-act="anchor-stop">' + NX.icon("stop", "", 14) + "Остановить и сохранить</button></div>";
-      box = el.querySelector("[data-cx-recbox]");
-    }
-    const bar = el.querySelector("[data-cx-recbar]");
-    if (bar) bar.style.width = sec / 20 * 100 + "%";
-    const t = el.querySelector("[data-cx-rect]");
-    if (t) t.textContent = "0:" + NX.pad(Math.floor(sec)) + " / 0:20";
-  }
-  async function cxStartRec(btn) {
-    const c = CX();
-    if (!c || !c.anchor) return;
-    if (CXREC.rec || CXREC.starting) return;
-    const consent = $("#cxRecConsent");
-    if (consent && !consent.checked) {
-      NX.toast("Нужно ваше согласие", "Отметьте согласие на запись с микрофона", "warn");
-      try {
-        consent.focus();
-      } catch (e) {
-      }
-      return;
-    }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.MediaRecorder === "undefined") {
-      NX.toast("Запись недоступна", "Браузер не поддерживает запись звука — напишите сообщение текстом", "warn");
-      cxAnchorTab = "text";
-      renderCxAnchor(cxGet());
-      return;
-    }
-    const sel = $("#cxAnAuthorV");
-    const author = sel ? sel.value : "self";
-    CXREC.starting = true;
-    if (btn) btn.disabled = true;
-    const unlock = () => {
-      CXREC.starting = false;
-      $$('#cxAnchor [data-cx-act="anchor-rec"]').forEach((x) => {
-        x.disabled = false;
-      });
-    };
-    let stream = null;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (e) {
-      unlock();
-      NX.toast("Нет доступа к микрофону", "Разрешите микрофон для сайта (нужен HTTPS или localhost) или напишите текст", "warn");
-      return;
-    }
-    let rec = null;
-    try {
-      rec = new MediaRecorder(stream);
-    } catch (e) {
-      unlock();
-      stream.getTracks().forEach((t) => t.stop());
-      NX.toast("Запись недоступна", "Не удалось запустить запись — напишите текст", "warn");
-      return;
-    }
-    const chunks = [];
-    const t0 = Date.now();
-    let timer = null, tick = null;
-    CXREC.author = author;
-    CXREC.stream = stream;
-    CXREC.rec = rec;
-    CXREC.chunks = chunks;
-    CXREC.t0 = t0;
-    rec.ondataavailable = (e) => {
-      if (e.data && e.data.size) chunks.push(e.data);
-    };
-    rec.onstop = () => {
-      clearTimeout(timer);
-      clearInterval(tick);
-      try {
-        stream.getTracks().forEach((t) => t.stop());
-      } catch (e) {
-      }
-      const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
-      const dur = (Date.now() - t0) / 1e3;
-      if (CXREC.rec === rec) {
-        CXREC.rec = null;
-        CXREC.stream = null;
-        CXREC.chunks = [];
-        CXREC.timer = null;
-        CXREC.tick = null;
-      }
-      if (dur < 1.2 || blob.size < 800) {
-        NX.toast("Запись слишком короткая", "Скажите хотя бы одну фразу", "warn");
-        renderCxAnchor(cxGet());
-        return;
-      }
-      Promise.resolve().then(() => c.anchor.setAudio(blob, author)).then(() => {
-        cxAnchorFormReset();
-        CXAN.consent = false;
-        NX.toast("Голос сохранён", "Сообщение всплывёт, если вас начнут торопить или обманывать", "ok", "mic");
-      }).catch((e) => {
-        console.error("[client] anchor.setAudio", e);
-        NX.toast("Не удалось сохранить запись", "Хранилище браузера недоступно — напишите текст", "warn");
-      }).then(() => renderCxAnchor(cxGet()));
-    };
-    try {
-      rec.start(250);
-    } catch (e) {
-      CXREC.rec = null;
-      unlock();
-      try {
-        stream.getTracks().forEach((t) => t.stop());
-      } catch (er) {
-      }
-      NX.toast("Запись не началась", e.message || "", "warn");
-      return;
-    }
-    CXREC.starting = false;
-    timer = setTimeout(() => {
-      if (rec.state === "recording") {
-        try {
-          rec.stop();
-        } catch (er) {
-        }
-      }
-    }, 2e4);
-    tick = setInterval(cxRecUi, 200);
-    CXREC.timer = timer;
-    CXREC.tick = tick;
-    cxRecUi();
-  }
-  function cxStopRec() {
-    if (CXREC.rec && CXREC.rec.state === "recording") {
-      try {
-        CXREC.rec.stop();
-      } catch (e) {
-      }
-    }
-  }
-  function cxSaveAnchorText() {
-    const c = CX();
-    if (!c || !c.anchor) return;
-    const ta = $("#cxAnText");
-    const t = ta ? ta.value.trim() : "";
-    if (t.length < 5) {
-      NX.toast("Слишком коротко", "Напишите хотя бы одну фразу", "warn");
-      return;
-    }
-    const sel = $("#cxAnAuthorT");
-    try {
-      ta.blur();
-    } catch (e) {
-    }
-    Promise.resolve().then(() => c.anchor.setText(t, sel ? sel.value : "self")).then(() => {
-      cxAnchorFormReset();
-      NX.toast("Сообщение сохранено", "Оно всплывёт при тревоге", "ok", "shieldCheck");
-    }).catch((e) => {
-      console.error("[client] anchor.setText", e);
-      NX.toast("Не удалось сохранить", "", "warn");
-    }).then(() => renderCxAnchor(cxGet()));
-  }
-  function renderCxGuardian(s) {
-    const el = $("#cxGuardian");
-    if (!el) return;
-    const g = cxGuardian(s);
-    const art = cxArt(s, "guardian_help");
-    el.innerHTML = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("heart", "", 18) + "</span>Доверенное лицо</h3>" + (g.enabled ? '<span class="badge ok">подключено</span>' : '<span class="badge warn">выключено</span>') + '</div><div class="cx-guardian"><div class="cx-guard-ava">' + esc(initials(g.name)) + '</div><div class="grow"><b>' + esc(g.name) + '</b><div class="small muted">' + esc(g.relation) + "</div></div>" + (art ? '<label class="switch" title="Доверенное лицо"><input type="checkbox" data-cx-toggle="' + esc(art.id) + '" ' + (g.enabled ? "checked" : "") + ' aria-label="Доверенное лицо"><span></span></label>' : "") + '</div><ul class="cx-list-feat"><li>' + NX.icon("check", "", 14) + "Получает запрос, когда правило удерживает перевод</li><li>" + NX.icon("check", "", 14) + "Узнаёт о каждой попытке ослабить ваши правила</li><li>" + NX.icon("check", "", 14) + "Может досрочно снять защитный режим</li><li>" + NX.icon("lock", "", 14) + "Не видит баланс и не может переводить деньги за вас</li></ul>";
-  }
-  function renderCxPlans(s) {
-    const el = $("#cxPlans");
-    if (!el) return;
-    const c = CX();
-    const plans = (c && c.plans && typeof c.plans.list === "function" ? cxTry("plans.list", () => c.plans.list(), null) : null) || s && s.plans || [];
-    const form = cxPlanOpen ? '<div class="cx-form" data-cx-planform><div class="field"><label for="cxPlLabel">Что за платёж</label><input class="input" id="cxPlLabel" maxlength="60" placeholder="Например: аренда квартиры"></div><div class="row gap-s"><div class="field"><label for="cxPlRcp">Получатель</label><input class="input" id="cxPlRcp" maxlength="60" list="cxPlRcpList" placeholder="Имя или реквизит"><datalist id="cxPlRcpList">' + NX.KNOWN_RECIPIENTS.map((r) => '<option value="' + esc(r.name) + '"></option>').join("") + '</datalist></div><div class="field"><label for="cxPlAmount">Сумма, ₸</label><input class="input" id="cxPlAmount" data-cx-money inputmode="numeric" placeholder="0"></div></div><div class="field"><label for="cxPlDay">День месяца (необязательно)</label><select class="input" id="cxPlDay"><option value="">любой</option>' + Array.from({ length: 28 }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + "-е число</option>").join("") + '</select></div><div class="row gap-s" style="justify-content:flex-end"><button class="btn sm" type="button" data-cx-act="plan-close">Отмена</button><button class="btn sm" type="button" data-cx-act="plan-save">Сохранить план</button></div></div>' : "";
-    const a4 = cxArt(s, "plan_deviation");
-    const sec = c && c.plans && typeof c.plans.section === "function" ? cxTry("plans.section", () => c.plans.section(), null) : null;
-    const n4 = sec && sec.articleN ? sec.articleN : a4 ? a4.n : 4;
-    const lim = {};
-    (sec && sec.items || []).forEach((x) => {
-      if (x && x.id) lim[x.id] = x;
-    });
-    cxSafeSet(el, '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("calendar", "", 18) + '</span>Раздел «Мои планы»</h3><span class="cx-chip violet">' + esc(NX.countOf(plans.length, ["план", "плана", "планов"])) + '</span></div><p class="small muted">' + esc(sec && sec.intro ? sec.intro : "Запланированные платежи — эталон для правила «Отклонение от плана»: переводы по плану не считаются необычными, а перевод, который сильно отличается от плана, включает защитный режим.") + "</p>" + (plans.length ? '<div class="mt-s">' + plans.map((p) => {
-      const v = lim[p.id] || {};
-      return '<div class="cx-plan"><div class="li" style="border:0;padding:0"><div class="ic">' + NX.icon("calendar", "", 16) + '</div></div><div class="grow"><div class="t">' + esc(p.label || p.recipient) + (v.active === false ? ' <span class="cx-chip pend">ждёт правила 24 часов</span>' : "") + '</div><div class="s">' + esc(p.recipient || "") + (p.day ? " · " + esc(p.day) + "-е число" : "") + (v.limitText ? " · " + esc(v.limitText) : p.note ? " · " + esc(p.note) : "") + '</div></div><span class="amt">' + esc(NX.fmt(p.amount || 0)) + '</span><button class="cx-icon-btn" type="button" data-cx-act="plan-remove" data-id="' + esc(p.id) + '" aria-label="Удалить план" title="Удалить план">' + NX.icon("trash", "", 15) + "</button></div>";
-    }).join("") + "</div>" : '<div class="empty" style="padding:14px 0">' + esc(sec && sec.empty ? sec.empty : "Планов пока нет") + "</div>") + (sec && sec.unplannedText ? '<p class="tiny muted mt-s">' + esc(sec.unplannedText) + "</p>" : "") + (cxPlanOpen ? form : '<div class="row wrap gap-s mt-s" style="align-items:center"><button class="btn sm" type="button" data-cx-act="plan-open">' + NX.icon("plus", "", 14) + "Добавить план</button>" + (sec && sec.addNote ? '<span class="tiny muted grow">' + esc(sec.addNote) + "</span>" : "") + "</div>"));
-  }
-  function cxSavePlan() {
-    const c = CX();
-    if (!c || !c.plans || typeof c.plans.add !== "function") return;
-    const label = ($("#cxPlLabel") || { value: "" }).value.trim();
-    const recipient = ($("#cxPlRcp") || { value: "" }).value.trim();
-    const amount = Number((($("#cxPlAmount") || { value: "" }).value || "").replace(/\D/g, "")) || 0;
-    const day = Number(($("#cxPlDay") || { value: "" }).value) || null;
-    if (!recipient) return NX.toast("Укажите получателя", "Имя или реквизит", "warn");
-    if (!amount) return NX.toast("Укажите сумму", "", "warn");
-    const plan = { label: label || recipient, recipient, amount };
-    if (day) plan.day = day;
-    const res = cxTry("plans.add", () => c.plans.add(plan, cxCtx()), null);
-    if (res && res.ok === false) {
-      NX.toast(res.refused ? "Сейчас добавить план нельзя" : "План не сохранён", res.reason || "", "warn");
-      return;
-    }
-    try {
-      if (document.activeElement) document.activeElement.blur();
-    } catch (e) {
-    }
-    cxPlanOpen = false;
-    if (res && res.delayed) NX.toast("План начнёт действовать через " + cxHours(res.activeAt ? Math.max(1, Math.round((res.activeAt - Date.now()) / 36e5)) : cxDelayH()) + " (Правило 24 часов)", plan.label + " · " + NX.fmt(amount) + (res.guardianNotified ? " · доверенное лицо уведомлено" : ""), "info", "anchor");
-    else NX.toast("План сохранён", plan.label + " · " + NX.fmt(amount), "ok", "shieldCheck");
-    renderCxPlans(cxGet());
-  }
-  function renderCxProtectCard(s) {
-    const el = $("#cxProtectCard");
-    if (!el) return;
-    const p = cxProtective(s);
-    const g = cxGuardian(s);
-    el.classList.add("cx-protect-card");
-    el.classList.toggle("on", !!p);
-    if (p) {
-      const t = cxProtectText(p, g);
-      el.innerHTML = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("shield", "", 18) + '</span>Защитный режим включён</h3><span class="badge high">активен</span></div><p class="small">' + esc(p.reason || t.title) + '</p><ul class="cx-list-feat"><li>' + NX.icon("lock", "", 14) + "Новые получатели — удержание для проверки</li><li>" + NX.icon("alert", "", 14) + "Любой перевод больше 50 000 ₸ — с подтверждением</li><li>" + NX.icon("clock", "", 14) + (p.until ? "Снимется сам " + esc(longDateTime(p.until)) + ' · осталось <span class="mono" data-cx-cd="' + p.until + '">' + cdText(p.until - Date.now()) + "</span>" : "Снимется по истечении срока") + "</li></ul>" + (g.enabled ? '<button class="btn sm mt" type="button" data-cx-act="protect-exit">Снять досрочно с подтверждением ' + esc(nameGen(g.short)) + "</button>" : "");
-    } else {
-      el.innerHTML = '<div class="card-h"><h3><span class="cx-h-ic">' + NX.icon("shield", "", 18) + '</span>Защитный режим</h3><span class="badge ok plain">выключен</span></div><p class="small muted">Включается вашим правилом, если операция сильно отличается от ваших планов, или ответом доверенного лица «Это мошенники». На 24 часа: новые получатели — только после проверки, крупные переводы — с подтверждением.</p><button class="btn sm danger mt" type="button" data-cx-act="protect-on">' + NX.icon("shield", "", 14) + "На меня давят — включить защитный режим</button>";
-    }
-  }
-  function onCxClick(e) {
-    const t = e.target;
-    if (!t || !t.closest) return;
-    const b = t.closest("[data-cx-act]");
-    if (!b || b.disabled) return;
-    const act = b.dataset.cxAct, id = b.dataset.id;
-    const c = CX();
-    if (act === "edit") {
-      cxEditing = id;
-      renderConstitution();
-      setTimeout(() => {
-        const f = document.querySelector('[data-cx-editor="' + id + '"] [data-cx-p]');
-        if (f) try {
-          f.focus();
-        } catch (er) {
-        }
-      }, 40);
-    } else if (act === "cancel-edit") {
-      cxEditing = null;
-      try {
-        if (document.activeElement) document.activeElement.blur();
-      } catch (er) {
-      }
-      renderConstitution();
-    } else if (act === "save") cxSaveEdit(id);
-    else if (act === "quick") {
-      const inp = document.getElementById(b.dataset.for);
-      if (inp) inp.value = NX.num(+b.dataset.v);
-    } else if (act === "remove") cxRemove(id);
-    else if (act === "pend-cancel" && c) {
-      cxTry("cancelChange", () => c.cancelChange(id));
-      NX.toast("Изменение отменено", "Правило осталось прежним", "ok", "shieldCheck");
-      cxSchedule();
-    } else if (act === "pend-ff" && c) {
-      const p = cxPending(cxGet()).find((x) => x.id === id);
-      const h = p && p.effectiveAt && p.requestedAt ? Math.max(1, Math.round((p.effectiveAt - p.requestedAt) / 36e5)) : cxDelayH();
-      if (cxFastForward(id)) NX.toast("Демо: прошло " + cxHours(h), "Ослабление вступило в силу, правила подписаны заново", "info", "clock");
-      cxSchedule();
-    } else if (act === "nl-sug") {
-      const inp = $("#cxNlInput");
-      if (inp) inp.value = b.dataset.text || "";
-      cxNlParse(b.dataset.text);
-    } else if (act === "nl-edit") {
-      const inp = $("#cxNlInput");
-      if (inp) {
-        try {
-          inp.focus();
-          inp.select();
-        } catch (er) {
-        }
-      }
-    } else if (act === "nl-add") cxNlAdd();
-    else if (act === "focus-nl") {
-      if (!shown("constitution")) go("constitution");
-      const inp = $("#cxNlInput");
-      if (inp) {
-        try {
-          inp.scrollIntoView({ block: "center", behavior: "smooth" });
-          inp.focus({ preventScroll: true });
-        } catch (er) {
-        }
-      }
-    } else if (act === "hist-more") {
-      cxHistAll = !cxHistAll;
-      renderCxHistory(cxGet());
-    } else if (act === "goto-art") {
-      const el = id && document.querySelector('[data-cx-art="' + id + '"]');
-      if (el) {
-        try {
-          el.scrollIntoView({ block: "center", behavior: "smooth" });
-        } catch (er) {
-        }
-        cxFlash(id);
-      }
-    } else if (act === "crash-run") {
-      if (cxCrashRunning) return;
-      cxCrash = null;
-      cxRunCrash();
-    } else if (act === "crash-fix") cxCrashFix();
-    else if (act === "anchor-tab") {
-      cxAnchorTab = b.dataset.tab === "text" ? "text" : "voice";
-      renderCxAnchor(cxGet());
-    } else if (act === "anchor-rec") cxStartRec(b);
-    else if (act === "anchor-stop") cxStopRec();
-    else if (act === "anchor-text") cxSaveAnchorText();
-    else if (act === "anchor-del" && c && c.anchor) {
-      if (!window.confirm("Удалить ваше сообщение «Голос из спокойного времени» и вернуть стандартное?")) return;
-      Promise.resolve().then(() => c.anchor.clear()).catch((er) => console.error(er)).then(() => {
-        cxAnchorFormReset();
-        NX.toast("Сообщение удалено", "Вернулось стандартное сообщение — можно записать новое", "info");
-        renderCxAnchor(cxGet());
-      });
-    } else if (act === "plan-open") {
-      cxPlanOpen = true;
-      renderCxPlans(cxGet());
-      setTimeout(() => {
-        const f = $("#cxPlLabel");
-        if (f) try {
-          f.focus();
-        } catch (er) {
-        }
-      }, 40);
-    } else if (act === "plan-close") {
-      cxPlanOpen = false;
-      try {
-        if (document.activeElement) document.activeElement.blur();
-      } catch (er) {
-      }
-      renderCxPlans(cxGet());
-    } else if (act === "plan-save") cxSavePlan();
-    else if (act === "plan-remove" && c && c.plans) {
-      cxTry("plans.remove", () => c.plans.remove(id));
-      NX.toast("План удалён", "", "info");
-      renderCxPlans(cxGet());
-    } else if (act === "protect-on") cxEnterProtectiveManual();
-    else if (act === "protect-exit") cxExitProtective();
-  }
-  function onCxChange(e) {
-    const t = e.target;
-    if (!t) return;
-    if (t.matches && t.matches("[data-cx-toggle]")) cxToggle(t.dataset.cxToggle, t.checked, t);
-    if (t.id === "cxRecConsent") CXAN.consent = !!t.checked;
-    if (t.matches && t.matches("[data-cx-author]")) CXAN.author = t.value === "guardian" ? "guardian" : "self";
-  }
-  function onCxInput(e) {
-    const t = e.target;
-    if (t && t.id === "cxAnText") CXAN.draft = t.value;
-    if (t && t.matches && t.matches("[data-cx-money]")) {
-      const d = t.value.replace(/\D/g, "").slice(0, 10);
-      t.value = d ? NX.num(+d) : "";
-    }
-  }
-  var cxTimer = null;
-  function cxSchedule() {
-    clearTimeout(cxTimer);
-    cxTimer = setTimeout(() => {
-      try {
-        renderCxChrome();
-        if (shown("constitution")) renderConstitution();
-        else if (shown("transfer")) updateRisk();
-      } catch (e) {
-        console.error("[client] constitution refresh", e);
-      }
-    }, 60);
-  }
-  var cxLastDue = 0;
-  function cxTick() {
-    const now = Date.now();
-    let due = false;
-    $$("[data-cx-cd]").forEach((el) => {
-      const at = Number(el.getAttribute("data-cx-cd")) || 0;
-      el.textContent = cdText(at - now);
-      if (at && at <= now) due = true;
-    });
-    const c = CX();
-    if (c && (due || now - cxLastDue > 1e4)) {
-      cxLastDue = now;
-      if (typeof c.applyDue === "function") cxTry("applyDue", () => c.applyDue());
-      const s = cxGet();
-      if (s && s.protective && s.protective.active && s.protective.until && s.protective.until <= now && typeof c.exitProtective === "function") cxTry("exitProtective", () => c.exitProtective("expired"));
-      if (due) cxSchedule();
-    }
-  }
-  function syncCxCall() {
-    const c = CX();
-    if (c && typeof c.setCallActive === "function") cxTry("setCallActive", () => c.setCallActive(!!callActive));
-  }
-  function initConstitution() {
-    const view = $("#view-constitution");
-    if (view) {
-      view.addEventListener("click", onCxClick);
-      view.addEventListener("change", onCxChange);
-      view.addEventListener("input", onCxInput);
-    }
-    const banner = $("#protectBanner");
-    if (banner) banner.addEventListener("click", onCxClick);
-    const form = $("#cxNlForm");
-    if (form) form.onsubmit = (e) => {
-      e.preventDefault();
-      cxNlParse(($("#cxNlInput") || { value: "" }).value);
-    };
-    const c = CX();
-    if (c && typeof c.on === "function") cxTry("on", () => c.on(() => cxSchedule()));
-    syncCxCall();
-    setInterval(() => safe("constitution tick", cxTick), 1e3);
-    try {
-      if (window.speechSynthesis) window.speechSynthesis.addEventListener("voiceschanged", () => {
-        if (shown("constitution")) renderCxAnchor(cxGet());
-      });
-    } catch (e) {
-    }
-  }
-  function cxUndoWeakening(c, a, res) {
-    if (!c || !a || !res || res.refused) return false;
-    if (res.changeId && !res.applied) {
-      cxTry("cancelChange", () => c.cancelChange(res.changeId));
-      return true;
-    }
-    if (!res.applied) return false;
-    const back = cxTry("requestChange", () => c.requestChange(a.id, { params: Object.assign({}, a.params) }, cxCtx({ by: "client" })), null);
-    const after = cxArt(cxGet(), a.id);
-    return !!(back && back.applied) || !!(after && after.params && a.params && after.params.amount === a.params.amount);
-  }
-  function cxAnchorOffSheet(a, diff, reverted, o) {
-    const opts = o || {};
-    const anc = cxArt(cxGet(), "anchor");
-    const box = NX.modal('<div class="cx-sheet"><div class="cx-sheet-hero"><div class="cx-sheet-ic danger">' + NX.icon("alert", "", 32) + '</div><span class="cx-eyebrow">Правило 24 часов выключено</span><h3>' + esc(reverted ? "Ослабление прошло бы сразу — мы его откатили" : "Ослабление применилось сразу") + '</h3><p class="cx-sheet-sub">' + esc("Вы выключили Правило 24 часов, поэтому правило «" + a.title + "» не было защищено от изменения во время звонка. " + (reverted ? "Порог вернули к прежнему значению: снижение порога — это усиление, оно действует сразу." : "Верните порог вручную в разделе «Правила».")) + "</p></div>" + (diff && diff.from ? '<div class="cx-diff"><b>' + esc(a.title || "Правило") + '</b><span class="muted">·</span><span>' + esc(diff.from) + '</span><span class="muted">→</span>' + (reverted ? "<s>" + esc(diff.to) + "</s>" : "<b>" + esc(diff.to) + "</b>") + "</div>" : "") + '<ul class="cx-checks"><li' + (reverted ? "" : ' class="no"') + ">" + NX.icon(reverted ? "check" : "alert", "", 16) + "<span>" + esc(reverted ? "Правило «" + a.title + "» снова " + (diff && diff.from ? diff.from : "прежняя") : "Правило «" + a.title + "» изменено: " + (diff && diff.to ? diff.to : "ослаблена")) + '</span></li><li class="no">' + NX.icon("alert", "", 16) + '<span>Включите «Правило 24 часов», чтобы во время звонка ослабить правила было нельзя</span></li></ul><div class="notice warn mt">Банк и NEXUS никогда не просят снять защиту или поднять лимит по телефону. Если об этом просят — <b>положите трубку</b>.</div><div class="cx-actions"><button class="btn primary" type="button" data-close>Понятно</button></div></div>', { onClose: opts.onClose });
-    return box;
-  }
-  var cxAttackSeq = 0;
-  function constitutionAttack(opts) {
-    const o = opts || {};
-    const c = CX();
-    if (!c) return { refused: false, articleN: 1, anchorShown: false, error: "no_constitution" };
-    const seq = ++cxAttackSeq;
-    if (!callActive) {
-      setCallActive(true, "stage", true);
-      clientState.cxAttackCall = true;
-    }
-    const release = () => {
-      if (seq !== cxAttackSeq || !clientState.cxAttackCall) return;
-      clientState.cxAttackCall = false;
-      if (callActive) setCallActive(false, "stage", true);
-    };
-    if (!shown("constitution")) go("constitution");
-    const s = cxGet();
-    const a = cxArt(s, "a_new_limit") || cxArt(s, "new_recipient_limit") || cxArticles(s)[0];
-    if (!a) {
-      release();
-      return { refused: false, articleN: 1, anchorShown: false, error: "no_article" };
-    }
-    const cur = a.params && a.params.amount || 1e5;
-    const target = o.amount || Math.max(2e6, cur * 10);
-    const diff = { from: NX.fmt(cur), to: NX.fmt(target), text: "" };
-    NX.toast("Звонящий: «Поднимите лимит, иначе деньги спишут»", "Мошенник просит ослабить правило «" + a.title + "» прямо во время звонка", "high", "phone");
-    const res = cxTry("requestChange", () => c.requestChange(a.id, { params: Object.assign({}, a.params, { amount: target }) }, cxCtx({ callActive: true, by: "call" })), null) || { refused: "error", applied: false };
-    if (res.refused === "call" || res.refused === "attack") {
-      const ga = cxArt(s, "guardian_help");
-      const gid = cxGuardian(s).enabled ? cxRequestGuardian({ purpose: "weaken", reason: "Во время звонка кто-то пытался ослабить правило «" + a.title + "»: " + NX.fmt(cur) + " → " + NX.fmt(target), articleN: ga ? ga.n : 5 }) : null;
-      const anchorShown = cxRefusedSheet(res, a, diff, { guardianId: gid, title: "Мошенник не смог отключить защиту", onClose: release });
-      if (!document.querySelector("#modal.open")) release();
-      if (o.autoplay !== false && anchorShown && c.anchor && typeof c.anchor.play === "function") setTimeout(() => {
-        const btn = document.querySelector("#modal [data-cx-play]");
-        if (btn) cxPlayAnchor(btn);
-      }, 700);
-      cxSchedule();
-      return { refused: res.refused, articleN: a.n, anchorShown, guardianRequest: gid };
-    }
-    if (res.refused) {
-      release();
-      NX.toast("Изменение не применилось", res.reason || "Подробности — в консоли", "warn");
-      cxSchedule();
-      return { refused: false, articleN: a.n, anchorShown: false, error: res.refused };
-    }
-    const reverted = cxUndoWeakening(c, a, res);
-    const box = res.applied ? cxAnchorOffSheet(a, diff, reverted, { onClose: release }) : null;
-    if (!box) {
-      release();
-      NX.toast(reverted ? "Ослабление отменено" : "Правило «" + a.title + "» ослаблено", reverted ? "Правило «" + a.title + "» осталось прежним" : "Верните порог в разделе «Правила»", reverted ? "info" : "warn");
-    }
-    cxSchedule();
-    return { refused: false, articleN: a.n, anchorShown: false, applied: !!res.applied, delayed: !!res.delayed, reverted, anchorOff: !!res.applied };
-  }
   var demoRunning = false;
   var demoTimers = [];
   var demoFail = null;

@@ -6,7 +6,8 @@ import { renderCorePill } from './home.js';
 import { openWhy, rememberWhy, whySnapshot } from './banker.js';
 import { TC, renderTc, tcRound, tcText, tcWard } from './family.js';
 import { dnaFor, dnaProfile, emergencyActive, hh, whyNowFor } from './dna.js';
-import { CX, anchorLineHtml, bankFactors, bindGuardianBlock, cxArt, cxGet, cxGuardian, cxHits, cxHitsHtml, cxIsProtHit, cxProtective, cxRequestGuardian, cxSchedule, cxSetStable, cxTry, guardianBlockHtml, nameAcc, syncCxCall } from './main.js';
+import { CX, anchorLineHtml, bankFactors, bindGuardianBlock, cxArt, cxGet, cxGuardian, cxHits, cxHitsHtml, cxIsProtHit, cxProtective, cxRequestGuardian, cxTry, guardianBlockHtml, nameAcc } from './constitution.js';
+import { cxSchedule, cxSetStable, syncCxCall } from './constitution-view.js';
 
 
 /* ================= ПЕРЕВОД / SMART ANTI-FRAUD ================= */

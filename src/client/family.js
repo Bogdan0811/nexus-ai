@@ -3,7 +3,9 @@ import { $, $$, MOM, NX, S, esc, initials, setHtml } from './base.js';
 import { persona, personaBase } from './persona.js';
 import { go, shown } from './nav.js';
 import { eventItem, renderCorePill } from './home.js';
-import { CX, GUARD_WAIT, cxArt, cxGet, cxGuardian, cxRequestGuardian, cxResolveGuardian, cxSetStable, nameAcc, nameDat, renderCxGuardian, safe } from './main.js';
+import { CX, GUARD_WAIT, cxArt, cxGet, cxGuardian, cxRequestGuardian, cxResolveGuardian, nameAcc, nameDat } from './constitution.js';
+import { cxSetStable, renderCxGuardian } from './constitution-view.js';
+import { safe } from './main.js';
 
 
 /* ================= СЕМЬЯ ================= */

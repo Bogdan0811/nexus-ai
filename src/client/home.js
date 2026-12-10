@@ -4,7 +4,8 @@ import { callActive } from './transfer.js';
 import { protection } from './security.js';
 import { renderTcBadge } from './family.js';
 import { emergencyActive, renderEmergencyChrome } from './dna.js';
-import { cxGet, cxSetStable } from './main.js';
+import { cxGet } from './constitution.js';
+import { cxSetStable } from './constitution-view.js';
 
 
 /* ================= ОБЩИЕ ЭЛЕМЕНТЫ ================= */

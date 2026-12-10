@@ -3,7 +3,8 @@ import { $, NX, S, esc, wDot } from './base.js';
 import { refreshAll } from './nav.js';
 import { callActive } from './transfer.js';
 import { killOtherSessions, setCardBlocked } from './security.js';
-import { CX, cxGet, cxGuardian, cxSetStable, cxTry, nameAcc } from './main.js';
+import { CX, cxGet, cxGuardian, cxTry, nameAcc } from './constitution.js';
+import { cxSetStable } from './constitution-view.js';
 
 
 /* ================= TRANSACTION DNA + «ПОЧЕМУ ИМЕННО СЕЙЧАС» ================= */
