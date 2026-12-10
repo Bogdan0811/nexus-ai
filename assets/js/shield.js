@@ -181,7 +181,15 @@
     const r = NX.scanText(callerText);
     const m = runManip(partial);
     // индекс звонка — максимум из словарного анализа NEXUS Core и детектора манипуляций (последовательность стадий)
-    const score = callerText.trim() ? Math.max(r.score, m ? m.riskIndex || 0 : 0) : 0;
+    // + обученная модель CallGuard (assets/js/callguard.js): её порог переводится в шкалу тревоги 55;
+    // при отметке «звонит банк» модель не поднимает тревогу сама — решают только просьбы кода/перевода
+    let cg = null;
+    try { cg = callerText.trim() && NX.CallGuard && !(m && m.verified) ? NX.CallGuard.score(callerText) : null; } catch (e) { cg = null; }
+    const cgRisk = cg ? (cg.alert ? Math.max(55, cg.risk) : Math.min(cg.risk, 50)) : 0;
+    if (cg && cg.alert) r.reasons = (r.reasons || []).concat([{ w: 30, why: 'Модель CallGuard: ' + cg.risk + '% мошенничества' + (cg.why.length ? ' — ' + cg.why.slice(0, 3).join(', ') : '') }]);
+    // «Банк мне звонит?»: клиент проверил — банк не звонит. Это сильнее любой модели: тревога сразу
+    if (SH.notBank) r.reasons = [{ w: 60, why: '«Банк мне звонит?» — банк вам сейчас НЕ звонит. Это не банк' }].concat(r.reasons || []);
+    const score = callerText.trim() || SH.notBank ? Math.max(r.score, m ? m.riskIndex || 0 : 0, cgRisk, SH.notBank ? 95 : 0) : 0;
     // Схема — это сценарий целиком («Ложная служба безопасности банка»); как только детектор манипуляций его узнал,
     // он закрепляется на весь звонок. Приём из последней фразы («Выманивание кодов») — дописывается как «сейчас: …»
     const tplLabel = m && m.attackType && m.attackType.id && m.attackType.id !== 'none' ? m.attackType.label : '';
@@ -198,7 +206,7 @@
     // тревога: индекс ≥ 55, как раньше. При отметке «звонит банк» — только просьба кода, доступа или перевода
     // (m.alert в режиме verified); ссылка звонящего на «отметку в приложении» — тревога в любом режиме
     const verified = !!(m && m.verified);
-    const alertOn = callerText.trim() ? (verified ? !!(m && m.alert) : score >= 55 || !!(m && m.badgeClaim)) : false;
+    const alertOn = SH.notBank || (callerText.trim() ? (verified ? !!(m && m.alert) : score >= 55 || !!(m && m.badgeClaim)) : false);
     const inAlert = alertOn || SH.alerted;
     renderManip(m, inAlert);
     // вердикт крупно — только в карточке тревоги; здесь — уровень риска словом
@@ -335,7 +343,7 @@
   function begin(mode) {
     stop(null, true);
     SH.active = true; SH.mode = mode; SH.lines = []; SH.alerted = false; SH.alertAt = 0; SH.start = Date.now(); SH.run++; SH.pushed = new Set(); SH.shownIocs = new Set(); SH.fails = 0; SH.restarts = [];
-    SH.manip = null; SH.manipKey = null; SH.schemeLabel = '';
+    SH.manip = null; SH.manipKey = null; SH.schemeLabel = ''; SH.notBank = false;
     SH.session = NX.uid('call'); // один инцидент: звонок и его передача приманке — один источник, а не два
     const al = $('#callAlert'); if (al) al.classList.add('hidden');
     const pc = $('.phone-card'); if (pc) pc.classList.add('live');
@@ -861,8 +869,21 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
+  /* «Банк мне звонит?» — одна кнопка в приложении. Банк сам отмечает свои звонки (NX.BankCall, в API — POST /v1/calls/outbound),
+     поэтому ответ не зависит от того, что говорит звонящий, и работает даже если мошенник просит «зайти со второго телефона». */
+  function verifyBank() {
+    const b = NX.BankCall && typeof NX.BankCall.active === 'function' ? NX.BankCall.active() : null;
+    if (b) { NX.toast('Да, это банк', 'Звонок отмечен банком. Даже сейчас банк не попросит код, PIN или перевод на другой счёт.', 'ok'); return true; }
+    NX.addEvent({ type: 'bank_verify', source: 'Защита звонка', severity: 'high', title: 'Клиент проверил звонок: банк не звонил', details: 'Кнопка «Банк мне звонит?»' });
+    if (SH.active || SH.lines.length) { SH.notBank = true; SH.manipKey = null; analyze(); }
+    NX.toast('Банк вам сейчас НЕ звонит', 'Положите трубку. Переводы новым получателям удержаны до конца звонка.', 'high');
+    return false;
+  }
+  function bindVerify() { const btn = $('#bankVerifyBtn'); if (btn && !btn.dataset.bound) { btn.dataset.bound = '1'; btn.addEventListener('click', verifyBank); } }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindVerify); else bindVerify();
+
   NX.Shield = {
-    runDemo, runMic: micWithConsent, stop,
+    runDemo, runMic: micWithConsent, stop, verifyBank,
     // отметка «звонит банк» появилась или снята (client.js): пересчитать идущий или последний звонок
     refresh: () => { if (SH.active || SH.lines.length) { SH.manipKey = null; analyze(); } },
     status: () => ({ active: SH.active, mode: SH.mode, alerted: SH.alerted, manip: SH.manip ? { attackType: SH.manip.attackType, stages: (SH.manip.stages || []).length, riskIndex: SH.manip.riskIndex } : null }),

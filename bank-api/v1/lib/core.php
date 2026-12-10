@@ -8,7 +8,7 @@ if (!defined('NXB')) {
     exit;
 }
 
-const NXA_VERSION = '1.1.0';
+const NXA_VERSION = '1.3.0';
 const NXA_MAX_BODY = 65536;          // 64 КБ на запрос
 const NXA_RATE_PER_MIN = 120;        // запросов в минуту на ключ
 const NXA_SIG_WINDOW = 300;          // подпись действительна ±5 минут

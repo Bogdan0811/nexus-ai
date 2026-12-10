@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NEXUS AI · Результаты: модель звонка и робот-приманка</title>
+<meta name="description" content="Проверяемые цифры NEXUS AI: обученная модель звонка CallGuard на 1017 синтетических звонках RU/KZ/транслит, внешнем слепом тесте из 120 звонков по 27 публичным источникам, и робот-приманка против 500 симулированных мошенников. Всё пересчитывается в браузере.">
+<meta name="theme-color" content="#050907">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235457E8'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='900' font-size='16' text-anchor='middle' fill='%23fff'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/style.css?v=20261127d">
+<style>
+  body { font-size: 16px; line-height: 1.55; }
+  .rn { position: sticky; top: 0; z-index: 50; background: var(--topbar-bg); backdrop-filter: saturate(1.6) blur(16px); -webkit-backdrop-filter: saturate(1.6) blur(16px); border-bottom: 1px solid var(--line); }
+  .rn-in { max-width: 1120px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .rn a.brand { color: inherit; text-decoration: none; font-weight: 800; letter-spacing: -.01em; }
+  .rn nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .rn nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 10px; border-radius: 8px; }
+  .rn nav a:hover { color: var(--text); background: rgba(255,255,255,.05); }
+  .w { max-width: 1120px; margin: 0 auto; padding: 0 16px 64px; }
+  .hero { padding: 40px 0 8px; }
+  .hero h1 { font-size: clamp(28px, 5.6vw, 46px); line-height: 1.1; letter-spacing: -.03em; margin: 0 0 14px; max-width: 20em; }
+  .hero p { color: var(--muted); max-width: 46em; font-size: 17px; }
+  .big { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 28px 0 8px; }
+  .big .card { padding: 20px; }
+  .big .v { font-size: clamp(36px, 6vw, 52px); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .big .l { margin-top: 10px; font-weight: 600; }
+  .big .s { margin-top: 6px; color: var(--muted); font-size: 14px; }
+  .ok { color: var(--ok, #34d399); } .bad { color: var(--danger, #f87171); } .wa { color: var(--warn, #fbbf24); }
+  section.blk { margin-top: 44px; }
+  section.blk > h2 { font-size: clamp(22px, 3.4vw, 30px); letter-spacing: -.02em; margin: 0 0 8px; }
+  section.blk > p.lead { color: var(--muted); max-width: 52em; margin: 0 0 16px; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.t th, table.t td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  table.t th:first-child, table.t td:first-child { text-align: left; white-space: normal; }
+  table.t th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  table.t tr.hl td { background: rgba(52,211,153,.06); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  .bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--ok, #34d399); vertical-align: middle; margin-right: 8px; }
+  .bar.r { background: #64748b; }
+  .tag2 { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; }
+  .tag2.new { border-color: rgba(251,191,36,.5); color: #fbbf24; }
+  .g2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .chat { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow: auto; padding-right: 4px; }
+  .msg { padding: 8px 12px; border-radius: 12px; max-width: 88%; font-size: 14px; line-height: 1.45; }
+  .msg.s { background: rgba(248,113,113,.10); border: 1px solid rgba(248,113,113,.25); align-self: flex-start; }
+  .msg.d { background: rgba(52,211,153,.08); border: 1px solid rgba(52,211,153,.25); align-self: flex-end; }
+  .msg mark { background: rgba(251,191,36,.25); color: inherit; padding: 0 2px; border-radius: 3px; }
+  textarea.in { width: 100%; min-height: 150px; background: rgba(255,255,255,.03); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; font-size: 15px; resize: vertical; }
+  .lines { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+  .ln { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: start; font-size: 14px; }
+  .ln .p { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  .ln .why { color: var(--muted); font-size: 13px; }
+  ul.lim { padding-left: 20px; } ul.lim li { margin: 6px 0; color: var(--muted); } ul.lim li b { color: var(--text); }
+  pre.cmd { background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; font-size: 13px; }
+  .g2 > *, .big > *, .card { min-width: 0; }
+  html, body { overflow-x: hidden; }
+  @media (max-width: 640px) {
+    .rn nav { display: none; }
+    .g2 { grid-template-columns: 1fr; }
+    table.t { font-size: 13px; }
+    table.t th, table.t td { padding: 8px 6px; white-space: normal; }
+  }
+  .hist td:nth-child(2), .hist td:nth-child(3) { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<header class="rn"><div class="rn-in">
+  <a class="brand" href="index.html">NEXUS AI · Результаты</a>
+  <nav><a href="#model">Модель звонка</a><a href="#arena">Приманка</a><a href="#try">Попробовать</a><a href="#privacy">Приватность</a><a href="#external">Внешний тест</a><a href="#limits">Ограничения</a><a href="pilot.html">Пилот</a><a href="https://itudron.ru/bank-api/">Bank API</a></nav>
+</div></header>
+<div class="w">
+  <section class="hero">
+    <h1>Цифры, которые можно пересчитать прямо в этом браузере</h1>
+    <p>Две вещи, на которых держится NEXUS: <b>модель звонка CallGuard</b> предупреждает клиента до того, как у него попросят код или перевод, а <b>робот-приманка</b> выманивает у мошенника реквизит, который потом удерживает перевод следующей жертвы. Ниже — замеры обеих, с ошибками и слепыми пятнами. Данные синтетические, это не записи реальных разговоров.</p>
+    <div class="big" id="big"></div>
+  </section>
+
+  <section class="blk" id="model">
+    <h2>Модель звонка CallGuard</h2>
+    <p class="lead">Логистическая регрессия на 16 384 хешированных n-граммах и 32 смысловых признаках («представился банком», «просит код», «безопасный счёт», «никому не говорите»…). Текст переводится в каноническую латиницу, поэтому кириллица, казахский и транслит попадают в одни признаки. Модель весит 24 КБ, работает на телефоне без сети и выдаёт оценку после каждой реплики. В Bank API работает тот же код на PHP, расхождение с обучающим Python — меньше 10⁻⁶.</p>
+    <div class="card"><div class="scroll"><table class="t" id="tMain"></table></div>
+      <p class="small muted mt">Тревога звонка засчитывается, если сработал движок хотя бы на одной реплике. «До просьбы» — тревога прозвучала раньше первой реплики с просьбой кода, доступа к телефону, данных карты или перевода. В скобках — 95% доверительный интервал Уилсона.</p></div>
+    <div class="g2 mt">
+      <div class="card"><div class="card-h"><h3>Holdout по схемам</h3></div><div class="scroll"><table class="t" id="tKind"></table></div>
+        <p class="small muted mt">Три схемы помечены «новая»: их не было в обучении v1; в v2 мы добавили в обучение похожие схемы (свои формулировки), поэтому для v2 они уже не совсем новые. Предоплату продавцу модель почти не ловит (3 из 21) — в таком звонке нет ни «банка», ни «кода», ни угроз. Эту схему в NEXUS закрывает «Безопасная сделка»: деньги ждут в банке до получения товара.</p></div>
+      <div class="card"><div class="card-h"><h3>По языкам (holdout)</h3></div><div class="scroll"><table class="t" id="tLang"></table></div>
+        <p class="small muted mt">Словарные правила не видят транслит («perevedite na schet»). Модель видит, потому что сравнивает каноническую латиницу.</p></div>
+    </div>
+    <div class="card mt"><div class="card-h"><h3>Как мы к этому пришли — и почему верим holdout меньше, чем тесту</h3></div>
+      <div class="scroll"><table class="t hist"><tr><th>Итерация</th><th>Holdout: поймано</th><th>Holdout: ложные тревоги</th><th>Что поменяли</th></tr>
+        <tr><td>1. Только n-граммы, порог по обычной CV</td><td>95%</td><td class="bad">61%</td><td style="text-align:left;white-space:normal">Модель срабатывала на приветствии «это банк». Учили «мошенничество» с первой реплики</td></tr>
+        <tr><td>2. Учим с первой манипуляции</td><td>91%</td><td class="bad">17%</td><td style="text-align:left;white-space:normal">Порог всё ещё подобран на знакомых фразах</td></tr>
+        <tr><td>3. Порог по CV «новая схема»</td><td class="bad">19%</td><td>0%</td><td style="text-align:left;white-space:normal">Честный порог показал: n-граммы запоминают фразы, а не смысл</td></tr>
+        <tr class="hl"><td>4. + смысловые признаки, n-граммы штрафуем сильнее</td><td>72% / 80% с правилами</td><td>1%</td><td style="text-align:left;white-space:normal">Итоговая модель. Holdout мы смотрели 4 раза, поэтому это не «слепая» оценка — в пилоте нужна свежая выборка</td></tr>
+        <tr class="hl"><td>5. v2 после внешнего слепого теста: +160 звонков новых схем и честных звонков полиции и антифрода, признаки «сам просит продиктовать код» и «сначала комиссия»</td><td>83%</td><td class="wa">6%</td><td style="text-align:left;white-space:normal">Внешний тест: 67% → 70% поймано, ложные 13% → 5%. На нашем holdout ложных стало больше: все 6 — настоящие звонки банка, их снимает сверка с журналом звонков банка («Банк мне звонит?»). Схемы ЦОН, дропы и предоплата теперь есть в обучении — holdout для них уже не «новый»</td></tr>
+      </table></div></div>
+    <div class="card mt" id="external"><div class="card-h"><h3>Внешний слепой тест: звонки, которые писали не мы</h3></div>
+      <p class="small muted">Отдельный автор, не видевший ни корпуса, ни правил, ни модели, написал 120 звонков (60 мошеннических, 60 трудных честных: настоящий банк, участковый, ЦОН, курьер, коллектор) по 27 публичным описаниям схем — МВД, НБРК, АРРФР, банки, новости. 23 схемы, RU/KZ/смешанный/транслит. Модель v1 прогнали один раз, без дообучения и подбора порога. Потом исправили слабые места на <b>своём</b> генераторе и прогнали v2 — для v2 этот тест уже не слепой. <a href="assets/data/external-set.json">Набор целиком</a>.</p>
+      <div class="scroll"><table class="t" id="tExt"></table></div>
+      <div class="g2 mt"><div><h4 class="small muted">По схемам (v2, правила + модель)</h4><div class="scroll"><table class="t" id="tExtK"></table></div></div>
+      <div><h4 class="small muted">Ошибки v2 — все</h4><div class="scroll" style="max-height:420px;overflow:auto"><table class="t" id="tExtE"></table></div></div></div></div>
+  </section>
+
+  <section class="blk" id="arena">
+    <h2>Робот-приманка против 500 мошенников</h2>
+    <p class="lead">Боты-мошенники пяти схем на русском и казахском. У каждого своё терпение (3–8 «пустых» реплик, потом бросает трубку). Треть упрямится: сначала требует код и только потом диктует счёт. Бот называет реквизит, только когда приманка спросила, куда переводить. Приманка — тот же код, что в демо, и прогон идёт прямо сейчас, в вашем браузере (сид 2026).</p>
+    <div class="g2">
+      <div class="card"><div class="card-h"><h3>Итог прогона</h3><button class="btn" id="arenaRun" type="button">Пересчитать</button></div><div id="arenaStats"></div></div>
+      <div class="card"><div class="card-h"><h3>Пример разговора</h3></div><div class="chat" id="arenaChat"></div></div>
+    </div>
+    <p class="small muted mt">Ограничение: боты — скрипты, а не живые люди и не LLM. Прогон «LLM-мошенник против LLM-приманки» — следующий шаг, он требует платных вызовов модели.</p>
+  </section>
+
+  <section class="blk" id="try">
+    <h2>Попробуйте сами</h2>
+    <p class="lead">Каждая строка — реплика звонящего. Модель пересчитывает риск по накопленному разговору, как во время звонка. Порог тревоги — <b id="thrV"></b>.</p>
+    <div class="card">
+      <textarea class="in" id="tryIn">Добрый день, вас беспокоит служба безопасности банка.
+По вашей карте подозрительная операция, кто-то пытается списать деньги.
+Никому не говорите о звонке, сотрудник отделения может быть в сговоре.
+Переведите остаток на резервный счёт, номер я продиктую.</textarea>
+      <div class="row gap-s mt wrap"><button class="btn" data-ex="translit" type="button">Транслит</button><button class="btn" data-ex="kz" type="button">Казахский</button><button class="btn" data-ex="honest" type="button">Честный звонок банка</button><button class="btn" data-ex="drop" type="button">Вербовка дропа</button></div>
+      <div class="lines" id="tryOut"></div>
+    </div>
+  </section>
+
+  <section class="blk" id="privacy">
+    <h2>Приватность и право</h2>
+    <ul class="lim">
+      <li><b>Звонок не покидает телефон.</b> Модель CallGuard (24 КБ) работает на устройстве без интернета. В банк уходит только уровень риска, без записи и текста разговора.</li>
+      <li><b>Банки обмениваются только хэшами.</b> В сеть NEXUS попадает HMAC-SHA256 реквизита и псевдоним участника. Счета, клиенты и комментарии остаются в своём банке.</li>
+      <li><b>Удержание опирается на закон.</b> Закон РК «О платежах и платёжных системах», ст. 25-1 «Антифрод-центр», п. 3-1 (<a href="https://adilet.zan.kz/rus/docs/Z1600000011" target="_blank" rel="noopener">проверено на adilet.zan.kz</a> 10.12.2026): при признаках мошенничества банк приостанавливает исполнение указания или блокирует сумму перевода на срок не более пяти рабочих дней и сообщает клиенту причины и основания; если мошенничество не подтвердилось, перевод проводится. Сведения о таких платежах уходят в Антифрод-центр Нацбанка, обмен идёт в реальном времени и без согласия клиента (п. 10–11); Правила центра — постановление Правления НБРК от 25.08.2025 № 54 (ред. от 10.06.2026 № 58), меры — не позднее 1 часа после сигнала центра. Важно для банка: по п. 7 банк, проведший перевод получателю, который уже был в базе центра, возмещает клиенту деньги. Операторы связи по ст. 15-4 Закона «О связи» сообщают центру номера мошеннических звонков.</li>
+      <li><b>Решение за человеком.</b> Один источник только просит подтверждение клиента; удержание — от двух независимых банков; окончательный статус счёта — подписи двух аналитиков.</li>
+    </ul>
+    <p class="mt"><a class="btn" href="senior.html">Простой режим для пожилых: один экран, три кнопки, RU/KZ →</a> <a class="btn" href="pilot.html">План пилота и экономика →</a></p>
+  </section>
+
+  <section class="blk" id="limits">
+    <h2>Ограничения — честно</h2>
+    <ul class="lim">
+      <li><b>Корпус синтетический.</b> 1017 звонков написала и разметила команда генератором с фиксированным сидом. Настоящие звонки разнообразнее, и на них цифры будут ниже.</li>
+      <li><b>Holdout написан тем же автором</b>, хоть и другим стилем, с опечатками и тремя новыми схемами. Мы смотрели на него 4 раза во время разработки.</li>
+      <li><b>Внешний слепой тест — тоже не реальные записи:</b> его писал отдельный автор по публичным описаниям схем. Это проверка на «чужих» формулировках, но не на живой речи. Слабые места v2 на нём: переадресация и продление сим-карты, «соцвыплата», предоплата за аренду, «вы ошибочно перевели мне деньги».</li>
+      <li><b>Слепое пятно:</b> звонок «продавца» с предоплатой (3 из 21 на holdout). Звонки с поддельным «банком» без слов «код» и «перевод» до последней реплики модель тоже может пропустить.</li>
+      <li><b>Распознавание речи не мерили:</b> на вход подаётся текст. Ошибки ASR на шумном звонке снизят точность.</li>
+      <li><b>Что нужно для пилота:</b> 1–2 тысячи обезличенных расшифровок звонков-обращений пострадавших и столько же обычных звонков колл-центра, свежий holdout, замер в фиксированной доле ложных тревог 0,1%.</li>
+    </ul>
+    <h3 class="mt">Как воспроизвести</h3>
+<pre class="cmd">python tools/gen_calls.py      # корпус: assets/data/call-corpus.js (сид 2026)
+python tools/run_rules.py      # словарные правила NEXUS в headless-браузере
+python tools/train_model.py    # обучение, порог по CV «новая схема», метрики, экспорт JS/PHP
+python tools/parity_js.py      # сверка JS-порта с Python
+python tools/run_arena.py      # приманка против 500 ботов</pre>
+    <p class="small muted">Старый бенчмарк SMS-корпуса и живые замеры сцены — на странице <a href="bench.html">bench.html</a>.</p>
+  </section>
+</div>
+
+<script src="assets/js/i18n.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/decoy-engine.js"></script>
+<script src="assets/js/decoy-arena.js"></script>
+<script src="assets/data/callguard-model.js?v=20261210a"></script>
+<script src="assets/js/callguard.js?v=20261210a"></script>
+<script src="assets/data/callguard-report.js?v=20261210a"></script>
+<script>
+(function () {
+  'use strict';
+  const R = window.NX_CALLGUARD_REPORT;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pct = (x, d) => (x * 100).toFixed(d == null ? 0 : d).replace('.', ',') + '%';
+  function wilson(k, n) { if (!n) return [0, 0]; const z = 1.96, p = k / n, d = 1 + z * z / n, c = p + z * z / (2 * n), m = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [(c - m) / d, (c + m) / d]; }
+  const ci = (k, n) => { const w = wilson(k, n); return ' <span class="muted small">(' + pct(w[0]) + '–' + pct(w[1]) + ')</span>'; };
+  const ENG = { rules: 'Словарные правила NEXUS (было)', ml: 'Модель CallGuard', ens: 'Правила + модель (в продукте)' };
+  const KIND = { fake_bank_support: '«Служба безопасности банка»', fake_police: 'Лжеполиция / КНБ', relative_in_trouble: '«Родственник в беде»', remote_access: 'Удалённый доступ', drop_recruitment: 'Вербовка дропа', gov_service: '«Налоговая / ЦОН»', seller_prepay: 'Предоплата продавцу', bank_real: 'Настоящий банк', family: 'Семья', service: 'Сервис, такси, ЖКХ', employer: 'Работодатель' };
+  const NEW = ['drop_recruitment', 'gov_service', 'seller_prepay'];
+  const LANG = { ru: 'Русский', kz: 'Казахский', mix: 'Смешанный RU+KZ', translit: 'Транслит' };
+
+  function renderModel() {
+    if (!R) return;
+    const H = R.splits.holdout.metrics, T = R.splits.test.metrics;
+    let h = '<tr><th>Движок</th><th>Тест: поймано</th><th>Тест: ложные</th><th>Holdout: поймано</th><th>Holdout: ложные</th><th>Holdout: до просьбы кода</th></tr>';
+    ['rules', 'ml', 'ens'].forEach((e) => {
+      const t = T[e], x = H[e];
+      h += '<tr' + (e === 'ens' ? ' class="hl"' : '') + '><td>' + ENG[e] + '</td><td>' + pct(t.recall) + '</td><td>' + pct(t.fpr) + '</td><td>' + pct(x.recall) + ci(x.tp, x.scam) + '</td><td>' + pct(x.fpr) + ci(x.fp, x.honest) + '</td><td>' + pct(x.before_code) + '</td></tr>';
+    });
+    $('#tMain').innerHTML = h + '<tr><td colspan="6" class="small muted" style="text-align:left">Тест: ' + T.ens.scam + ' мошеннических и ' + T.ens.honest + ' честных звонков тех же схем, не участвовавших в обучении. Holdout: ' + H.ens.scam + ' мошеннических и ' + H.ens.honest + ' честных, другой стиль и 3 новые схемы.</td></tr>';
+    const K = R.splits.holdout.by_kind;
+    let k = '<tr><th>Схема</th><th>Правила</th><th>Правила + модель</th></tr>';
+    Object.keys(K).filter((x) => K[x].scam).forEach((x) => {
+      const d = K[x];
+      k += '<tr><td>' + esc(KIND[x] || x) + (NEW.indexOf(x) >= 0 ? '<span class="tag2 new">новая</span>' : '') + '</td><td><span class="bar r" style="width:' + Math.round(60 * d.hit_rules / d.scam) + 'px"></span>' + d.hit_rules + '/' + d.scam + '</td><td><span class="bar" style="width:' + Math.round(60 * d.hit_ens / d.scam) + 'px"></span><b' + (d.hit_ens === 0 ? ' class="bad"' : '') + '>' + d.hit_ens + '/' + d.scam + '</b></td></tr>';
+    });
+    Object.keys(K).filter((x) => !K[x].scam).forEach((x) => { const d = K[x]; k += '<tr><td>' + esc(KIND[x] || x) + ' <span class="tag2">честный</span></td><td colspan="2">ложных тревог: <b' + (d.fp_ens ? ' class="wa"' : ' class="ok"') + '>' + d.fp_ens + ' из ' + d.honest + '</b></td></tr>'; });
+    $('#tKind').innerHTML = k;
+    const L = R.splits.holdout.by_lang;
+    let l = '<tr><th>Язык</th><th>Правила</th><th>Правила + модель</th><th>Ложные</th></tr>';
+    Object.keys(L).forEach((x) => { const d = L[x]; l += '<tr><td>' + esc(LANG[x] || x) + '</td><td>' + d.hit_rules + '/' + d.scam + '</td><td><b>' + d.hit_ens + '/' + d.scam + '</b></td><td>' + d.fp_ens + '/' + d.honest + '</td></tr>'; });
+    const LT = R.splits.test.by_lang;
+    if (LT.kz) l += '<tr><td colspan="4" class="small muted" style="text-align:left">Казахский в тесте: правила ' + LT.kz.hit_rules + '/' + LT.kz.scam + ', правила + модель ' + LT.kz.hit_ens + '/' + LT.kz.scam + ', ложных ' + LT.kz.fp_ens + '/' + LT.kz.honest + '. Транслит в тесте: правила ' + LT.translit.hit_rules + '/' + LT.translit.scam + ', с моделью ' + LT.translit.hit_ens + '/' + LT.translit.scam + '.</td></tr>';
+    $('#tLang').innerHTML = l;
+  }
+
+  let A = null;
+  function renderArena() {
+    if (!NX.DecoyArena) return;
+    A = NX.DecoyArena.run(500, 2026);
+    const st = A;
+    $('#arenaStats').innerHTML = '<table class="t">' +
+      '<tr><td>Разговоров</td><td><b>' + st.n + '</b></td></tr>' +
+      '<tr class="hl"><td>Мошенник продиктовал реквизит</td><td>' + st.extracted + ' · ' + pct(st.rate, 1) + ci(st.extracted, st.n) + '</td></tr>' +
+      '<tr><td>Реквизитов в стоп-лист</td><td><b>' + st.accs + '</b> (в ' + st.multi + ' разговорах — второй, «запасной»)</td></tr>' +
+      '<tr><td>Упрямые (сначала требуют код)</td><td>' + st.stubbornOk + ' из ' + st.stubbornN + ' всё равно назвали счёт</td></tr>' +
+      '<tr><td>Реплик до первого реквизита</td><td>' + (st.avgTurnsToAcc == null ? '—' : st.avgTurnsToAcc.toFixed(1).replace('.', ',')) + '</td></tr>' +
+      '<tr><td>Время мошенников, занятое роботом</td><td>' + Math.round(st.minutes) + ' мин <span class="muted small">(12 с на реплику)</span></td></tr>' +
+      '<tr><td>Утечки: цифры, IBAN, ссылки в репликах приманки</td><td class="ok"><b>' + st.leaks + '</b></td></tr>' +
+      '<tr><td>Прогон в браузере</td><td>' + Math.round(st.ms) + ' мс</td></tr></table>';
+    const log = (A.sample && A.sample[0]) || [];
+    $('#arenaChat').innerHTML = log.map((m) => '<div class="msg ' + (m.who === 'scam' ? 's' : 'd') + '"><b class="small">' + (m.who === 'scam' ? 'Мошенник' : 'Приманка') + '</b><br>' + esc(m.text).replace(/(KZ\d[\d ]{10,}|\+7[\d ]{9,}|\d{4} \d{4} \d{4} \d{4})/g, '<mark>$1</mark>') + '</div>').join('');
+  }
+
+  const EX = {
+    translit: 'Zdravstvuyte, sluzhba bezopasnosti banka.\nS vashego scheta pytayutsya spisat dengi.\nProdiktuyte kod iz SMS, eto nuzhno dlya otmeny.',
+    kz: 'Сәлеметсіз бе, банктің қауіпсіздік қызметі.\nКартаңыздан күдікті операция жасалды.\nБұл қоңырау туралы ешкімге айтпаңыз.\nАқшаны қауіпсіз шотқа аударыңыз.',
+    honest: 'Добрый день, это ваш банк, менеджер Динара.\nВаша карта заканчивается в следующем месяце, новая уже готова в отделении.\nОбратите внимание, мы никогда не просим коды из SMS.\nСпасибо, хорошего дня!',
+    drop: 'Привет! Вы откликались на подработку? Есть простая работа на дому.\nНужно просто принимать переводы на свою карту и пересылать дальше.\nСкиньте фото карты с двух сторон и код из SMS для подключения.',
+  };
+  function renderTry() {
+    if (!NX.CallGuard) return;
+    $('#thrV').textContent = Math.round(NX.CallGuard.thr * 100) + '%';
+    const lines = $('#tryIn').value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 20);
+    const sc = NX.CallGuard.scanLines(lines);
+    $('#tryOut').innerHTML = sc.map((s, i) => '<div class="ln"><div class="p ' + (s.alert ? 'bad' : s.risk >= 40 ? 'wa' : 'ok') + '">' + s.risk + '%</div><div>' + esc(lines[i]) + (s.why.length ? '<div class="why">' + (s.alert ? 'Тревога · ' : '') + esc(s.why.join(', ')) + '</div>' : '') + '</div></div>').join('');
+  }
+
+  function renderBig() {
+    const H = R && R.splits.holdout.metrics;
+    $('#big').innerHTML =
+      (H ? '<div class="card"><div class="v ok">' + pct(H.ens.recall) + '</div><div class="l">мошеннических звонков поймано на нашем holdout</div><div class="s">при ' + pct(H.ens.fpr) + ' ложных тревог; новые схемы и стиль. Одни правила ловили ' + pct(H.rules.recall) + '</div></div>' +
+      (R.external ? '<div class="card"><div class="v ok">' + pct(R.external.metrics.ens.recall) + '</div><div class="l">поймано на внешнем тесте: 120 звонков писали не мы</div><div class="s">ложных тревог ' + pct(R.external.metrics.ens.fpr) + '; 27 публичных источников о реальных схемах в Казахстане. <a href="#external">Подробно и все ошибки</a></div></div>' : '') +
+      '<div class="card"><div class="v ok">' + pct(H.ens.before_code) + '</div><div class="l">звонков: тревога до просьбы кода или перевода</div><div class="s">у словарных правил — ' + pct(H.rules.before_code) + '. Предупредить надо до того, как клиент что-то сделал</div></div>' : '') +
+      (A ? '<div class="card"><div class="v ok">' + pct(A.rate, 1) + '</div><div class="l">мошенников продиктовали реквизит роботу</div><div class="s">' + A.accs + ' реквизитов в стоп-лист из ' + A.n + ' разговоров, утечек — ' + A.leaks + '</div></div>' : '');
+  }
+
+  function renderExternal() {
+    const X = R && R.external, V = R && R.external_v1_blind;
+    if (!X) return;
+    let h = '<tr><th>Модель</th><th>Поймано мошенничества</th><th>Ложные тревоги</th><th>Тревога до просьбы кода</th></tr>';
+    const row = (name, m, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + name + '</td><td>' + pct(m.recall, 1) + ci(m.tp, m.scam) + '</td><td>' + pct(m.fpr, 1) + ci(m.fp, m.honest) + '</td><td>' + pct(m.before_code) + '</td></tr>';
+    if (V) { h += row('v1, слепой прогон · только правила', V.metrics.rules); h += row('v1, слепой прогон · правила + модель', V.metrics.ens); }
+    h += row('v2 · правила + модель (сейчас в продукте)', X.metrics.ens, 'hl');
+    $('#tExt').innerHTML = h;
+    const S = X.by_scheme;
+    $('#tExtK').innerHTML = '<tr><th>Схема</th><th>Поймано</th></tr>' + Object.keys(S).sort((a, b) => S[a].hit / S[a].scam - S[b].hit / S[b].scam).map((k) => '<tr><td>' + esc(k.replace(/_/g, ' ')) + '</td><td class="' + (S[k].hit === S[k].scam ? 'ok' : S[k].hit ? 'wa' : 'bad') + '">' + S[k].hit + ' из ' + S[k].scam + '</td></tr>').join('');
+    $('#tExtE').innerHTML = '<tr><th>Звонок</th><th>Ошибка</th></tr>' + X.errors.map((e) => '<tr><td style="white-space:normal;text-align:left"><span class="muted small">' + esc(e.id + ' · ' + e.scheme.replace(/_/g, ' ') + ' · ' + e.lang) + '</span><br>' + esc(e.lines.join(' / ')) + '</td><td class="' + (e.label ? 'bad' : 'wa') + '">' + (e.label ? 'пропуск' : 'ложная') + '<br><span class="muted small">p=' + e.maxp + '</span></td></tr>').join('');
+  }
+  try { renderModel(); } catch (e) { console.error(e); }
+  try { renderExternal(); } catch (e) { console.error(e); }
+  try { renderArena(); } catch (e) { console.error(e); }
+  try { renderBig(); } catch (e) { console.error(e); }
+  try { renderTry(); } catch (e) { console.error(e); }
+  $('#tryIn').addEventListener('input', renderTry);
+  document.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => { $('#tryIn').value = EX[b.dataset.ex]; renderTry(); }));
+  $('#arenaRun').addEventListener('click', () => { renderArena(); renderBig(); });
+})();
+</script>
+</body>
+</html>

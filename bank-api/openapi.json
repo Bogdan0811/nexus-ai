@@ -1,1367 +1,1534 @@
 {
- "openapi": "3.0.3",
- "info": {
-  "title": "NEXUS Bank API",
-  "version": "1.1.0",
-  "description": "Антифрод NEXUS для банков: оценка переводов до проведения, сигнал о звонке мошенника, общий стоп-лист реквизитов, проверка сообщений, вебхуки. Песочница: ключ nx_test_sandbox_2026 (данные вымышленные). Подпись для боевых ключей: X-Nexus-Signature = hex(HMAC-SHA256(secret, timestamp.METHOD.path.body)), X-Nexus-Timestamp — unix-секунды (±5 минут). Свои ключи test/live выдаются в кабинете: https://itudron.ru/bank-api/console.html"
- },
- "servers": [
-  {
-   "url": "https://itudron.ru/bank-api/v1",
-   "description": "Песочница"
-  }
- ],
- "security": [
-  {
-   "bearer": []
-  }
- ],
- "tags": [
-  {
-   "name": "Переводы"
+  "openapi": "3.0.3",
+  "info": {
+    "title": "NEXUS Bank API",
+    "version": "1.3.0",
+    "description": "Антифрод NEXUS для банков: оценка переводов до проведения, сигнал о звонке мошенника, общий стоп-лист реквизитов, проверка сообщений, вебхуки. Песочница: ключ nx_test_sandbox_2026 (данные вымышленные). Подпись для боевых ключей: X-Nexus-Signature = hex(HMAC-SHA256(secret, timestamp.METHOD.path.body)), X-Nexus-Timestamp — unix-секунды (±5 минут). Свои ключи test/live выдаются в кабинете: https://itudron.ru/bank-api/console.html"
   },
-  {
-   "name": "Звонки"
-  },
-  {
-   "name": "Стоп-лист"
-  },
-  {
-   "name": "Сообщения"
-  },
-  {
-   "name": "Инциденты и вебхуки"
-  },
-  {
-   "name": "Служебное"
-  }
- ],
- "paths": {
-  "/health": {
-   "get": {
-    "tags": [
-     "Служебное"
-    ],
-    "summary": "Статус API",
-    "security": [],
-    "responses": {
-     "200": {
-      "description": "OK"
-     }
+  "servers": [
+    {
+      "url": "https://itudron.ru/bank-api/v1",
+      "description": "Песочница"
     }
-   }
-  },
-  "/transfers/score": {
-   "post": {
-    "tags": [
-     "Переводы"
-    ],
-    "summary": "Оценить перевод до проведения",
-    "parameters": [
-     {
-      "name": "Idempotency-Key",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string"
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Переводы"
+    },
+    {
+      "name": "Звонки"
+    },
+    {
+      "name": "Стоп-лист"
+    },
+    {
+      "name": "Сообщения"
+    },
+    {
+      "name": "Инциденты и вебхуки"
+    },
+    {
+      "name": "Служебное"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Служебное"
+        ],
+        "summary": "Статус API",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/transfers/score": {
+      "post": {
+        "tags": [
+          "Переводы"
+        ],
+        "summary": "Оценить перевод до проведения",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Повтор с тем же ключом вернёт прежний ответ без повторного действия (24 ч)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferScoreRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Решение по переводу",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TransferScoreResult"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/transfers/{transfer_id}/outcome": {
+      "post": {
+        "tags": [
+          "Переводы"
+        ],
+        "summary": "Сообщить итог перевода",
+        "parameters": [
+          {
+            "name": "transfer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Повтор с тем же ключом вернёт прежний ответ без повторного действия (24 ч)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Итог принят",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/calls/events": {
+      "post": {
+        "tags": [
+          "Звонки"
+        ],
+        "summary": "Сигнал о звонке клиента",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Повтор с тем же ключом вернёт прежний ответ без повторного действия (24 ч)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Состояние звонка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/clients/{client_id}/call-state": {
+      "get": {
+        "tags": [
+          "Звонки"
+        ],
+        "summary": "Идёт ли у клиента опасный звонок",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Состояние звонка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/stoplist/check": {
+      "get": {
+        "tags": [
+          "Стоп-лист"
+        ],
+        "summary": "Проверить реквизит",
+        "parameters": [
+          {
+            "name": "value",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "IBAN, номер карты или телефон"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "iban",
+                "card",
+                "phone"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Результат проверки",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/stoplist": {
+      "get": {
+        "tags": [
+          "Стоп-лист"
+        ],
+        "summary": "Список записей",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "suspected",
+                "corroborated",
+                "confirmed",
+                "revoked"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Записи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/stoplist/reports": {
+      "post": {
+        "tags": [
+          "Стоп-лист"
+        ],
+        "summary": "Сообщить о реквизите мошенника",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Повтор с тем же ключом вернёт прежний ответ без повторного действия (24 ч)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoplistReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Запись создана или обновлена"
+          }
+        }
+      }
+    },
+    "/stoplist/{id}/decision": {
+      "post": {
+        "tags": [
+          "Стоп-лист"
+        ],
+        "summary": "Решение аналитика (confirm требует двух разных analyst_id)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoplistDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Решение принято",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/messages/check": {
+      "post": {
+        "tags": [
+          "Сообщения"
+        ],
+        "summary": "Проверить SMS / WhatsApp / Telegram",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCheck"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Результат проверки",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/incidents": {
+      "get": {
+        "tags": [
+          "Инциденты и вебхуки"
+        ],
+        "summary": "Лента инцидентов",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Инциденты",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/webhooks": {
+      "post": {
+        "tags": [
+          "Инциденты и вебхуки"
+        ],
+        "summary": "Подписаться на события",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Вебхук создан; secret показывается один раз"
+          }
+        }
       },
-      "description": "Повтор с тем же ключом вернёт прежний ответ без повторного действия (24 ч)"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/TransferScoreRequest"
-       }
+      "get": {
+        "tags": [
+          "Инциденты и вебхуки"
+        ],
+        "summary": "Список вебхуков",
+        "responses": {
+          "200": {
+            "description": "Вебхуки",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
       }
-     }
+    },
+    "/webhooks/{id}": {
+      "delete": {
+        "tags": [
+          "Инциденты и вебхуки"
+        ],
+        "summary": "Удалить вебхук",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Удалён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/webhooks/deliveries": {
+      "get": {
+        "tags": [
+          "Инциденты и вебхуки"
+        ],
+        "summary": "Журнал доставок",
+        "responses": {
+          "200": {
+            "description": "Доставки",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/sandbox/reset": {
+      "post": {
+        "tags": [
+          "Служебное"
+        ],
+        "summary": "Сбросить данные песочницы",
+        "responses": {
+          "200": {
+            "description": "Сброшено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/calls/transcript": {
+      "post": {
+        "tags": [
+          "Звонки"
+        ],
+        "summary": "Фраза из звонка: риск, стадии давления, реквизиты мошенника в стоп-лист",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallTranscript"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        },
+        "description": "Ответ содержит model — оценку обученной модели CallGuard (вероятность, порог, смысловые сигналы)."
+      }
+    },
+    "/calls/active": {
+      "get": {
+        "tags": [
+          "Звонки"
+        ],
+        "summary": "Клиенты, которые сейчас на звонке",
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/webhooks/{id}/test": {
+      "post": {
+        "tags": [
+          "Инциденты и вебхуки"
+        ],
+        "summary": "Тестовая доставка на адрес вебхука",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/calls/outbound": {
+      "post": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "Банк регистрирует свой исходящий звонок клиенту",
+        "description": "Только зарегистрированный звонок даёт ответ «да» кнопке «Банк мне звонит?». action=end снимает отметку.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "client_id"
+                ],
+                "properties": {
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "end"
+                    ]
+                  },
+                  "operator": {
+                    "type": "string"
+                  },
+                  "purpose": {
+                    "type": "string"
+                  },
+                  "ttl_minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Отметка звонка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "outbound_call": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/calls/verify": {
+      "get": {
+        "tags": [
+          "Calls"
+        ],
+        "summary": "«Банк мне звонит?» — проверка из приложения клиента",
+        "description": "Если банк не регистрировал звонок, риск текущего звонка поднимается до 95, переводы новым получателям удерживаются, создаётся инцидент bank_impersonation.",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ для клиента",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bank_is_calling": {
+                      "type": "boolean"
+                    },
+                    "client_message": {
+                      "type": "string"
+                    },
+                    "call": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/network/check": {
+      "get": {
+        "tags": [
+          "Stoplist"
+        ],
+        "summary": "Сеть NEXUS: у скольких других участников отмечен реквизит",
+        "description": "Раскрывается только счётчик участников и максимальный статус. 2+ независимых участника — удержание перевода (то же правило в /transfers/score, фактор network_hit). Приватность: сеть хранит только HMAC-SHA256 реквизита и псевдонимы участников; счета и данные клиентов не покидают банк (поле privacy в ответе).",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "iban",
+                "card",
+                "phone"
+              ]
+            }
+          },
+          {
+            "name": "value",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Счётчик",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "participants": {
+                      "type": "integer"
+                    },
+                    "max_status": {
+                      "type": "string"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "hold",
+                        "confirm",
+                        "none"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "API-ключ; для песочницы nx_test_sandbox_2026"
+      }
     },
     "responses": {
-     "200": {
-      "description": "Решение по переводу",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
-          },
-          "data": {
-           "$ref": "#/components/schemas/TransferScoreResult"
-          },
-          "request_id": {
-           "type": "string"
+      "Unauthorized": {
+        "description": "Нет ключа, неизвестный ключ или неверная подпись",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/transfers/{transfer_id}/outcome": {
-   "post": {
-    "tags": [
-     "Переводы"
-    ],
-    "summary": "Сообщить итог перевода",
-    "parameters": [
-     {
-      "name": "transfer_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     },
-     {
-      "name": "Idempotency-Key",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string"
       },
-      "description": "Повтор с тем же ключом вернёт прежний ответ без повторного действия (24 ч)"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/OutcomeRequest"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Итог принят",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
-          },
-          "data": {
-           "type": "object"
-          },
-          "request_id": {
-           "type": "string"
+      "Invalid": {
+        "description": "Ошибка во входных данных",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/calls/events": {
-   "post": {
-    "tags": [
-     "Звонки"
-    ],
-    "summary": "Сигнал о звонке клиента",
-    "parameters": [
-     {
-      "name": "Idempotency-Key",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string"
       },
-      "description": "Повтор с тем же ключом вернёт прежний ответ без повторного действия (24 ч)"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/CallEvent"
-       }
+      "RateLimited": {
+        "description": "Больше 120 запросов в минуту на ключ",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
-     }
     },
-    "responses": {
-     "200": {
-      "description": "Состояние звонка",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
           "ok": {
-           "type": "boolean"
+            "type": "boolean",
+            "example": false
           },
-          "data": {
-           "type": "object"
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
           },
           "request_id": {
-           "type": "string"
+            "type": "string"
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/clients/{client_id}/call-state": {
-   "get": {
-    "tags": [
-     "Звонки"
-    ],
-    "summary": "Идёт ли у клиента опасный звонок",
-    "parameters": [
-     {
-      "name": "client_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Состояние звонка",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
-          },
-          "data": {
-           "type": "object"
-          },
-          "request_id": {
-           "type": "string"
-          }
-         }
-        }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/stoplist/check": {
-   "get": {
-    "tags": [
-     "Стоп-лист"
-    ],
-    "summary": "Проверить реквизит",
-    "parameters": [
-     {
-      "name": "value",
-      "in": "query",
-      "required": true,
-      "schema": {
-       "type": "string"
       },
-      "description": "IBAN, номер карты или телефон"
-     },
-     {
-      "name": "type",
-      "in": "query",
-      "schema": {
-       "type": "string",
-       "enum": [
-        "iban",
-        "card",
-        "phone"
-       ]
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Результат проверки",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      "Requisite": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "iban",
+              "card",
+              "phone"
+            ]
           },
-          "data": {
-           "type": "object"
-          },
-          "request_id": {
-           "type": "string"
+          "value": {
+            "type": "string",
+            "example": "KZ33 9KZT 0031 7702 4419"
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/stoplist": {
-   "get": {
-    "tags": [
-     "Стоп-лист"
-    ],
-    "summary": "Список записей",
-    "parameters": [
-     {
-      "name": "status",
-      "in": "query",
-      "schema": {
-       "type": "string",
-       "enum": [
-        "suspected",
-        "corroborated",
-        "confirmed",
-        "revoked"
-       ]
-      }
-     },
-     {
-      "name": "limit",
-      "in": "query",
-      "schema": {
-       "type": "integer",
-       "maximum": 200
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Записи",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
-          },
-          "data": {
-           "type": "object"
-          },
-          "request_id": {
-           "type": "string"
-          }
-         }
-        }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/stoplist/reports": {
-   "post": {
-    "tags": [
-     "Стоп-лист"
-    ],
-    "summary": "Сообщить о реквизите мошенника",
-    "parameters": [
-     {
-      "name": "Idempotency-Key",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "type": "string"
       },
-      "description": "Повтор с тем же ключом вернёт прежний ответ без повторного действия (24 ч)"
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/StoplistReport"
-       }
-      }
-     }
-    },
-    "responses": {
-     "201": {
-      "description": "Запись создана или обновлена"
-     }
-    }
-   }
-  },
-  "/stoplist/{id}/decision": {
-   "post": {
-    "tags": [
-     "Стоп-лист"
-    ],
-    "summary": "Решение аналитика (confirm требует двух разных analyst_id)",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/StoplistDecision"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Решение принято",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      "TransferScoreRequest": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "amount",
+          "recipient"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "description": "Внутренний ID клиента банка (без ФИО и ИИН)",
+            "example": "c-1042"
           },
-          "data": {
-           "type": "object"
+          "amount": {
+            "type": "integer",
+            "description": "Сумма в тенге",
+            "example": 450000
           },
-          "request_id": {
-           "type": "string"
+          "currency": {
+            "type": "string",
+            "default": "KZT"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/Requisite"
+          },
+          "purpose": {
+            "type": "string",
+            "example": "на безопасный счёт"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "web",
+              "branch",
+              "atm",
+              "api"
+            ],
+            "default": "mobile"
+          },
+          "on_call": {
+            "type": "boolean",
+            "description": "Клиент сейчас говорит по телефону (если банк это знает)"
+          },
+          "client_profile": {
+            "type": "object",
+            "properties": {
+              "avg_transfer": {
+                "type": "integer"
+              },
+              "balance": {
+                "type": "integer"
+              },
+              "known_recipient": {
+                "type": "boolean"
+              }
+            }
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/messages/check": {
-   "post": {
-    "tags": [
-     "Сообщения"
-    ],
-    "summary": "Проверить SMS / WhatsApp / Telegram",
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/MessageCheck"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Результат проверки",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      },
+      "Reason": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "stoplist_hit",
+              "stoplist_suspected",
+              "active_call",
+              "new_recipient",
+              "unusual_amount",
+              "half_balance",
+              "suspicious_purpose",
+              "recent_scam_message",
+              "burst",
+              "night",
+              "checksum_failed"
+            ]
           },
-          "data": {
-           "type": "object"
+          "weight": {
+            "type": "integer"
           },
-          "request_id": {
-           "type": "string"
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/incidents": {
-   "get": {
-    "tags": [
-     "Инциденты и вебхуки"
-    ],
-    "summary": "Лента инцидентов",
-    "parameters": [
-     {
-      "name": "limit",
-      "in": "query",
-      "schema": {
-       "type": "integer",
-       "maximum": 200
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Инциденты",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      },
+      "TransferScoreResult": {
+        "type": "object",
+        "properties": {
+          "transfer_id": {
+            "type": "string"
           },
-          "data": {
-           "type": "object"
+          "decision": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "confirm",
+              "hold"
+            ]
           },
-          "request_id": {
-           "type": "string"
+          "risk_score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "recommended_action": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            }
+          },
+          "rules_applied": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "call": {
+            "type": "object"
+          },
+          "stoplist": {
+            "type": "object",
+            "nullable": true
+          },
+          "incident_id": {
+            "type": "string"
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/webhooks": {
-   "post": {
-    "tags": [
-     "Инциденты и вебхуки"
-    ],
-    "summary": "Подписаться на события",
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/WebhookCreate"
-       }
-      }
-     }
-    },
-    "responses": {
-     "201": {
-      "description": "Вебхук создан; secret показывается один раз"
-     }
-    }
-   },
-   "get": {
-    "tags": [
-     "Инциденты и вебхуки"
-    ],
-    "summary": "Список вебхуков",
-    "responses": {
-     "200": {
-      "description": "Вебхуки",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      },
+      "OutcomeRequest": {
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "executed",
+              "cancelled_by_client",
+              "fraud_confirmed",
+              "false_positive"
+            ]
           },
-          "data": {
-           "type": "object"
-          },
-          "request_id": {
-           "type": "string"
+          "comment": {
+            "type": "string"
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/webhooks/{id}": {
-   "delete": {
-    "tags": [
-     "Инциденты и вебхуки"
-    ],
-    "summary": "Удалить вебхук",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Удалён",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      },
+      "CallEvent": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "event"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
           },
-          "data": {
-           "type": "object"
+          "event": {
+            "type": "string",
+            "enum": [
+              "started",
+              "risk_update",
+              "ended"
+            ]
           },
-          "request_id": {
-           "type": "string"
+          "risk_score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "scheme": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "app",
+              "sdk",
+              "operator",
+              "ivr",
+              "call_center"
+            ],
+            "default": "app",
+            "description": "Откуда сигнал о звонке"
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/webhooks/deliveries": {
-   "get": {
-    "tags": [
-     "Инциденты и вебхуки"
-    ],
-    "summary": "Журнал доставок",
-    "responses": {
-     "200": {
-      "description": "Доставки",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      },
+      "StoplistReport": {
+        "type": "object",
+        "required": [
+          "value",
+          "source"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "iban",
+              "card",
+              "phone"
+            ]
           },
-          "data": {
-           "type": "object"
+          "value": {
+            "type": "string"
           },
-          "request_id": {
-           "type": "string"
+          "source": {
+            "type": "string",
+            "enum": [
+              "decoy",
+              "client_report",
+              "bank",
+              "partner",
+              "call_shield"
+            ]
+          },
+          "reporter_id": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/sandbox/reset": {
-   "post": {
-    "tags": [
-     "Служебное"
-    ],
-    "summary": "Сбросить данные песочницы",
-    "responses": {
-     "200": {
-      "description": "Сброшено",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      },
+      "StoplistDecision": {
+        "type": "object",
+        "required": [
+          "decision",
+          "analyst_id"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "revoke"
+            ]
           },
-          "data": {
-           "type": "object"
-          },
-          "request_id": {
-           "type": "string"
+          "analyst_id": {
+            "type": "string"
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/calls/transcript": {
-   "post": {
-    "tags": [
-     "Звонки"
-    ],
-    "summary": "Фраза из звонка: риск, стадии давления, реквизиты мошенника в стоп-лист",
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/CallTranscript"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Успешный ответ",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      },
+      "MessageCheck": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 5000
           },
-          "data": {
-           "type": "object"
+          "channel": {
+            "type": "string",
+            "enum": [
+              "sms",
+              "whatsapp",
+              "telegram",
+              "email",
+              "other"
+            ]
           },
-          "request_id": {
-           "type": "string"
+          "client_id": {
+            "type": "string"
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     },
-     "422": {
-      "$ref": "#/components/responses/Invalid"
-     }
-    }
-   }
-  },
-  "/calls/active": {
-   "get": {
-    "tags": [
-     "Звонки"
-    ],
-    "summary": "Клиенты, которые сейчас на звонке",
-    "responses": {
-     "200": {
-      "description": "Успешный ответ",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      },
+      "WebhookCreate": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://antifraud.yourbank.kz/nexus"
           },
-          "data": {
-           "type": "object"
-          },
-          "request_id": {
-           "type": "string"
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "*",
+                "transfer.held",
+                "transfer.confirm_required",
+                "incident.created",
+                "stoplist.status_changed",
+                "call.high_risk"
+              ]
+            }
           }
-         }
         }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
-    }
-   }
-  },
-  "/webhooks/{id}/test": {
-   "post": {
-    "tags": [
-     "Инциденты и вебхуки"
-    ],
-    "summary": "Тестовая доставка на адрес вебхука",
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Успешный ответ",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "ok": {
-           "type": "boolean"
+      },
+      "CallTranscript": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "text"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "maxLength": 64
           },
-          "data": {
-           "type": "object"
+          "call_id": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "ID звонка; новый call_id начинает историю заново"
           },
-          "request_id": {
-           "type": "string"
+          "speaker": {
+            "type": "string",
+            "enum": [
+              "caller",
+              "client"
+            ],
+            "default": "caller"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Распознанная фраза (русский или казахский)"
           }
-         }
+        },
+        "example": {
+          "client_id": "c-1042",
+          "call_id": "call-77812",
+          "speaker": "caller",
+          "text": "Срочно переведите всё на безопасный счёт KZ12 9KZT 0000 1234 5678"
         }
-       }
       }
-     },
-     "401": {
-      "$ref": "#/components/responses/Unauthorized"
-     },
-     "429": {
-      "$ref": "#/components/responses/RateLimited"
-     }
     }
-   }
   }
- },
- "components": {
-  "securitySchemes": {
-   "bearer": {
-    "type": "http",
-    "scheme": "bearer",
-    "description": "API-ключ; для песочницы nx_test_sandbox_2026"
-   }
-  },
-  "responses": {
-   "Unauthorized": {
-    "description": "Нет ключа, неизвестный ключ или неверная подпись",
-    "content": {
-     "application/json": {
-      "schema": {
-       "$ref": "#/components/schemas/Error"
-      }
-     }
-    }
-   },
-   "Invalid": {
-    "description": "Ошибка во входных данных",
-    "content": {
-     "application/json": {
-      "schema": {
-       "$ref": "#/components/schemas/Error"
-      }
-     }
-    }
-   },
-   "RateLimited": {
-    "description": "Больше 120 запросов в минуту на ключ",
-    "content": {
-     "application/json": {
-      "schema": {
-       "$ref": "#/components/schemas/Error"
-      }
-     }
-    }
-   }
-  },
-  "schemas": {
-   "Error": {
-    "type": "object",
-    "properties": {
-     "ok": {
-      "type": "boolean",
-      "example": false
-     },
-     "error": {
-      "type": "object",
-      "properties": {
-       "code": {
-        "type": "string"
-       },
-       "message": {
-        "type": "string"
-       }
-      }
-     },
-     "request_id": {
-      "type": "string"
-     }
-    }
-   },
-   "Requisite": {
-    "type": "object",
-    "required": [
-     "value"
-    ],
-    "properties": {
-     "type": {
-      "type": "string",
-      "enum": [
-       "iban",
-       "card",
-       "phone"
-      ]
-     },
-     "value": {
-      "type": "string",
-      "example": "KZ33 9KZT 0031 7702 4419"
-     }
-    }
-   },
-   "TransferScoreRequest": {
-    "type": "object",
-    "required": [
-     "client_id",
-     "amount",
-     "recipient"
-    ],
-    "properties": {
-     "client_id": {
-      "type": "string",
-      "description": "Внутренний ID клиента банка (без ФИО и ИИН)",
-      "example": "c-1042"
-     },
-     "amount": {
-      "type": "integer",
-      "description": "Сумма в тенге",
-      "example": 450000
-     },
-     "currency": {
-      "type": "string",
-      "default": "KZT"
-     },
-     "recipient": {
-      "$ref": "#/components/schemas/Requisite"
-     },
-     "purpose": {
-      "type": "string",
-      "example": "на безопасный счёт"
-     },
-     "channel": {
-      "type": "string",
-      "enum": [
-       "mobile",
-       "web",
-       "branch",
-       "atm",
-       "api"
-      ],
-      "default": "mobile"
-     },
-     "on_call": {
-      "type": "boolean",
-      "description": "Клиент сейчас говорит по телефону (если банк это знает)"
-     },
-     "client_profile": {
-      "type": "object",
-      "properties": {
-       "avg_transfer": {
-        "type": "integer"
-       },
-       "balance": {
-        "type": "integer"
-       },
-       "known_recipient": {
-        "type": "boolean"
-       }
-      }
-     }
-    }
-   },
-   "Reason": {
-    "type": "object",
-    "properties": {
-     "code": {
-      "type": "string",
-      "enum": [
-       "stoplist_hit",
-       "stoplist_suspected",
-       "active_call",
-       "new_recipient",
-       "unusual_amount",
-       "half_balance",
-       "suspicious_purpose",
-       "recent_scam_message",
-       "burst",
-       "night",
-       "checksum_failed"
-      ]
-     },
-     "weight": {
-      "type": "integer"
-     },
-     "title": {
-      "type": "string"
-     },
-     "detail": {
-      "type": "string"
-     }
-    }
-   },
-   "TransferScoreResult": {
-    "type": "object",
-    "properties": {
-     "transfer_id": {
-      "type": "string"
-     },
-     "decision": {
-      "type": "string",
-      "enum": [
-       "allow",
-       "confirm",
-       "hold"
-      ]
-     },
-     "risk_score": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100
-     },
-     "recommended_action": {
-      "type": "string"
-     },
-     "reasons": {
-      "type": "array",
-      "items": {
-       "$ref": "#/components/schemas/Reason"
-      }
-     },
-     "rules_applied": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
-     "call": {
-      "type": "object"
-     },
-     "stoplist": {
-      "type": "object",
-      "nullable": true
-     },
-     "incident_id": {
-      "type": "string"
-     }
-    }
-   },
-   "OutcomeRequest": {
-    "type": "object",
-    "required": [
-     "outcome"
-    ],
-    "properties": {
-     "outcome": {
-      "type": "string",
-      "enum": [
-       "executed",
-       "cancelled_by_client",
-       "fraud_confirmed",
-       "false_positive"
-      ]
-     },
-     "comment": {
-      "type": "string"
-     }
-    }
-   },
-   "CallEvent": {
-    "type": "object",
-    "required": [
-     "client_id",
-     "event"
-    ],
-    "properties": {
-     "client_id": {
-      "type": "string"
-     },
-     "event": {
-      "type": "string",
-      "enum": [
-       "started",
-       "risk_update",
-       "ended"
-      ]
-     },
-     "risk_score": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100
-     },
-     "scheme": {
-      "type": "string"
-     },
-     "source": {
-      "type": "string",
-      "enum": [
-       "app",
-       "sdk",
-       "operator",
-       "ivr",
-       "call_center"
-      ],
-      "default": "app",
-      "description": "Откуда сигнал о звонке"
-     }
-    }
-   },
-   "StoplistReport": {
-    "type": "object",
-    "required": [
-     "value",
-     "source"
-    ],
-    "properties": {
-     "type": {
-      "type": "string",
-      "enum": [
-       "iban",
-       "card",
-       "phone"
-      ]
-     },
-     "value": {
-      "type": "string"
-     },
-     "source": {
-      "type": "string",
-      "enum": [
-       "decoy",
-       "client_report",
-       "bank",
-       "partner",
-       "call_shield"
-      ]
-     },
-     "reporter_id": {
-      "type": "string"
-     },
-     "comment": {
-      "type": "string"
-     }
-    }
-   },
-   "StoplistDecision": {
-    "type": "object",
-    "required": [
-     "decision",
-     "analyst_id"
-    ],
-    "properties": {
-     "decision": {
-      "type": "string",
-      "enum": [
-       "confirm",
-       "revoke"
-      ]
-     },
-     "analyst_id": {
-      "type": "string"
-     }
-    }
-   },
-   "MessageCheck": {
-    "type": "object",
-    "required": [
-     "text"
-    ],
-    "properties": {
-     "text": {
-      "type": "string",
-      "maxLength": 5000
-     },
-     "channel": {
-      "type": "string",
-      "enum": [
-       "sms",
-       "whatsapp",
-       "telegram",
-       "email",
-       "other"
-      ]
-     },
-     "client_id": {
-      "type": "string"
-     }
-    }
-   },
-   "WebhookCreate": {
-    "type": "object",
-    "required": [
-     "url"
-    ],
-    "properties": {
-     "url": {
-      "type": "string",
-      "format": "uri",
-      "example": "https://antifraud.yourbank.kz/nexus"
-     },
-     "events": {
-      "type": "array",
-      "items": {
-       "type": "string",
-       "enum": [
-        "*",
-        "transfer.held",
-        "transfer.confirm_required",
-        "incident.created",
-        "stoplist.status_changed",
-        "call.high_risk"
-       ]
-      }
-     }
-    }
-   },
-   "CallTranscript": {
-    "type": "object",
-    "required": [
-     "client_id",
-     "text"
-    ],
-    "properties": {
-     "client_id": {
-      "type": "string",
-      "maxLength": 64
-     },
-     "call_id": {
-      "type": "string",
-      "maxLength": 64,
-      "description": "ID звонка; новый call_id начинает историю заново"
-     },
-     "speaker": {
-      "type": "string",
-      "enum": [
-       "caller",
-       "client"
-      ],
-      "default": "caller"
-     },
-     "text": {
-      "type": "string",
-      "maxLength": 1000,
-      "description": "Распознанная фраза (русский или казахский)"
-     }
-    },
-    "example": {
-     "client_id": "c-1042",
-     "call_id": "call-77812",
-     "speaker": "caller",
-     "text": "Срочно переведите всё на безопасный счёт KZ12 9KZT 0000 1234 5678"
-    }
-   }
-  }
- }
 }

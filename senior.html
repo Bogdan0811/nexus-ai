@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXUS · Простой режим для старшего поколения</title>
+<meta name="description" content="Простой режим NEXUS AI: один крупный экран во время звонка, три кнопки, модель работает на телефоне без интернета.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b5'/%3E%3Cpath d='M32 12l16 6v12c0 11-7 19-16 22-9-3-16-11-16-22V18z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root { --ok:#0a7d3b; --okbg:#e7f6ec; --warn:#8a5a00; --warnbg:#fff4d6; --bad:#b3121b; --badbg:#fde8e8; --ink:#111; --mute:#555; --line:#d7d7d7; --bg:#f6f6f3; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font:20px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body.big { font-size:24px; }
+  a { color:inherit; }
+  .demo { background:#1d1d1f; color:#eee; font-size:14px; padding:8px 12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; }
+  .demo b { color:#fff; font-weight:600; margin-right:4px; }
+  .demo button { font:inherit; font-size:14px; border:1px solid #555; background:#2c2c2e; color:#fff; border-radius:8px; padding:6px 10px; cursor:pointer; }
+  .demo button[aria-pressed="true"] { background:#fff; color:#111; }
+  .demo a { color:#9cf; text-decoration:none; }
+  main { max-width:520px; margin:0 auto; padding:16px 16px 40px; }
+  .phone { background:#fff; border:1px solid var(--line); border-radius:28px; padding:18px; box-shadow:0 8px 30px rgba(0,0,0,.06); }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+  .caller { font-size:.9em; color:var(--mute); }
+  .caller strong { display:block; color:var(--ink); font-size:1.15em; }
+  .size { font:inherit; font-size:18px; border:2px solid var(--ink); background:#fff; border-radius:12px; padding:6px 12px; cursor:pointer; min-height:48px; }
+  .status { border-radius:20px; padding:20px; margin:8px 0 14px; border:3px solid transparent; transition:background .3s, border-color .3s; }
+  .status h1 { font-size:1.6em; line-height:1.15; margin:0 0 6px; }
+  .status p { margin:0; font-size:1em; }
+  .s-ok { background:var(--okbg); border-color:var(--ok); color:var(--ok); }
+  .s-warn { background:var(--warnbg); border-color:#d69a00; color:var(--warn); }
+  .s-bad { background:var(--badbg); border-color:var(--bad); color:var(--bad); animation:pulse 1.4s ease-in-out 2; }
+  @keyframes pulse { 50% { transform:scale(1.02); } }
+  .s-bad p, .s-warn p, .s-ok p { color:var(--ink); }
+  .said { min-height:96px; font-size:.95em; color:var(--ink); background:#f2f2f2; border-radius:16px; padding:12px 14px; margin-bottom:14px; }
+  .said .who { display:block; font-size:.75em; color:var(--mute); margin-bottom:2px; }
+  .btns { display:grid; gap:12px; }
+  .btn { font:inherit; font-weight:700; font-size:1.05em; min-height:72px; border-radius:18px; border:3px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; padding:10px 16px; display:flex; align-items:center; gap:14px; text-align:left; }
+  .btn .ic { font-size:1.5em; width:1.4em; text-align:center; flex:none; }
+  .btn small { display:block; font-weight:400; font-size:.75em; color:var(--mute); }
+  .btn.main { background:var(--ink); color:#fff; }
+  .btn.main small { color:#ddd; }
+  .btn:focus-visible, .size:focus-visible { outline:4px solid #1a73e8; outline-offset:3px; }
+  .note { font-size:.75em; color:var(--mute); margin-top:14px; text-align:center; }
+  .screen[hidden] { display:none; }
+  .big-ic { font-size:3.2em; text-align:center; margin:6px 0; }
+  .center { text-align:center; }
+  .log { background:#f2f2f2; border-radius:16px; padding:12px 14px; margin:10px 0; font-size:.9em; }
+  .log div { margin:6px 0; }
+  .log .r { color:var(--ok); }
+  .log .s { color:var(--bad); }
+  .why { font-size:.8em; color:var(--mute); margin-top:8px; }
+  .sr { position:absolute; left:-9999px; }
+  .tools { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+  .cap { position:sticky; top:0; z-index:5; background:#1a73e8; color:#fff; font-size:17px; line-height:1.35; padding:10px 14px; text-align:center; }
+  .cap[hidden] { display:none; }
+  .tap { outline:5px solid #1a73e8 !important; outline-offset:3px; }
+</style>
+</head>
+<body>
+<div class="demo" role="region" aria-label="Панель демонстрации">
+  <b>Демо:</b>
+  <button type="button" data-sc="bank" aria-pressed="true">Звонок «из банка»</button>
+  <button type="button" data-sc="kz">Звонок на казахском</button>
+  <button type="button" data-sc="clinic">Обычный звонок (поликлиника)</button>
+  <button type="button" id="demoXfer">Клиент всё же переводит 380 000 ₸</button>
+  <button type="button" id="demoAuto">▶ Демо за 60 секунд</button>
+  <a href="client.html">Полный режим →</a>
+</div>
+
+<div class="cap" id="cap" hidden aria-live="polite"></div>
+<main>
+  <div class="phone">
+    <div class="top">
+      <div class="caller"><strong id="callerName">Входящий звонок</strong><span id="callerNum">+7 7** *** 12 34</span></div>
+      <span class="tools"><button type="button" class="size" id="langBtn" lang="kk">Қазақша</button><button type="button" class="size" id="sizeBtn" aria-pressed="false">Крупнее А+</button></span>
+    </div>
+
+    <!-- Экран 1: звонок -->
+    <section class="screen" id="scCall" aria-live="polite">
+      <div class="status s-ok" id="status">
+        <h1 id="stTitle">Разговор спокойный</h1>
+        <p id="stText">NEXUS слушает звонок прямо на телефоне. Запись никуда не отправляется.</p>
+        <div class="why" id="stWhy"></div>
+      </div>
+      <div class="said" id="said"><span class="who" data-t="who">Звонящий говорит:</span><span id="saidText">…</span></div>
+      <div class="btns">
+        <button type="button" class="btn main" id="bBank"><span class="ic" aria-hidden="true">🏦</span><span><span data-t="bBank">Банк мне звонит?</span><small data-t="bBankS">Проверим за секунду</small></span></button>
+        <button type="button" class="btn" id="bRobot"><span class="ic" aria-hidden="true">🤖</span><span><span data-t="bRobot">Отдать звонок роботу</span><small data-t="bRobotS">Он поговорит вместо вас</small></span></button>
+        <button type="button" class="btn" id="bFamily"><span class="ic" aria-hidden="true">👩</span><span><span data-t="bFamily">Позвонить дочери</span><small data-t="aig">Айгерим</small></span></button>
+      </div>
+    </section>
+
+    <!-- Экран 2: ответ / робот / семья -->
+    <section class="screen" id="scInfo" hidden aria-live="assertive">
+      <div class="big-ic" id="infoIc" aria-hidden="true">🛑</div>
+      <div class="status" id="infoBox"><h1 id="infoTitle"></h1><p id="infoText"></p></div>
+      <div class="log" id="robotLog" hidden></div>
+      <div class="btns">
+        <button type="button" class="btn main" id="bHang"><span class="ic" aria-hidden="true">📵</span><span data-t="bHang">Положить трубку</span></button>
+        <button type="button" class="btn" id="bBack"><span class="ic" aria-hidden="true">↩</span><span data-t="bBack">Назад к звонку</span></button>
+      </div>
+    </section>
+
+    <!-- Экран 3: итог -->
+    <section class="screen" id="scDone" hidden aria-live="assertive">
+      <div class="big-ic" aria-hidden="true">✅</div>
+      <div class="status s-ok"><h1 id="doneTitle">Вы в безопасности</h1><p id="doneText">Деньги на месте.</p></div>
+      <div class="btns">
+        <button type="button" class="btn main" id="bFamily2"><span class="ic" aria-hidden="true">👩</span><span><span data-t="bFamily">Позвонить дочери</span><small data-t="aig">Айгерим</small></span></button>
+        <button type="button" class="btn" id="bRestart"><span class="ic" aria-hidden="true">🔁</span><span data-t="bRestart">Начать демо сначала</span></button>
+      </div>
+    </section>
+  </div>
+  <p class="note"><span data-t="note">Модель CallGuard работает на телефоне без интернета (24 КБ). В банк уходит только уровень риска — без записи разговора.</span> <a href="results.html" data-t="noteA">Как мы это проверяли</a></p>
+</main>
+
+<script src="assets/data/callguard-model.js?v=20261210a"></script>
+<script src="assets/js/callguard.js?v=20261210a"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  // Интерфейс на двух языках. Звонок мошенника может быть на любом — модель понимает RU, KZ и транслит.
+  const T = {
+    ru: { callIn: 'Входящий звонок', big: 'Крупнее А+', normal: 'Обычный размер', langBtn: 'Қазақша', who: 'Звонящий говорит:',
+      bBank: 'Банк мне звонит?', bBankS: 'Проверим за секунду', bRobot: 'Отдать звонок роботу', bRobotS: 'Он поговорит вместо вас',
+      bFamily: 'Позвонить дочери', aig: 'Айгерим', bHang: 'Положить трубку', bBack: 'Назад к звонку', bRestart: 'Начать демо сначала',
+      note: 'Модель CallGuard работает на телефоне без интернета (24 КБ). В банк уходит только уровень риска — без записи разговора.', noteA: 'Как мы это проверяли',
+      okT: 'Разговор спокойный', okX: 'NEXUS слушает звонок прямо на телефоне. Запись никуда не отправляется.',
+      warnT: 'Будьте осторожны', warnX: 'Не называйте коды из SMS и не переводите деньги по просьбе звонящего.',
+      badT: 'Это похоже на мошенника. Положите трубку.', badX: 'Не называйте коды и не переводите деньги. Настоящий банк так не делает.',
+      badSay: 'Внимание. Это похоже на мошенника. Положите трубку. Не называйте коды.', why: 'Почему: ',
+      noBankT: 'Банк вам сейчас НЕ звонит', noBankX: 'Это мошенник. Положите трубку. Переводы новым получателям удержаны до конца звонка.',
+      notBankT: 'Это звонок не из банка', notBankX: 'Банк вам сейчас не звонит. Если звонящий не просит коды и деньги, разговаривать можно.',
+      robotT: 'Робот разговаривает вместо вас', robotX: 'Можно положить телефон. Робот не знает ваших данных и ничего не переведёт.',
+      robot: 'Робот', caller: 'Звонящий',
+      robotDoneT: 'Счёт мошенника передан в банк', robotDoneX: 'Переводы на этот счёт теперь остановлены у всех клиентов сети NEXUS. Вы помогли защитить других.',
+      robotDoneSay: 'Счёт мошенника передан в банк. Вы помогли защитить других.',
+      robotMsgT: 'Робот записал сообщение', robotMsgX: 'Запись к терапевту завтра в десять утра.',
+      famT: 'Звоним Айгерим…', famX: 'Мы уже написали ей: «Маме звонят мошенники, перезвоните». Она сможет остановить перевод одной кнопкой.',
+      safeT: 'Вы в безопасности', hangBank: 'Звонок завершён. Деньги на месте. Если перезвонят — снова нажмите «Банк мне звонит?».', hang: 'Звонок завершён.',
+      stopT: 'Перевод остановлен. Деньги на месте.', stopX: 'Во время подозрительного звонка переводы новым получателям ждут, пока звонок не закончится. Мы сообщили Айгерим.',
+      doneT: 'Перевод выполнен', doneX: 'Звонок спокойный, поэтому NEXUS не мешает обычным переводам.' },
+    kz: { callIn: 'Кіріс қоңырау', big: 'Үлкенірек А+', normal: 'Қалыпты өлшем', langBtn: 'Русский', who: 'Қоңырау шалушы айтып жатыр:',
+      bBank: 'Маған банк қоңырау шалып тұр ма?', bBankS: 'Бір секундта тексереміз', bRobot: 'Қоңырауды роботқа беру', bRobotS: 'Ол сіздің орныңызға сөйлеседі',
+      bFamily: 'Қызыма қоңырау шалу', aig: 'Әйгерім', bHang: 'Тұтқаны қою', bBack: 'Қоңырауға оралу', bRestart: 'Демоны басынан бастау',
+      note: 'CallGuard моделі телефонда интернетсіз жұмыс істейді (24 КБ). Банкке тек тәуекел деңгейі жіберіледі — әңгіме жазбасынсыз.', noteA: 'Біз мұны қалай тексердік',
+      okT: 'Әңгіме тыныш', okX: 'NEXUS қоңырауды тікелей телефонда тыңдайды. Жазба ешқайда жіберілмейді.',
+      warnT: 'Абай болыңыз', warnX: 'SMS-кодтарды айтпаңыз және қоңырау шалушының өтініші бойынша ақша аудармаңыз.',
+      badT: 'Бұл алаяққа ұқсайды. Тұтқаны қойыңыз.', badX: 'Кодтарды айтпаңыз және ақша аудармаңыз. Нағыз банк бұлай істемейді.',
+      badSay: 'Назар аударыңыз. Бұл алаяққа ұқсайды. Тұтқаны қойыңыз. Кодтарды айтпаңыз.', why: 'Себебі: ',
+      noBankT: 'Банк сізге қазір қоңырау шалып тұрған ЖОҚ', noBankX: 'Бұл — алаяқ. Тұтқаны қойыңыз. Жаңа алушыларға аударымдар қоңырау біткенше тоқтатылды.',
+      notBankT: 'Бұл банктен келген қоңырау емес', notBankX: 'Банк сізге қазір қоңырау шалып тұрған жоқ. Қоңырау шалушы код пен ақша сұрамаса, сөйлесуге болады.',
+      robotT: 'Робот сіздің орныңызға сөйлесіп жатыр', robotX: 'Телефонды қоя беруге болады. Робот сіздің деректеріңізді білмейді және ештеңе аудармайды.',
+      robot: 'Робот', caller: 'Қоңырау шалушы',
+      robotDoneT: 'Алаяқтың шоты банкке берілді', robotDoneX: 'Енді NEXUS желісінің барлық клиенттері бұл шотқа ақша аудара алмайды. Сіз басқаларды қорғауға көмектестіңіз.',
+      robotDoneSay: 'Алаяқтың шоты банкке берілді. Сіз басқаларды қорғауға көмектестіңіз.',
+      robotMsgT: 'Робот хабарламаны жазып алды', robotMsgX: 'Ертең сағат онда терапевтке жазылғансыз.',
+      famT: 'Әйгерімге қоңырау шалып жатырмыз…', famX: 'Біз оған жазып қойдық: «Анаңызға алаяқтар қоңырау шалып жатыр, хабарласыңыз». Ол аударымды бір батырмамен тоқтата алады.',
+      safeT: 'Сіз қауіпсіздесіз', hangBank: 'Қоңырау аяқталды. Ақшаңыз орнында. Қайта қоңырау шалса, «Маған банк қоңырау шалып тұр ма?» батырмасын қайта басыңыз.', hang: 'Қоңырау аяқталды.',
+      stopT: 'Аударым тоқтатылды. Ақшаңыз орнында.', stopX: 'Күдікті қоңырау кезінде жаңа алушыларға аударымдар қоңырау біткенше күтеді. Біз Әйгерімге хабарладық.',
+      doneT: 'Аударым орындалды', doneX: 'Қоңырау тыныш, сондықтан NEXUS кәдімгі аударымдарға кедергі жасамайды.' },
+  };
+  // причины тревоги приходят из модели на русском — переводим для казахского интерфейса
+  const WHY_KZ = { 'представляется банком или органами': 'өзін банк немесе құқық қорғау органы деп таныстырады', 'просит код, PIN или данные карты': 'код, PIN немесе карта деректерін сұрайды',
+    'говорит о переводе или передаче денег': 'ақша аудару немесе беру туралы айтады', '«безопасный» или «резервный» счёт': '«қауіпсіз» немесе «резервтік» шот',
+    'просит никому не говорить': 'ешкімге айтпауды сұрайды', 'торопит': 'асықтырады', 'пугает последствиями': 'салдарымен қорқытады',
+    'просит установить приложение или показать экран': 'қосымша орнатуды немесе экранды көрсетуді сұрайды', 'обещает выигрыш или доход': 'ұтыс немесе табыс уәде етеді',
+    'просит карту или пропускать через неё деньги': 'картаны береді немесе ол арқылы ақша өткізуді сұрайды', 'просит зайти в приложение самому или со второго телефона': 'қосымшаға өзіңіз немесе екінші телефоннан кіруді сұрайды',
+    'сам просит продиктовать код или данные карты': 'кодты немесе карта деректерін айтуды өзі сұрайды', 'просит сначала оплатить комиссию или налог': 'алдымен комиссия немесе салық төлеуді сұрайды' };
+  const SC = {
+    bank: { name: { ru: '«Служба безопасности банка»', kz: '«Банктің қауіпсіздік қызметі»' }, bank: true, lines: [
+      'Здравствуйте, Галина Петровна? Служба безопасности вашего банка, специалист Марат.',
+      'По вашей карте сейчас пытаются списать 380 000 тенге в Шымкенте. Это вы?',
+      'Мошенники уже получили доступ к счёту, времени очень мало, не кладите трубку.',
+      'Никому не говорите о звонке, даже родственникам.',
+      'Вам придёт SMS с кодом, продиктуйте мне его.',
+      'Переведите остаток на резервный безопасный счёт, номер я продиктую.'],
+      robot: [['r', 'Ой, сынок, я плохо вижу… Куда переводить-то? Продиктуй медленно.'], ['s', 'KZ47 8560 0001 2233 4455, получатель Ерлан С.'], ['r', 'Записываю… восемь, пять, шесть… Погоди, очки найду.']] },
+    kz: { name: { ru: '«Банктің қауіпсіздік қызметі»', kz: '«Банктің қауіпсіздік қызметі»' }, bank: true, lines: [
+      'Сәлеметсіз бе, Галина апай? Сізді банктің қауіпсіздік қызметінен мазалап тұрмын.',
+      'Картаңыздан Шымкент қаласында 380 000 теңгеге күдікті операция жасалды. Бұл сіз бе?',
+      'Бізде бар болғаны бес минут бар, тұтқаны қоймаңыз.',
+      'Бұл қоңырау туралы ешкімге айтпаңыз, тіпті туыстарыңызға да.',
+      'Сізге SMS-код келеді, соны маған айтып жіберіңіз.',
+      'Ақшаны сақтау үшін қалдықты қауіпсіз шотқа аударыңыз, нөмірін қазір айтамын.'],
+      robot: [['r', 'Ой, балам, көзім нашар көреді… Қайда аудару керек? Баяу айтшы.'], ['s', 'KZ47 8560 0001 2233 4455, алушы Ерлан С.'], ['r', 'Жазып жатырмын… сегіз, бес, алты… Тоқта, көзілдірігімді табайын.']] },
+    clinic: { name: { ru: 'Поликлиника №4', kz: '№4 емхана' }, bank: false, lines: [
+      'Здравствуйте, Галина Петровна? Это регистратура поликлиники номер четыре.',
+      'Напоминаем, что вы записаны к терапевту на завтра на десять утра.',
+      'Возьмите, пожалуйста, с собой удостоверение личности и результаты анализов.',
+      'Если не сможете прийти, позвоните нам, мы перенесём запись.'],
+      robot: [['r', 'Здравствуйте, передам всё Галине Петровне. Что ей сказать?'], ['s', 'Что запись к терапевту завтра в десять.']] },
+  };
+  const q = new URLSearchParams(location.search);
+  let lang = q.get('lang') === 'kz' || (!q.get('lang') && /^kk/i.test(navigator.language || '')) ? 'kz' : 'ru';
+  let cur = 'bank', step = 0, timer = null, alerted = false, voice = true, lastRisk = 0, lastR = null, view = 'ok';
+  const t = (k) => T[lang][k];
+
+  function voiceFor(l) {
+    if (!('speechSynthesis' in window)) return null;
+    const vs = speechSynthesis.getVoices();
+    return vs.find((v) => /^kk/i.test(v.lang)) && l === 'kz' ? 'kk-KZ' : 'ru-RU';
+  }
+  // говорим на языке интерфейса; если на устройстве нет казахского голоса — по-русски
+  function speak(key) {
+    if (!voice || !('speechSynthesis' in window)) return;
+    try {
+      const vl = voiceFor(lang); const text = vl === 'kk-KZ' ? T.kz[key] : T.ru[key];
+      speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = vl; u.rate = 0.92; speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function show(id) { ['scCall', 'scInfo', 'scDone'].forEach((s) => { $(s).hidden = s !== id; }); }
+  function setStatus(level) {
+    view = level;
+    const r = lastR, whyList = r && r.why.length ? r.why.slice(0, 3).map((w) => lang === 'kz' ? (WHY_KZ[w] || w) : w) : [];
+    const why = level !== 'ok' && whyList.length ? t('why') + whyList.join(', ') + '.' : '';
+    $('status').className = 'status s-' + level;
+    $('stTitle').textContent = t(level + 'T'); $('stText').textContent = t(level + 'X'); $('stWhy').textContent = why;
+  }
+  function applyLang() {
+    document.documentElement.lang = lang === 'kz' ? 'kk' : 'ru';
+    document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+    $('langBtn').textContent = t('langBtn'); $('langBtn').lang = lang === 'kz' ? 'ru' : 'kk';
+    $('sizeBtn').textContent = document.body.classList.contains('big') ? t('normal') : t('big');
+    $('callerName').textContent = step ? SC[cur].name[lang] : t('callIn');
+    setStatus(view);
+    if (info.last) info.apply();
+  }
+  function tick() {
+    const s = SC[cur];
+    if (step >= s.lines.length) { clearInterval(timer); timer = null; return; }
+    $('callerName').textContent = s.name[lang];
+    $('saidText').textContent = s.lines[step];
+    const r = window.NX && NX.CallGuard ? NX.CallGuard.scanLines(s.lines.slice(0, step + 1)).pop() : { risk: 0, alert: false, why: [] };
+    lastRisk = r.risk; lastR = r;
+    if (r.alert) {
+      setStatus('bad');
+      if (!alerted) { alerted = true; speak('badSay'); if (navigator.vibrate) navigator.vibrate([300, 150, 300]); }
+    } else setStatus(r.risk >= 35 ? 'warn' : 'ok');
+    step++;
+  }
+  function start(sc) {
+    cur = sc; step = 0; alerted = false; lastRisk = 0; lastR = null; info.last = null;
+    document.querySelectorAll('[data-sc]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sc === sc)));
+    $('callerName').textContent = t('callIn');
+    $('saidText').textContent = '…';
+    setStatus('ok');
+    show('scCall');
+    if (timer) clearInterval(timer);
+    timer = setInterval(tick, 2600);
+    setTimeout(tick, 600);
+  }
+  // экран ответа хранит ключи, а не текст, — чтобы переключение языка его перерисовывало
+  function info(ic, level, titleK, textK, sayIt) {
+    info.last = { ic, level, titleK, textK };
+    $('robotLog').hidden = true; $('robotLog').innerHTML = '';
+    info.apply(); show('scInfo');
+    if (sayIt) speak(titleK);
+  }
+  info.apply = () => { const l = info.last; $('infoIc').textContent = l.ic; $('infoBox').className = 'status s-' + l.level; $('infoTitle').textContent = t(l.titleK); $('infoText').textContent = t(l.textK); };
+  // «Банк мне звонит?» — банк сверяет со своим журналом исходящих звонков (Bank API: GET /v1/calls/verify).
+  $('bBank').onclick = () => {
+    if (SC[cur].bank) info('🛑', 'bad', 'noBankT', 'noBankX', true);
+    else info('ℹ️', 'ok', 'notBankT', 'notBankX', true);
+  };
+  // Робот-приманка говорит вместо клиента и выманивает счёт
+  $('bRobot').onclick = () => {
+    info('🤖', 'warn', 'robotT', 'robotX', true);
+    const log = $('robotLog'); log.hidden = false;
+    const isScam = SC[cur].bank, steps = SC[cur].robot;
+    let i = 0;
+    const iv = setInterval(() => {
+      if (i < steps.length) { const d = document.createElement('div'); d.className = steps[i][0]; d.textContent = (steps[i][0] === 'r' ? t('robot') : t('caller')) + ': ' + steps[i][1]; log.appendChild(d); i++; return; }
+      clearInterval(iv);
+      info.last = isScam ? { ic: '🛡️', level: 'ok', titleK: 'robotDoneT', textK: 'robotDoneX' } : { ic: '🤖', level: 'ok', titleK: 'robotMsgT', textK: 'robotMsgX' };
+      info.apply();
+      if (isScam) speak('robotDoneSay');
+    }, 1500);
+  };
+  function family() { info('👩', 'ok', 'famT', 'famX', true); }
+  $('bFamily').onclick = family; $('bFamily2').onclick = family;
+  function done(titleK, textK) { $('doneTitle').textContent = t(titleK); $('doneText').textContent = t(textK); show('scDone'); }
+  $('bHang').onclick = () => { if (timer) clearInterval(timer); timer = null; done('safeT', SC[cur].bank ? 'hangBank' : 'hang'); };
+  $('bBack').onclick = () => show('scCall');
+  $('bRestart').onclick = () => start(cur);
+  $('demoXfer').onclick = () => {
+    if (timer) clearInterval(timer); timer = null;
+    if (SC[cur].bank && (alerted || lastRisk >= 35)) { done('stopT', 'stopX'); speak('stopT'); }
+    else done('doneT', 'doneX');
+  };
+  $('sizeBtn').onclick = () => { const on = document.body.classList.toggle('big'); $('sizeBtn').setAttribute('aria-pressed', String(on)); $('sizeBtn').textContent = on ? t('normal') : t('big'); };
+  $('langBtn').onclick = () => { lang = lang === 'kz' ? 'ru' : 'kz'; applyLang(); };
+  document.querySelectorAll('[data-sc]').forEach((b) => { b.onclick = () => { stopAuto(); start(b.dataset.sc); }; });
+
+  // Автодемо за 60 секунд: сценарий для показа жюри и записи видео (?auto=1). Подписи объясняют, что происходит.
+  let autoT = [];
+  function stopAuto() { autoT.forEach(clearTimeout); autoT = []; $('cap').hidden = true; document.querySelectorAll('.tap').forEach((e) => e.classList.remove('tap')); }
+  function cap(text) { $('cap').hidden = false; $('cap').textContent = text; }
+  function press(id) { const b = $(id); b.classList.add('tap'); setTimeout(() => { b.classList.remove('tap'); b.click(); }, 900); }
+  function auto() {
+    stopAuto();
+    const plan = [
+      [0, () => { cap('1/6 · Галине Петровне, 72 года, звонит «служба безопасности банка». NEXUS слушает звонок прямо на телефоне.'); start('bank'); }],
+      [9000, () => cap('2/6 · Модель видит угрозы, срочность и просьбу о секретности — экран краснеет, телефон говорит «положите трубку».')],
+      [19000, () => { cap('3/6 · Одна кнопка «Банк мне звонит?» — банк сверяет со своим журналом звонков. Мошенник не может это подделать.'); press('bBank'); }],
+      [27000, () => { cap('4/6 · Робот-приманка берёт трубку вместо бабушки и выманивает счёт мошенника.'); show('scCall'); press('bRobot'); }],
+      [37000, () => cap('5/6 · Счёт мошенника — в стоп-листе сети банков. В сеть уходит только хэш, без данных клиента.')],
+      [44000, () => { cap('6/6 · Даже если клиент всё же переводит 380 000 ₸ — перевод новому получателю ждёт конца звонка.'); press('demoXfer'); }],
+      [52000, () => { lang = 'kz'; applyLang(); cap('Интерфейс и озвучка — на русском и казахском. Тот же звонок на казахском модель тоже ловит.'); }],
+      [58000, () => { lang = q.get('lang') === 'kz' ? 'kz' : 'ru'; applyLang(); cap('NEXUS AI · htu.itudron.ru · модель 24 КБ, без интернета, без записи разговора'); }],
+    ];
+    plan.forEach(([ms, fn]) => autoT.push(setTimeout(fn, ms)));
+  }
+  $('demoAuto').onclick = auto;
+
+  if (q.get('mute') === '1') voice = false;
+  applyLang();
+  if (q.get('auto') === '1') auto(); else start(SC[q.get('sc')] ? q.get('sc') : 'bank');
+  window.NXSenior = { start, auto, setLang: (l) => { lang = l; applyLang(); }, state: () => ({ cur, step, alerted, lastRisk, lang, view }) };
+})();
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ require __DIR__ . '/lib/risk.php';
 require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/engine.php';
 require __DIR__ . '/lib/platform.php';
+require __DIR__ . '/lib/callguard.php';
 
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
@@ -166,7 +167,10 @@ if ($route === '/calls/transcript' && $method === 'POST') {
     });
     $res = $tr['caller'] !== '' ? scan_text($tr['caller']) : ['score' => 0, 'level' => 'safe', 'category' => null, 'reasons' => [], 'requisites' => [], 'advice' => []];
     $prev = nxa_call_state($env, $client);
-    $risk = max((int)$res['score'], $prev['active'] ? (int)$prev['risk_score'] : 0);
+    // обученная модель CallGuard: её порог переводится в шкалу тревоги 55
+    $cg = nxa_callguard($tr['caller']);
+    $cgRisk = $cg['alert'] ? max(55, $cg['risk']) : min($cg['risk'], 50);
+    $risk = max((int)$res['score'], $cgRisk, $prev['active'] ? (int)$prev['risk_score'] : 0);
     $state = $callUpdate($client, $prev['active'] ? 'risk_update' : 'started', $risk, (string)($res['category'] ?? ''), 'transcript');
     $STAGES = ['security' => 'Представился службой безопасности', 'block' => 'Пугает блокировкой', 'urgency' => 'Торопит',
         'codes' => 'Просит код из SMS', 'safe_account' => 'Просит перевести на «безопасный счёт»', 'prize' => 'Обещает выигрыш или компенсацию'];
@@ -197,9 +201,58 @@ if ($route === '/calls/transcript' && $method === 'POST') {
         'stages' => $stages, 'signals' => array_map(function ($r) {
             return ['weight' => $r['w'], 'title' => $r['why']];
         }, array_slice($res['reasons'], 0, 6)),
+        'model' => ['name' => 'CallGuard', 'version' => 2, 'probability' => $cg['p'], 'threshold' => $cg['thr'], 'alert' => $cg['alert'], 'signals' => $cg['signals']],
         'reported_requisites' => $reported, 'advice' => $res['advice'] ?? [],
         'client_warning' => $risk >= 55 ? 'Положите трубку. Банк никогда не просит коды и не переводит деньги на «безопасный счёт».' : null,
         'call' => $state, 'transfers_policy' => $policy($state)]);
+}
+
+// POST /v1/calls/outbound — банк регистрирует СВОЙ исходящий звонок клиенту (колл-центр, CRM).
+// Только так кнопка «Банк мне звонит?» в приложении ответит «да». action: start | end
+if ($route === '/calls/outbound' && $method === 'POST') {
+    $client = nxa_str($in, 'client_id', 64, true);
+    $action = nxa_enum($in, 'action', ['start', 'end'], 'start');
+    $ttl = nxa_int($in, 'ttl_minutes', 1, 30, 15);
+    $rec = nxa_tx($env, 'outbound', function (array &$d) use ($client, $action, $ttl, $in) {
+        if ($action === 'end') {
+            unset($d[$client]);
+            return null;
+        }
+        $d[$client] = ['id' => nxa_id('obc'), 'operator' => nxa_str($in, 'operator', 80) ?: 'Сотрудник банка', 'purpose' => nxa_str($in, 'purpose', 160) ?: 'Звонок банка',
+            'started' => nxa_now(), 'expires' => gmdate('Y-m-d\\TH:i:s\\Z', time() + 60 * $ttl)];
+        if (count($d) > 2000) {
+            $d = array_slice($d, -1500, null, true);
+        }
+        return $d[$client];
+    });
+    $respond(['client_id' => $client, 'outbound_call' => $rec, 'status' => $rec ? 'registered' : 'ended']);
+}
+
+// GET /v1/calls/verify?client_id= — кнопка «Банк мне звонит?» в приложении клиента.
+// Нет зарегистрированного звонка банка → это не банк: риск текущего звонка поднимается до 95,
+// переводы новым получателям удерживаются до конца звонка. Работает и против «второго телефона».
+if ($route === '/calls/verify' && $method === 'GET') {
+    $client = nxa_str($_GET, 'client_id', 64, true);
+    $ob = nxa_read($env, 'outbound')[$client] ?? null;
+    $real = $ob && strtotime($ob['expires']) > time();
+    if ($real) {
+        $respond(['client_id' => $client, 'bank_is_calling' => true, 'operator' => $ob['operator'], 'purpose' => $ob['purpose'], 'since' => $ob['started'],
+            'client_message' => 'Да, сейчас вам звонит банк: ' . $ob['operator'] . '. Даже сейчас банк не попросит код из SMS, PIN или перевод на другой счёт.']);
+    }
+    $prev = nxa_call_state($env, $client);
+    $state = $callUpdate($client, $prev['active'] ? 'risk_update' : 'started', max(95, (int)$prev['risk_score']), 'Звонящий выдаёт себя за банк — проверка «Банк мне звонит?» не подтвердила', 'app');
+    nxa_incident($env, 'bank_impersonation', 'Клиент проверил звонок: банк не звонил', ['client_id' => $client, 'risk_score' => $state['risk_score']]);
+    $respond(['client_id' => $client, 'bank_is_calling' => false,
+        'client_message' => 'Банк вам сейчас НЕ звонит. Положите трубку. Переводы новым получателям удержаны до конца звонка.',
+        'call' => $state, 'transfers_policy' => $policy($state)]);
+}
+
+// GET /v1/network/check?type=&value= — межбанковский стоп-лист: у скольких ДРУГИХ участников сети отмечен реквизит
+if ($route === '/network/check' && $method === 'GET') {
+    $rq = nxa_requisite(['type' => (string)($_GET['type'] ?? ''), 'value' => (string)($_GET['value'] ?? '')], 'value');
+    $net = nxa_consortium($env, $rq['kind'], $rq['value']);
+    $respond(['type' => $rq['kind'], 'value_masked' => nxa_mask($rq['kind'], $rq['value'])] + $net + [
+        'explain' => $net['participants'] >= 2 ? 'Отмечен независимыми участниками — удерживать переводы' : ($net['participants'] === 1 ? 'Отмечен одним участником — подтверждение клиента' : 'В сети не отмечен')]);
 }
 
 // GET /v1/calls/active — клиенты, которые сейчас на звонке (экран аналитика)

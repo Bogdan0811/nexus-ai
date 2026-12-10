@@ -92,6 +92,14 @@ function nxa_independent(array $r): int
    сам по себе перевод не удерживает. Возвращает [запись, изменился_ли_статус]. */
 function nxa_ioc_report(string $env, string $kind, string $value, string $source, string $reporter, string $comment): array
 {
+    $res = nxa_ioc_report_tx($env, $kind, $value, $source, $reporter, $comment);
+    if (!empty($res[0])) {
+        nxa_net_publish($env, $res[0]);
+    }
+    return $res;
+}
+function nxa_ioc_report_tx(string $env, string $kind, string $value, string $source, string $reporter, string $comment): array
+{
     return nxa_tx($env, 'stoplist', function (array &$d) use ($kind, $value, $source, $reporter, $comment) {
         $k = nxa_ioc_key($kind, $value);
         $r = $d[$k] ?? ['id' => nxa_id('ioc'), 'kind' => $kind, 'value' => $value, 'status' => 'suspected', 'sources' => [], 'approvals' => [], 'first_seen' => nxa_now(), 'updated' => nxa_now()];
@@ -111,6 +119,14 @@ function nxa_ioc_report(string $env, string $kind, string $value, string $source
 
 /* Решение аналитика: confirm (нужны две разные подписи) или revoke */
 function nxa_ioc_decide(string $env, string $id, string $decision, string $analyst): array
+{
+    $res = nxa_ioc_decide_tx($env, $id, $decision, $analyst);
+    if (!empty($res[0])) {
+        nxa_net_publish($env, $res[0]);
+    }
+    return $res;
+}
+function nxa_ioc_decide_tx(string $env, string $id, string $decision, string $analyst): array
 {
     return nxa_tx($env, 'stoplist', function (array &$d) use ($id, $decision, $analyst) {
         foreach ($d as $k => $r) {
@@ -135,6 +151,104 @@ function nxa_ioc_decide(string $env, string $id, string $decision, string $analy
         }
         return [null, false, 0];
     });
+}
+
+/* ---------------- сеть NEXUS: межбанковский стоп-лист ----------------
+   Каждый участник (аккаунт платформы) видит только СЧЁТЧИК: у скольких других участников реквизит
+   отмечен и с каким максимальным статусом. Кто именно сообщил и детали — не раскрываются.
+   Демо-записи песочницы (seed) не считаются. Удержание — только когда реквизит отметили
+   2+ независимых участника (защита от «отравления» одним банком). */
+function nxa_participant(string $env): string
+{
+    return preg_replace('/-(test|live)$/', '', $env);
+}
+/* Приватность сети: в общий индекс уходит только HMAC-SHA256(ключ сети, «тип:реквизит») и псевдоним
+   участника. Сами счета, телефоны, карты, комментарии и данные клиентов остаются в банке-участнике.
+   Банк проверяет реквизит, вычисляя тот же хэш, — по хэшу восстановить счёт без ключа сети нельзя. */
+function nxa_net_key(): string
+{
+    $dir = nxa_dir('_network');
+    $f = $dir . '/.key';
+    if (!is_file($f)) {
+        @file_put_contents($f, bin2hex(random_bytes(32)), LOCK_EX);
+    }
+    $k = trim((string)@file_get_contents($f));
+    return $k !== '' ? $k : 'nexus-network-dev';
+}
+function nxa_net_hash(string $kind, string $value): string
+{
+    return hash_hmac('sha256', $kind . ':' . $value, nxa_net_key());
+}
+function nxa_net_pseudo(string $env): string
+{
+    return 'p' . substr(hash_hmac('sha256', 'participant:' . nxa_participant($env), nxa_net_key()), 0, 16);
+}
+/* опубликовать (или снять) отметку участника в общем индексе; демо-записи песочницы не публикуются */
+function nxa_net_publish(string $env, array $r): void
+{
+    $real = array_filter($r['sources'] ?? [], function ($x) {
+        return strpos((string)($x['reporter'] ?? ''), 'seed-') !== 0;
+    });
+    $h = nxa_net_hash((string)$r['kind'], (string)$r['value']);
+    $me = nxa_net_pseudo($env);
+    $status = (string)($r['status'] ?? '');
+    $first = $r['first_seen'] ?? null;
+    nxa_tx('_network', 'index', function (array &$d) use ($h, $me, $status, $first, $real) {
+        if (!$real || $status === 'revoked') {
+            unset($d[$h][$me]);
+            if (empty($d[$h])) {
+                unset($d[$h]);
+            }
+            return;
+        }
+        $d[$h][$me] = ['s' => $status, 'f' => $first];
+    });
+}
+/* одноразовая миграция: собрать индекс из стоп-листов участников, если его ещё нет */
+function nxa_net_ensure(): void
+{
+    $root = __DIR__ . '/../data';
+    if (is_file($root . '/_network/index.json')) {
+        return;
+    }
+    nxa_tx('_network', 'index', function (array &$d) {
+    });
+    $n = 0;
+    foreach (@scandir($root) ?: [] as $dir) {
+        if ($dir[0] === '.' || $dir[0] === '_' || !is_dir($root . '/' . $dir) || ++$n > 400) {
+            continue;
+        }
+        foreach (nxa_read($dir, 'stoplist') as $r) {
+            if (is_array($r) && isset($r['kind'], $r['value'])) {
+                nxa_net_publish($dir, $r);
+            }
+        }
+    }
+}
+function nxa_consortium(string $env, string $kind, string $value): array
+{
+    nxa_net_ensure();
+    $rank = ['suspected' => 1, 'corroborated' => 2, 'confirmed' => 3];
+    $me = nxa_net_pseudo($env);
+    $marks = nxa_read('_network', 'index')[nxa_net_hash($kind, $value)] ?? [];
+    $c = 0;
+    $max = null;
+    $first = null;
+    foreach ($marks as $pid => $m) {
+        if ($pid === $me) {
+            continue;
+        }
+        $c++;
+        if ($max === null || ($rank[$m['s']] ?? 0) > ($rank[$max] ?? 0)) {
+            $max = $m['s'];
+        }
+        if (!empty($m['f']) && ($first === null || $m['f'] < $first)) {
+            $first = $m['f'];
+        }
+    }
+    return ['participants' => $c, 'max_status' => $max, 'first_seen' => $first,
+        'action' => $c >= 2 ? 'hold' : ($c === 1 ? 'confirm' : 'none'),
+        'privacy' => 'Сеть хранит только HMAC-SHA256 реквизита и псевдонимы участников; счета и данные клиентов не покидают банк'];
 }
 
 /* ---------------- звонки ---------------- */
@@ -258,6 +372,18 @@ function nxa_score_transfer(string $env, array $in): array
             $factors[] = ['w' => 40, 'code' => 'stoplist_suspected', 'title' => 'Получатель на проверке в стоп-листе', 'detail' => 'Один источник: усиленная проверка, сам по себе перевод не удерживает (защита от «отравления» стоп-листа)'];
             $rules[] = ['decision' => 'confirm', 'why' => 'Получатель на проверке — нужно подтверждение клиента'];
             $suspectedOnly = true;
+        }
+    }
+    // 1б. сеть NEXUS: реквизит отмечен у других участников (только счётчик, без деталей)
+    if (!$ioc || $ioc['status'] === 'suspected') {
+        $net = nxa_consortium($env, $rcp['kind'], $rcp['value']);
+        if ($net['participants'] >= 2) {
+            $factors[] = ['w' => 75, 'code' => 'network_hit', 'title' => 'Реквизит отмечен у ' . $net['participants'] . ' других участников сети NEXUS', 'detail' => 'Независимые участники, максимальный статус: ' . (NXA_STATUS_LABEL[$net['max_status']] ?? $net['max_status'])];
+            $rules[] = ['decision' => 'hold', 'why' => 'Реквизит отметили 2+ независимых участника сети — перевод удерживается'];
+            $suspectedOnly = false;
+        } elseif ($net['participants'] === 1) {
+            $factors[] = ['w' => 35, 'code' => 'network_suspected', 'title' => 'Реквизит отмечен у одного участника сети NEXUS', 'detail' => 'Один участник: нужно подтверждение клиента, сам по себе перевод не удерживает'];
+            $rules[] = ['decision' => 'confirm', 'why' => 'Реквизит отмечен у другого участника сети — нужно подтверждение клиента'];
         }
     }
     // 2. контрольные суммы

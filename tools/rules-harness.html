@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>rules harness</title>
+<script src="../assets/js/i18n.js"></script>
+<script src="../assets/js/core.js"></script>
+<script src="../assets/js/ui-kit.js"></script>
+<script src="../assets/js/manip.js"></script>
+<script src="../assets/data/call-corpus.js"></script>
+<script>
+// Прогон штатного детектора (NX.scanText + NX.Manip) по каждой реплике каждого звонка.
+window.runRules = function () {
+  NX.iocHits = function () { return []; };
+  return NX_CALLS2.calls.map(function (c) {
+    var said = [], core = [];
+    c.lines.forEach(function (t) { said.push(t); var s = 0; try { s = Number(NX.scanText(said.join('. ')).score) || 0; } catch (e) {} core.push(s); });
+    var m = null; try { m = NX.Manip.analyze(said.slice()); } catch (e) {}
+    var tl = (m && m.timeline) || [];
+    return { id: c.id, core: core, manip: tl.map(function (p) { return Number(p.riskIndex) || 0; }), manipAlert: m && Number.isInteger(m.alertLine) ? m.alertLine : null,
+             type: m && m.attackType ? m.attackType.id : null };
+  });
+};
+</script>

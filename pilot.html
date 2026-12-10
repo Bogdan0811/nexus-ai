@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NEXUS AI · Пилот на 90 дней и экономика для банка</title>
+<meta name="description" content="План 90-дневного пилота NEXUS AI в банке: этапы, метрики успеха, условия остановки и калькулятор сохранённых денег клиентов.">
+<meta name="theme-color" content="#050907">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235457E8'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='900' font-size='16' text-anchor='middle' fill='%23fff'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/style.css?v=20261127d">
+<style>
+  body { font-size: 16px; line-height: 1.55; }
+  .rn { position: sticky; top: 0; z-index: 50; background: var(--topbar-bg); backdrop-filter: saturate(1.6) blur(16px); -webkit-backdrop-filter: saturate(1.6) blur(16px); border-bottom: 1px solid var(--line); }
+  .rn-in { max-width: 1120px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .rn a.brand { color: inherit; text-decoration: none; font-weight: 800; }
+  .rn nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .rn nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 10px; border-radius: 8px; }
+  .w { max-width: 1120px; margin: 0 auto; padding: 0 16px 64px; }
+  .hero { padding: 40px 0 8px; }
+  .hero h1 { font-size: clamp(28px, 5.6vw, 44px); line-height: 1.1; letter-spacing: -.03em; margin: 0 0 14px; max-width: 20em; }
+  .hero p { color: var(--muted); max-width: 46em; font-size: 17px; }
+  section.blk { margin-top: 40px; }
+  section.blk > h2 { font-size: clamp(22px, 3.4vw, 30px); letter-spacing: -.02em; margin: 0 0 8px; }
+  section.blk > p.lead { color: var(--muted); max-width: 52em; margin: 0 0 16px; }
+  .ph { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .ph .card { padding: 18px; min-width: 0; }
+  .ph .wk { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .ph h3 { margin: 4px 0 8px; font-size: 19px; }
+  .ph ul, ul.lim { padding-left: 20px; margin: 0; } .ph li, ul.lim li { margin: 5px 0; color: var(--muted); } .ph li b, ul.lim li b { color: var(--text); }
+  table.t { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.t th, table.t td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  table.t th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .scroll { overflow-x: auto; }
+  .calc { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; }
+  .calc .card { padding: 18px; min-width: 0; }
+  .f { display: grid; grid-template-columns: 1fr 140px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .f label { font-size: 14px; } .f small { display: block; color: var(--muted); font-size: 12px; }
+  .f input { width: 100%; background: rgba(255,255,255,.04); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 16px; text-align: right; }
+  .src { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); margin-left: 4px; white-space: nowrap; }
+  .src.m { border-color: rgba(52,211,153,.5); color: #34d399; } .src.a { border-color: rgba(251,191,36,.5); color: #fbbf24; }
+  .out .row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .out .row b { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .out .row.hl b { font-size: 30px; color: #34d399; }
+  .out .row span { color: var(--muted); font-size: 14px; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  html, body { overflow-x: hidden; }
+  @media (max-width: 760px) { .calc { grid-template-columns: 1fr; } .rn nav { display: none; } .f { grid-template-columns: 1fr 110px; } }
+</style>
+</head>
+<body>
+<header class="rn"><div class="rn-in">
+  <a class="brand" href="index.html">NEXUS AI</a>
+  <nav><a href="#demo">Видео</a><a href="#plan">План</a><a href="#kpi">Метрики</a><a href="#calc">Экономика</a><a href="#law">Право</a><a href="results.html">Результаты</a><a href="senior.html">Простой режим</a></nav>
+</div></header>
+<main class="w">
+  <div class="hero">
+    <h1>Пилот на 90 дней: что банк получает и как мы это измерим</h1>
+    <p>Начинаем с 10–50 тысяч клиентов старше 60 лет, которые сами включили защиту. Первый месяц — интеграция, второй — «теневой» режим без вмешательства, третий — живая защита против контрольной группы. Условия успеха и остановки зафиксированы заранее.</p>
+  </div>
+
+  <section class="blk" id="demo">
+    <h2>Демо за 60 секунд</h2>
+    <p class="lead">Галине Петровне звонит «служба безопасности банка». Запись автодемо <a href="senior.html?auto=1">простого режима</a> — его можно запустить и вживую.</p>
+    <div class="card" style="padding:8px"><video src="assets/video/nexus-demo.webm#t=4" controls preload="metadata" playsinline style="width:100%;border-radius:10px;display:block;background:#000" aria-label="Демо NEXUS AI: звонок мошенника, тревога, проверка звонка банком, робот-приманка, удержание перевода"></video></div>
+  </section>
+
+  <section class="blk" id="plan">
+    <h2>План по неделям</h2>
+    <div class="ph">
+      <div class="card"><div class="wk">Недели 1–4</div><h3>Интеграция</h3><ul>
+        <li><b>Журнал исходящих звонков банка</b> → <code>/v1/calls</code>: на этом работает кнопка «Банк мне звонит?».</li>
+        <li><b>Проверка перевода</b> <code>/v1/transfers/score</code> перед исполнением платежа новому получателю.</li>
+        <li><b>Сеть стоп-листа</b>: банк публикует счета-дропы, в сеть уходит только HMAC-хэш.</li>
+        <li>SDK модели звонка (24 КБ) в мобильное приложение, выключено по умолчанию.</li></ul></div>
+      <div class="card"><div class="wk">Недели 5–8</div><h3>Теневой режим</h3><ul>
+        <li>Модель считает риск, но <b>ничего не блокирует</b> и клиенту не показывает.</li>
+        <li>Сверяем сигналы с обращениями пострадавших и заявками в Антифрод-центр.</li>
+        <li>Собираем 1–2 тыс. обезличенных расшифровок (с согласия) и <b>дообучаем модель на реальных звонках</b>.</li>
+        <li>Подбираем порог под долю ложных тревог ≤ 0,5% честных звонков.</li></ul></div>
+      <div class="card"><div class="wk">Недели 9–13</div><h3>Живая защита</h3><ul>
+        <li>Группа A — простой режим, тревога, удержание перевода во время звонка.</li>
+        <li>Группа B (контроль) — обычное приложение банка.</li>
+        <li>Робот-приманка — только по кнопке клиента; счета уходят в стоп-лист после проверки банком.</li>
+        <li>Итоговый отчёт: деньги, ложные тревоги, жалобы, NPS.</li></ul></div>
+    </div>
+  </section>
+
+  <section class="blk" id="kpi">
+    <h2>Метрики успеха и условия остановки</h2>
+    <p class="lead">Договариваемся до старта, чтобы результат нельзя было «подогнать» после.</p>
+    <div class="card scroll"><table class="t">
+      <tr><th>Метрика</th><th>Цель пилота</th><th>Остановка, если</th></tr>
+      <tr><td>Потери от социальной инженерии в группе A против контроля</td><td>−50% и больше</td><td>разницы нет после 6 недель живой защиты</td></tr>
+      <tr><td>Доля мошеннических звонков с тревогой до просьбы кода</td><td>≥ 60%</td><td>&lt; 40% на реальных расшифровках</td></tr>
+      <tr><td>Ложные тревоги на честных звонках</td><td>≤ 0,5%</td><td>&gt; 2% или рост жалоб</td></tr>
+      <tr><td>Честные переводы, задержанные дольше конца звонка</td><td>0</td><td>любой случай без уведомления клиента</td></tr>
+      <tr><td>Ответ «Банк мне звонит?»</td><td>&lt; 1 секунды, 99,9% доступность</td><td>ошибка «банк звонит», когда не звонит</td></tr>
+      <tr><td>Данные клиентов вне банка</td><td>только риск и HMAC-хэши</td><td>любая утечка текста звонка</td></tr>
+    </table></div>
+  </section>
+
+  <section class="blk" id="calc">
+    <h2>Калькулятор: сколько денег клиентов сохраняется</h2>
+    <p class="lead">Зелёные поля — наши измерения (<a href="results.html#external">внешний слепой тест</a> и <a href="results.html#model">отложенная выборка</a>; для ложных тревог берём худшее). Шесть из шести ложных тревог на отложенной выборке — настоящие звонки банка, которые в пилоте снимает сверка с журналом звонков банка. Жёлтые — допущения: банк подставляет свои данные, мы не выдаём их за статистику.</p>
+    <div class="calc">
+      <div class="card" id="inputs"></div>
+      <div class="card out" id="out"></div>
+    </div>
+    <p class="note">Формула: клиенты × доля, кому звонят мошенники × доля, кто без защиты переводит × средняя потеря × доля пойманных звонков × доля, когда тревога или удержание срабатывают. Ложные тревоги = клиенты × честные звонки с незнакомых номеров × доля ложных тревог.</p>
+  </section>
+
+  <section class="blk" id="law">
+    <h2>Почему банку это выгодно и законно</h2>
+    <ul class="lim">
+      <li><b>Удержание перевода — по закону.</b> Закон РК «О платежах и платёжных системах», ст. 25-1, п. 3-1: при признаках мошенничества банк приостанавливает операцию не более чем на пять рабочих дней и сообщает клиенту причины. <a href="https://adilet.zan.kz/rus/docs/Z1600000011" target="_blank" rel="noopener">adilet.zan.kz</a></li>
+      <li><b>Раннее знание о дропе — прямые деньги банка.</b> По п. 7 той же статьи банк, который провёл перевод получателю, уже внесённому в базу Антифрод-центра, возмещает клиенту деньги. Сеть NEXUS узнаёт о счёте-дропе от первой жертвы или от робота-приманки — раньше, чем о нём узнает вся система.</li>
+      <li><b>Мы встраиваемся в Антифрод-центр, а не заменяем его.</b> Обмен с центром — в реальном времени (п. 10–11); Правила центра — постановление Правления НБРК от 25.08.2025 № 54. Операторы связи по ст. 15-4 Закона «О связи» передают центру номера мошеннических звонков — это ещё один источник для нашей сети.</li>
+      <li><b>Без записи разговора.</b> Модель работает на телефоне, в банк уходит только уровень риска; между банками — только HMAC-хэши реквизитов.</li>
+    </ul>
+  </section>
+</main>
+<script src="assets/data/callguard-report.js?v=20261210a"></script>
+<script>
+(function () {
+  'use strict';
+  const R = window.NX_CALLGUARD_REPORT || null;
+  const H = R && R.splits.holdout.metrics.ens;
+  const X = R && R.external && R.external.metrics && R.external.metrics.ens;
+  const rec = X ? X.recall : (H ? H.recall : 0.8), fpr = X ? Math.max(X.fpr, H ? H.fpr : 0) : (H ? H.fpr : 0.01);
+  const F = [
+    ['n', 'Клиентов в пилоте', 'старше 60, включили защиту', 50000, 'a', 1],
+    ['hit', 'Кому звонят мошенники за 90 дней, %', '', 10, 'a', 0.1],
+    ['lose', 'Из них без защиты переводят деньги, %', '', 3, 'a', 0.1],
+    ['loss', 'Средняя потеря, ₸', '', 700000, 'a', 1000],
+    ['rec', 'Мошеннических звонков с тревогой, %', X ? 'внешний слепой тест' : 'отложенная выборка', Math.round(rec * 1000) / 10, 'm', 0.1],
+    ['obey', 'Тревога или удержание срабатывают, %', 'клиент кладёт трубку или перевод ждёт', 70, 'a', 1],
+    ['calls', 'Честных звонков с незнакомых номеров на клиента', 'за 90 дней', 20, 'a', 1],
+    ['fpr', 'Ложных тревог на честный звонок, %', X ? 'худшее из двух тестов' : 'отложенная выборка', Math.round(fpr * 10000) / 100, 'm', 0.01],
+  ];
+  const box = document.getElementById('inputs');
+  box.innerHTML = F.map(([k, l, s, v, src, st]) => '<div class="f"><label for="c_' + k + '">' + l + ' <span class="src ' + src + '">' + (src === 'm' ? 'измерено' : 'допущение') + '</span>' + (s ? '<small>' + s + '</small>' : '') + '</label><input id="c_' + k + '" type="number" min="0" step="' + st + '" value="' + v + '"></div>').join('');
+  const fmt = (x) => Math.round(x).toLocaleString('ru-RU');
+  function calc() {
+    const g = (k) => Math.max(0, parseFloat(document.getElementById('c_' + k).value) || 0);
+    const victims = g('n') * g('hit') / 100 * g('lose') / 100;
+    const lost = victims * g('loss');
+    const saved = lost * g('rec') / 100 * g('obey') / 100;
+    const fa = g('n') * g('calls') * g('fpr') / 100;
+    document.getElementById('out').innerHTML =
+      '<div class="row"><span>Пострадали бы без защиты</span><b>' + fmt(victims) + ' чел.</b></div>' +
+      '<div class="row"><span>Потеряли бы</span><b>' + fmt(lost) + ' ₸</b></div>' +
+      '<div class="row hl"><span>Сохранено за 90 дней</span><b>' + fmt(saved) + ' ₸</b></div>' +
+      '<div class="row"><span>Сохранено на 1000 клиентов</span><b>' + fmt(saved / Math.max(g('n'), 1) * 1000) + ' ₸</b></div>' +
+      '<div class="row"><span>Ложных тревог за пилот</span><b>' + fmt(fa) + '</b></div>' +
+      '<div class="row"><span>На одного клиента</span><b>' + (fa / Math.max(g('n'), 1)).toFixed(2) + '</b></div>' +
+      '<p class="note">Ложная тревога — это предупреждение на экране; честный перевод при этом ждёт только до конца звонка.</p>';
+  }
+  box.addEventListener('input', calc);
+  calc();
+  window.NXPilot = { calc };
+})();
+</script>
+</body>
+</html>
