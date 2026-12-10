@@ -335,253 +335,7 @@
     renderMetrics();
   }
 
-  // src/stage/main.js
-  var FR = {
-    client: { el: $("#frClient"), host: $("#hostClient"), cover: $("#coverClient"), dot: $("#dotClient"), file: "client.html", hash: "shield", vw: PHONE_VW, name: "кабинет клиента", loaded: false, ready: false, lastPong: 0, token: "", scale: 1 },
-    bank: { el: $("#frBank"), host: $("#hostBank"), cover: $("#coverBank"), dot: $("#dotBank"), file: "bank.html", hash: "overview", vw: BANK_VW, name: "панель банка", loaded: false, ready: false, lastPong: 0, token: "", scale: 1 }
-  };
-  function frameUrl(k, token) {
-    const f = FR[k];
-    const q = ["embed=1"];
-    if (k === "client") q.push("persona=mom");
-    if (FL.llmOff) q.push("llm=off");
-    if (FL.present) q.push("present=1");
-    if (token) q.push("_r=" + token);
-    return f.file + "?" + q.join("&") + "#" + f.hash;
-  }
-  function win(k) {
-    try {
-      return FR[k].el ? FR[k].el.contentWindow : null;
-    } catch (e) {
-      return null;
-    }
-  }
-  function fnx(k) {
-    const w = win(k);
-    try {
-      return w && w.NX ? w.NX : null;
-    } catch (e) {
-      return null;
-    }
-  }
-  function fdoc(k) {
-    try {
-      return FR[k].el ? FR[k].el.contentDocument : null;
-    } catch (e) {
-      return null;
-    }
-  }
-  function api(k, path) {
-    const nx = fnx(k);
-    if (!nx) return null;
-    const parts = path.split(".");
-    let ctx = nx, cur = nx;
-    for (let i = 0; i < parts.length; i++) {
-      ctx = cur;
-      try {
-        cur = cur != null ? cur[parts[i]] : void 0;
-      } catch (e) {
-        cur = void 0;
-      }
-    }
-    return typeof cur === "function" ? { fn: cur, ctx } : null;
-  }
-  var has = (k, path) => !!api(k, path);
-  var warned = {};
-  function missing(k, path) {
-    const label = (k === "client" ? "Кабинет" : "Банк") + ": NX." + path;
-    if (warned[label]) return;
-    warned[label] = 1;
-    if (!fnx(k)) toast((k === "client" ? "Кабинет клиента" : "Панель банка") + " ещё загружается", "Действие «" + path + "» пропущено — повторите через пару секунд", "warn", "clock");
-    else toast("Функция недоступна", label + " — шаг продолжается без неё", "warn", "info");
-    if (!fnx(k)) setTimeout(() => {
-      delete warned[label];
-    }, 4e3);
-  }
-  function call(k, path, args, opts) {
-    const a2 = api(k, path);
-    if (!a2) {
-      if (!(opts && opts.quiet)) missing(k, path);
-      return void 0;
-    }
-    try {
-      const r = a2.fn.apply(a2.ctx, args || []);
-      if (r && typeof r.then === "function" && typeof r.catch === "function") r.catch((e) => {
-        console.error("[stage] " + path, e);
-        errToast("Сбой в " + FR[k].name + " перехвачен");
-      });
-      return r;
-    } catch (e) {
-      console.error("[stage] " + k + " NX." + path, e);
-      errToast("Сбой в " + FR[k].name + " перехвачен", "NX." + path + " — демо продолжается");
-      return void 0;
-    }
-  }
-  function frameReady(k) {
-    const nx = fnx(k);
-    if (!nx) return false;
-    if (k === "client") {
-      try {
-        return !!(nx.Stage && typeof nx.Stage.status === "function" && nx.Stage.status().ready);
-      } catch (e) {
-        return false;
-      }
-    }
-    return !!(nx.BankStage || nx.page === "bank");
-  }
-  var bothReady = () => frameReady("client") && frameReady("bank");
-  function prepFrame(k) {
-    const d = fdoc(k);
-    if (!d || !d.documentElement || !d.head) return false;
-    let href = "";
-    try {
-      href = d.location.href;
-    } catch (e) {
-      return false;
-    }
-    if (!href || href === "about:blank") return false;
-    const de = d.documentElement;
-    const mob = isMobile();
-    if (de.classList.contains("nx-stage-mobile") !== mob) de.classList.toggle("nx-stage-mobile", mob);
-    if (de.classList.contains("nx-stage-frame")) return true;
-    de.classList.add("nx-stage-frame", "nx-stage-" + k);
-    if (!NO_INJECT && !d.querySelector("link[data-nx-stage]")) {
-      const l = d.createElement("link");
-      l.rel = "stylesheet";
-      l.href = "assets/css/stage.css";
-      l.setAttribute("data-nx-stage", "1");
-      d.head.appendChild(l);
-    }
-    try {
-      d.addEventListener("keydown", (e) => onKey(e, k));
-    } catch (e) {
-    }
-    try {
-      win(k).addEventListener("error", (ev) => {
-        if (ev && ev.message && ev.message !== "Script error.") {
-          console.warn("[stage] ошибка в " + FR[k].name + ": " + ev.message + " (" + String(ev.filename || "").split("/").pop() + ":" + ev.lineno + ")");
-          errToast("Сбой в " + FR[k].name + " перехвачен");
-        }
-      });
-    } catch (e) {
-    }
-    return true;
-  }
-  function fitFrame(k) {
-    const f = FR[k];
-    if (!f.host || !f.el) return;
-    const W = f.host.clientWidth, H = f.host.clientHeight;
-    if (!W || !H) return;
-    const s = isMobile() ? W / Math.max(W, 360) : k === "client" ? W / f.vw : Math.min(1, W / f.vw);
-    f.scale = s;
-    f.el.style.width = Math.round(W / s) + "px";
-    f.el.style.height = Math.round(H / s) + "px";
-    f.el.style.transform = "scale(" + s.toFixed(4) + ")";
-  }
-  function fitAll() {
-    fitFrame("client");
-    fitFrame("bank");
-  }
-  function layoutScale() {
-    const w = window.innerWidth || 1366, h = window.innerHeight || 768;
-    const root = document.documentElement;
-    if (isMobile()) {
-      root.style.setProperty("--stage-scale", "1");
-      fitAll();
-      setTimeout(fitAll, 400);
-      return;
-    }
-    const s = clamp(Math.min(w / 1366, h / 768), 0.72, 1.35);
-    root.style.setProperty("--stage-scale", s.toFixed(3));
-    const rem = 16 * s * (FL.present ? 17 / 16 : 1);
-    const grid = $("#stGrid");
-    const gh = grid ? grid.clientHeight : h - 3.6 * rem;
-    const shellH = gh - 2 * 0.7 * rem - 1.6 * rem;
-    const pw = clamp(Math.round(shellH * 0.5), 230, 440);
-    root.style.setProperty("--phone-w", Math.min(pw, Math.max(230, Math.floor(w * 0.3))) + "px");
-    fitAll();
-    setTimeout(fitAll, 400);
-  }
-  function onMqChange() {
-    prepFrame("client");
-    prepFrame("bank");
-    applyLayout();
-    layoutScale();
-  }
-  function cover(k, on, text) {
-    const c = FR[k].cover;
-    if (!c) return;
-    if (text) {
-      const sp = c.querySelector("span");
-      if (sp) sp.textContent = text;
-    }
-    c.classList.toggle("off", !on);
-  }
-  function loadFrame(k, token) {
-    const f = FR[k];
-    f.loaded = false;
-    f.ready = false;
-    f.token = token || "";
-    cover(k, true, k === "client" ? "Загрузка кабинета…" : "Загрузка панели банка…");
-    f.el.src = frameUrl(k, token);
-  }
-  function onFrameUp(k) {
-    if (S.prepping) return;
-    if (k === "client") call("client", "Stage.setPersona", ["mom"], { quiet: true });
-    if (bothReady()) {
-      const first = !S.framesUp;
-      S.framesUp = true;
-      if (S.pendingEnter) {
-        S.pendingEnter = false;
-        enterStep(S.step);
-      }
-      if (first) checkScene();
-    } else S.pendingEnter = true;
-  }
-  function setupFrames() {
-    setInterval(() => {
-      prepFrame("client");
-      prepFrame("bank");
-    }, 120);
-    window.addEventListener("resize", layoutScale);
-    if (MQ) {
-      try {
-        MQ.addEventListener("change", onMqChange);
-      } catch (e) {
-        try {
-          MQ.addListener(onMqChange);
-        } catch (er) {
-        }
-      }
-    }
-    if (window.ResizeObserver) {
-      try {
-        const ro = new ResizeObserver(fitAll);
-        ro.observe(FR.client.host);
-        ro.observe(FR.bank.host);
-      } catch (e) {
-      }
-    }
-    ["client", "bank"].forEach((k) => {
-      const f = FR[k];
-      if (!f.el) return;
-      f.el.addEventListener("load", () => {
-        let href = "";
-        try {
-          href = f.el.contentWindow.location.href;
-        } catch (e) {
-          href = "";
-        }
-        if (f.token && href.indexOf("_r=" + f.token) < 0) return;
-        f.token = "";
-        f.loaded = true;
-        prepFrame(k);
-        fitFrame(k);
-        if (!S.prepping) cover(k, false);
-        waitFor(() => frameReady(k), 6e3).then(() => onFrameUp(k));
-      });
-    });
-  }
+  // src/stage/bus.js
   function onBus(msg, local) {
     if (!msg || local) return;
     const p = msg.payload || {};
@@ -838,6 +592,256 @@
     NX.bus.on(onBus);
     setInterval(ping, 3e3);
   }
+
+  // src/stage/frames.js
+  var FR = {
+    client: { el: $("#frClient"), host: $("#hostClient"), cover: $("#coverClient"), dot: $("#dotClient"), file: "client.html", hash: "shield", vw: PHONE_VW, name: "кабинет клиента", loaded: false, ready: false, lastPong: 0, token: "", scale: 1 },
+    bank: { el: $("#frBank"), host: $("#hostBank"), cover: $("#coverBank"), dot: $("#dotBank"), file: "bank.html", hash: "overview", vw: BANK_VW, name: "панель банка", loaded: false, ready: false, lastPong: 0, token: "", scale: 1 }
+  };
+  function frameUrl(k, token) {
+    const f = FR[k];
+    const q = ["embed=1"];
+    if (k === "client") q.push("persona=mom");
+    if (FL.llmOff) q.push("llm=off");
+    if (FL.present) q.push("present=1");
+    if (token) q.push("_r=" + token);
+    return f.file + "?" + q.join("&") + "#" + f.hash;
+  }
+  function win(k) {
+    try {
+      return FR[k].el ? FR[k].el.contentWindow : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function fnx(k) {
+    const w = win(k);
+    try {
+      return w && w.NX ? w.NX : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function fdoc(k) {
+    try {
+      return FR[k].el ? FR[k].el.contentDocument : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function api(k, path) {
+    const nx = fnx(k);
+    if (!nx) return null;
+    const parts = path.split(".");
+    let ctx = nx, cur = nx;
+    for (let i = 0; i < parts.length; i++) {
+      ctx = cur;
+      try {
+        cur = cur != null ? cur[parts[i]] : void 0;
+      } catch (e) {
+        cur = void 0;
+      }
+    }
+    return typeof cur === "function" ? { fn: cur, ctx } : null;
+  }
+  var has = (k, path) => !!api(k, path);
+  var warned = {};
+  function missing(k, path) {
+    const label = (k === "client" ? "Кабинет" : "Банк") + ": NX." + path;
+    if (warned[label]) return;
+    warned[label] = 1;
+    if (!fnx(k)) toast((k === "client" ? "Кабинет клиента" : "Панель банка") + " ещё загружается", "Действие «" + path + "» пропущено — повторите через пару секунд", "warn", "clock");
+    else toast("Функция недоступна", label + " — шаг продолжается без неё", "warn", "info");
+    if (!fnx(k)) setTimeout(() => {
+      delete warned[label];
+    }, 4e3);
+  }
+  function call(k, path, args, opts) {
+    const a2 = api(k, path);
+    if (!a2) {
+      if (!(opts && opts.quiet)) missing(k, path);
+      return void 0;
+    }
+    try {
+      const r = a2.fn.apply(a2.ctx, args || []);
+      if (r && typeof r.then === "function" && typeof r.catch === "function") r.catch((e) => {
+        console.error("[stage] " + path, e);
+        errToast("Сбой в " + FR[k].name + " перехвачен");
+      });
+      return r;
+    } catch (e) {
+      console.error("[stage] " + k + " NX." + path, e);
+      errToast("Сбой в " + FR[k].name + " перехвачен", "NX." + path + " — демо продолжается");
+      return void 0;
+    }
+  }
+  function frameReady(k) {
+    const nx = fnx(k);
+    if (!nx) return false;
+    if (k === "client") {
+      try {
+        return !!(nx.Stage && typeof nx.Stage.status === "function" && nx.Stage.status().ready);
+      } catch (e) {
+        return false;
+      }
+    }
+    return !!(nx.BankStage || nx.page === "bank");
+  }
+  var bothReady = () => frameReady("client") && frameReady("bank");
+  function prepFrame(k) {
+    const d = fdoc(k);
+    if (!d || !d.documentElement || !d.head) return false;
+    let href = "";
+    try {
+      href = d.location.href;
+    } catch (e) {
+      return false;
+    }
+    if (!href || href === "about:blank") return false;
+    const de = d.documentElement;
+    const mob = isMobile();
+    if (de.classList.contains("nx-stage-mobile") !== mob) de.classList.toggle("nx-stage-mobile", mob);
+    if (de.classList.contains("nx-stage-frame")) return true;
+    de.classList.add("nx-stage-frame", "nx-stage-" + k);
+    if (!NO_INJECT && !d.querySelector("link[data-nx-stage]")) {
+      const l = d.createElement("link");
+      l.rel = "stylesheet";
+      l.href = "assets/css/stage.css";
+      l.setAttribute("data-nx-stage", "1");
+      d.head.appendChild(l);
+    }
+    try {
+      d.addEventListener("keydown", (e) => onKey(e, k));
+    } catch (e) {
+    }
+    try {
+      win(k).addEventListener("error", (ev) => {
+        if (ev && ev.message && ev.message !== "Script error.") {
+          console.warn("[stage] ошибка в " + FR[k].name + ": " + ev.message + " (" + String(ev.filename || "").split("/").pop() + ":" + ev.lineno + ")");
+          errToast("Сбой в " + FR[k].name + " перехвачен");
+        }
+      });
+    } catch (e) {
+    }
+    return true;
+  }
+  function fitFrame(k) {
+    const f = FR[k];
+    if (!f.host || !f.el) return;
+    const W = f.host.clientWidth, H = f.host.clientHeight;
+    if (!W || !H) return;
+    const s = isMobile() ? W / Math.max(W, 360) : k === "client" ? W / f.vw : Math.min(1, W / f.vw);
+    f.scale = s;
+    f.el.style.width = Math.round(W / s) + "px";
+    f.el.style.height = Math.round(H / s) + "px";
+    f.el.style.transform = "scale(" + s.toFixed(4) + ")";
+  }
+  function fitAll() {
+    fitFrame("client");
+    fitFrame("bank");
+  }
+  function layoutScale() {
+    const w = window.innerWidth || 1366, h = window.innerHeight || 768;
+    const root = document.documentElement;
+    if (isMobile()) {
+      root.style.setProperty("--stage-scale", "1");
+      fitAll();
+      setTimeout(fitAll, 400);
+      return;
+    }
+    const s = clamp(Math.min(w / 1366, h / 768), 0.72, 1.35);
+    root.style.setProperty("--stage-scale", s.toFixed(3));
+    const rem = 16 * s * (FL.present ? 17 / 16 : 1);
+    const grid = $("#stGrid");
+    const gh = grid ? grid.clientHeight : h - 3.6 * rem;
+    const shellH = gh - 2 * 0.7 * rem - 1.6 * rem;
+    const pw = clamp(Math.round(shellH * 0.5), 230, 440);
+    root.style.setProperty("--phone-w", Math.min(pw, Math.max(230, Math.floor(w * 0.3))) + "px");
+    fitAll();
+    setTimeout(fitAll, 400);
+  }
+  function onMqChange() {
+    prepFrame("client");
+    prepFrame("bank");
+    applyLayout();
+    layoutScale();
+  }
+  function cover(k, on, text) {
+    const c = FR[k].cover;
+    if (!c) return;
+    if (text) {
+      const sp = c.querySelector("span");
+      if (sp) sp.textContent = text;
+    }
+    c.classList.toggle("off", !on);
+  }
+  function loadFrame(k, token) {
+    const f = FR[k];
+    f.loaded = false;
+    f.ready = false;
+    f.token = token || "";
+    cover(k, true, k === "client" ? "Загрузка кабинета…" : "Загрузка панели банка…");
+    f.el.src = frameUrl(k, token);
+  }
+  function onFrameUp(k) {
+    if (S.prepping) return;
+    if (k === "client") call("client", "Stage.setPersona", ["mom"], { quiet: true });
+    if (bothReady()) {
+      const first = !S.framesUp;
+      S.framesUp = true;
+      if (S.pendingEnter) {
+        S.pendingEnter = false;
+        enterStep(S.step);
+      }
+      if (first) checkScene();
+    } else S.pendingEnter = true;
+  }
+  function setupFrames() {
+    setInterval(() => {
+      prepFrame("client");
+      prepFrame("bank");
+    }, 120);
+    window.addEventListener("resize", layoutScale);
+    if (MQ) {
+      try {
+        MQ.addEventListener("change", onMqChange);
+      } catch (e) {
+        try {
+          MQ.addListener(onMqChange);
+        } catch (er) {
+        }
+      }
+    }
+    if (window.ResizeObserver) {
+      try {
+        const ro = new ResizeObserver(fitAll);
+        ro.observe(FR.client.host);
+        ro.observe(FR.bank.host);
+      } catch (e) {
+      }
+    }
+    ["client", "bank"].forEach((k) => {
+      const f = FR[k];
+      if (!f.el) return;
+      f.el.addEventListener("load", () => {
+        let href = "";
+        try {
+          href = f.el.contentWindow.location.href;
+        } catch (e) {
+          href = "";
+        }
+        if (f.token && href.indexOf("_r=" + f.token) < 0) return;
+        f.token = "";
+        f.loaded = true;
+        prepFrame(k);
+        fitFrame(k);
+        if (!S.prepping) cover(k, false);
+        waitFor(() => frameReady(k), 6e3).then(() => onFrameUp(k));
+      });
+    });
+  }
+
+  // src/stage/main.js
   function goStep(n, sub, o) {
     const opts = o || {};
     n = clamp(Number(n) || 0, 0, STEPS.length - 1);
