@@ -8,7 +8,8 @@ import { riskW } from './overview.js';
 import { mBtn, stdModal } from './monitor.js';
 import { renderImmunity } from './intel.js';
 import { renderAccounts, setStatus, transferKind } from './incidents.js';
-import { CL, MX, chainSel, chainsNow, highlightChain, logCycle, renderChainPanel, setChainSel } from './main.js';
+import { CL, MX, logCycle } from './live.js';
+import { chainSel, chainsNow, highlightChain, renderChainPanel, setChainSel } from './main.js';
 
 /* ================= GRAPH ================= */
 let lastPpr = [];

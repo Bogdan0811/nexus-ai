@@ -9,7 +9,8 @@ import { mBtn, sec, stdModal } from './monitor.js';
 import { auditLine, confirmIocStep, modalRefresh, openAfc, openStr, setModalRefresh } from './intel.js';
 import { holdAccount, holdNodeById, nodePanel, roleB } from './graph.js';
 import { BANK_CALL_TTL, KIND_ICON, KIND_RU, MX, dnaHTML, dnaOf, dnaTierLabel, incActions, incExtraHTML, isLeakKind,
-  kindSummaryHTML, logCycle, renderXbank, srToStopList, srUpdate } from './main.js';
+  kindSummaryHTML, logCycle, srToStopList, srUpdate } from './live.js';
+import { renderXbank } from './main.js';
 
 /* ================= ACCOUNTS ================= */
 function renderAccounts() {

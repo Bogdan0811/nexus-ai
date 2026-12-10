@@ -5,7 +5,7 @@ import { active, current, factorText } from './ioc.js';
 import { closeBtn, liveState, renderAlerts, renderKpis, renderLive } from './overview.js';
 import { bmodal } from './monitor.js';
 import { openIncident, renderIncidents } from './incidents.js';
-import { clientFromState, logCycle, renderTc, tcAdd, tcResolve } from './main.js';
+import { clientFromState, logCycle, renderTc, tcAdd, tcResolve } from './live.js';
 
 /* ================= ФИНАНСОВАЯ КОНСТИТУЦИЯ КЛИЕНТА ================= */
 // Персональные правила защиты от манипуляций, которые клиент установил сам (NX.Constitution в кабинете).

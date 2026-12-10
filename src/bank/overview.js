@@ -6,7 +6,8 @@ import { advanceBuckets, alerts, buckets, hoverPause, stream } from './stream.js
 import { consLiveHTML, consPinned, consRowHTML, renderConsPanel } from './constitution.js';
 import { immForce, renderImmunity } from './intel.js';
 import { openIncident, renderAnalytics, setIncFilter } from './incidents.js';
-import { KIND_ICON, KIND_RU, emHTML, holdCardHTML, isLeakKind, logCycle, manipHTML, renderCycle, renderTc, scoreBadge } from './main.js';
+import { KIND_ICON, KIND_RU, emHTML, isLeakKind, logCycle, manipHTML, renderCycle, renderTc, scoreBadge } from './live.js';
+import { holdCardHTML } from './main.js';
 
 /* ================= OVERVIEW ================= */
 let kpiHtml = '';

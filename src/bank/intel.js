@@ -8,7 +8,8 @@ import { isAttackLive, liveState, renderLive } from './overview.js';
 import { bmodal, sec, stdModal } from './monitor.js';
 import { nodePanel, renderRings, ringHoldStep } from './graph.js';
 import { openIncident, setStatus } from './incidents.js';
-import { focusGraphOnIoc, logCycle, renderChainPanel } from './main.js';
+import { logCycle } from './live.js';
+import { focusGraphOnIoc, renderChainPanel } from './main.js';
 
 /* ================= АКТИВНАЯ ЗАЩИТА · РАЗВЕДКА УГРОЗ (IOC) ================= */
 function roleSwitchHTML() {
