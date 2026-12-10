@@ -1,7 +1,7 @@
 /* СОБРАНО из src/bank/ командой `npm run build` — не редактировать вручную. */
 "use strict";
 (() => {
-  // src/bank/main.js
+  // src/bank/state.js
   var NX = window.NX;
   NX.page = "bank";
   var $ = (s, r) => (r || document).querySelector(s);
@@ -232,6 +232,11 @@
     if (B.audit.length > 400) B.audit = B.audit.slice(-400);
     saveB();
   }
+  function setDead(v) {
+    dead = v;
+  }
+
+  // src/bank/main.js
   var iocKey = (r) => r.kind + ":" + r.value;
   var effSt = (r) => !r ? null : r.status === "revoked" ? "revoked" : r.expiresAt && Date.now() > r.expiresAt ? "expired" : r.status || "suspected";
   var active = (st) => NX.iocActive ? NX.iocActive(st) : st === "suspected" || st === "corroborated" || st === "confirmed";
@@ -3849,14 +3854,14 @@
     const box = bmodal('<h3>Сбросить демо?</h3><p class="small muted mt-s">Все демо-данные вернутся к исходному состоянию — и здесь, в панели банка (инциденты, стоп-лист реквизитов, журнал), и в кабинете клиента во всех открытых вкладках. Согласие на анализ звонка сохраняется.</p><div class="row wrap mt" style="justify-content:flex-end"><button type="button" class="btn" data-close>Отмена</button><button type="button" class="btn danger" id="rstGo">' + NX.icon("reset") + "Сбросить</button></div>");
     const b = $("#rstGo", box);
     if (b) b.onclick = () => {
-      dead = true;
+      setDead(true);
       clearTimeout(streamTimer);
       NX.resetAll();
     };
   }
   function onRemoteReset(p) {
     if (p && p.t0 && p.t0 < PAGE_T0) return;
-    dead = true;
+    setDead(true);
     clearTimeout(streamTimer);
     setTimeout(() => {
       try {
