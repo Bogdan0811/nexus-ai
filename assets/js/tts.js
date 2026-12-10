@@ -91,7 +91,7 @@
   // манера речи по роли; нейросетевым голосам высоту не меняем
   function style(role, q) {
     const nat = q === 'natural';
-    if (role === 'granny') return { rate: nat ? 0.9 : 0.88, pitch: nat ? 1 : 1.05, gap: 260 };
+    if (role === 'granny') return { rate: nat ? 1.05 : 1.02, pitch: nat ? 1 : 1.05, gap: 120 };
     if (role === 'scammer') return { rate: nat ? 1.04 : 1.05, pitch: nat ? 1 : 0.9, gap: 140 };
     return { rate: nat ? 0.95 : 0.95, pitch: 1, gap: 220 };
   }
@@ -186,7 +186,9 @@
   // Ключ — только на сервере. Если сервер не настроен или не ответил — голос браузера, как раньше.
   const SERVER_ROLES = { granny: 'granny', scammer: 'scammer', bank: 'bank' };
   let serverTts = null; // Promise<boolean>
+  let serverDown = false; // сервер ответил, что озвучка сейчас невозможна
   function serverReady() {
+    if (serverDown) return Promise.resolve(false);
     if (serverTts) return serverTts;
     if (typeof fetch !== 'function' || (NX.flags && (NX.flags.mute || NX.flags.llmOff))) return (serverTts = Promise.resolve(false));
     serverTts = fetch('api/tts.php', { headers: { Accept: 'application/json' }, cache: 'no-store' })
@@ -201,7 +203,15 @@
     try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
     const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) { /* ignore */ } }, KK_RE.test(text) ? 25000 : 18000);
     return fetch('api/tts.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: normKey(text).slice(0, 300), role }), signal: ctrl ? ctrl.signal : undefined })
-      .then((r) => (r.ok && /audio/i.test(r.headers.get('Content-Type') || '') ? r.blob() : null))
+      .then((r) => {
+        if (r.ok && /audio/i.test(r.headers.get('Content-Type') || '')) return r.blob();
+        // ElevenLabs отказал (кончились кредиты, неверный ключ) или исчерпан лимит сайта: до перезагрузки страницы
+        // сразу говорим голосом браузера, без запроса и повтора на каждую реплику
+        if (r.status === 502 || r.status === 503 || r.status === 429) {
+          return r.json().then((j) => { if (j && /^(upstream_4|not_configured|no_curl|daily_limit|rate_limited)/.test(j.error || '')) serverDown = true; return null; }, () => null);
+        }
+        return null;
+      })
       .then((b) => (b && b.size >= 500 ? b : null))
       .catch(() => null)
       .finally(() => clearTimeout(timer));
@@ -211,7 +221,7 @@
     if (blobCache.has(k)) return Promise.resolve(blobCache.get(k));
     // сбой сети или сервера — одна повторная попытка, прежде чем переходить на голос браузера
     return fetchAudio(text, role)
-      .then((b) => b || new Promise((res) => setTimeout(res, 400)).then(() => fetchAudio(text, role)))
+      .then((b) => b || serverDown ? b : new Promise((res) => setTimeout(res, 400)).then(() => fetchAudio(text, role)))
       .then((b) => { if (!b) return null; const u = URL.createObjectURL(b); blobCache.set(k, u); return u; });
   }
 
