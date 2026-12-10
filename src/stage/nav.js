@@ -4,8 +4,9 @@ import { SHORT, STEPS, LAST, MORE, isMore, BEATS, isSkip, stepFrom, S } from './
 import { call, bothReady, fitAll } from './frames.js';
 import { runCall, renderPush, trustAnswer } from './call.js';
 import { setRibbon, openDecoy, closeDecoy, startJudgeAuto } from './decoy.js';
-import { runBank, runSecond, runAnchor, runFusion, showRecover, runVerified, renderResult, renderMetrics,
-  refreshDynamicSlides, renderSlides } from './main.js';
+import { runBank, runSecond } from './bank.js';
+import { runAnchor } from './ato.js';
+import { runFusion, showRecover, runVerified, renderResult, renderMetrics, refreshDynamicSlides, renderSlides } from './main.js';
 
 /* ---------------- навигация по шагам ---------------- */
 function goStep(n, sub, o) {
