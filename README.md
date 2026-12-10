@@ -22,16 +22,34 @@ DETECT → UNDERSTAND → PREDICT → PROTECT → INVESTIGATE → RECOVER
 
 ## Как запустить
 
-Сайт статический: без сборки и базы данных. Состояние — в `localStorage` (`nexus_ai_*`), вкладки синхронизируются через `BroadcastChannel`.
+Готовые к работе файлы лежат в репозитории: собирать ничего не нужно (собранные `assets/js/*.js` закоммичены, см. «Для разработчиков»).
+Демо в браузере хранит состояние в `localStorage` (`nexus_ai_*`), вкладки синхронизируются через `BroadcastChannel`.
+Общий стоп-лист, модель звонка на сервере, чат и озвучка — это PHP (`bank-api/`, `api/*.php`).
+
+**1. Всё сразу в Docker** (сайт + Bank API с SQLite + `api/*.php`):
 
 ```powershell
-# Windows, без Node.js и Python
-powershell -NoProfile -ExecutionPolicy Bypass -File .\serve.ps1 -Open          # http://localhost:8080/stage.html
-powershell -NoProfile -ExecutionPolicy Bypass -File .\serve.ps1 -Port 8081 -Open
+copy .env.example .env      # необязательно: ключи ИИ и голоса; без них работает офлайн-движок и записанные голоса
+docker compose up --build   # http://localhost:8080/stage.html
 ```
 
-Подойдёт любой статический сервер (`npx serve`, `python -m http.server`). **Не открывайте через `file://`** — вкладки клиента и банка
-не увидят друг друга. Микрофону нужен HTTPS или `localhost`. Без сервера LLM всё работает на офлайн-движке.
+Данные Bank API (SQLite, секрет HMAC) — в томе `nexus-data`, вне корня сайта. Ключи в образ не попадают (`.dockerignore`), только через `.env`.
+
+**2. PHP 8.3 без Docker** (нужны расширения `pdo_sqlite`, `mbstring`, `curl`, `openssl`):
+
+```powershell
+php -S 127.0.0.1:8080 -t .   # http://127.0.0.1:8080/stage.html; Bank API — /bank-api/v1/index.php?route=/health
+```
+
+**3. Только демо в браузере, без сервера API** (Windows, без PHP, Node.js и Python):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\serve.ps1 -Open          # http://localhost:8080/stage.html
+```
+
+Подойдёт любой статический сервер (`npx serve`, `python -m http.server`): перевод тогда проверяется по локальному стоп-листу,
+а при недоступном Bank API приложение само переходит в офлайн-режим. **Не открывайте через `file://`** — вкладки клиента и банка
+не увидят друг друга. Микрофону нужен HTTPS или `localhost`.
 
 | Страница | Что это |
 |---|---|
@@ -81,6 +99,61 @@ Claude используется для объяснений и реплик пр
 - `@anthropic-ai/sdk` в `package.json` указан как `latest`: перед демо закрепите проверенную версию и закоммитьте lock-файл.
 - `vercel.json` и `netlify.toml` отдают 404 на `server/`, `netlify/`, `api/chat.js`, `package*.json`, `serve.ps1` и конфиги. `docs/` — обычная статика без секретов.
 - Локально `serve.ps1` отвечает на `/api/chat` `{ok:false}`, и страницы сами переходят на офлайн-движок.
+
+## Архитектура
+
+```
+ Браузер (телефон клиента / панель банка / сцена)                     Сервер (PHP 8.3)
+ ┌──────────────────────────────────────────────┐                   ┌──────────────────────────────────────────┐
+ │ client.html  bank.html  stage.html            │  fetch            │ bank-api/v1  REST, ключи и подпись HMAC   │
+ │  assets/js/client|bank|stage.js  ← src/*/      │ ───────────────▶  │  ├ стоп-лист: SQLite (или JSON),          │
+ │  core.js: NX.iocs (локальный стоп-лист,        │  /stoplist/check  │  │  реквизиты — только HMAC-хеш и маска   │
+ │           кэш общего), scoreTransfer, правила  │  /stoplist/reports│  ├ /calls/transcript: модель CallGuard v3 │
+ │  callguard.js: модель звонка v3 (в браузере)   │  /calls/…         │  └ события, инциденты, webhooks банка     │
+ │  manip.js: детектор стадий давления            │                   │ api/chat.php   → Google Gemini (по ключу) │
+ │  shield.js: защита звонка = модель + правила   │ ───────────────▶  │ api/tts.php    → ElevenLabs (по ключу)    │
+ │  stoplist-remote.js: общий стоп-лист, офлайн   │                   │ api/relay.php  сцена ↔ телефон судьи      │
+ └──────────────────────────────────────────────┘                   └──────────────────────────────────────────┘
+        │ BroadcastChannel: вкладки клиента, банка и сцены                 Vercel/Netlify (необязательно):
+        └ видят события друг друга (одна машина, демо)                       api/chat.js → server/nexus-chat.mjs → Claude
+```
+
+- **Модель звонка** (`assets/js/callguard.js`, веса `assets/data/callguard-v3.js`) работает в браузере без сети; тот же алгоритм на сервере —
+  `bank-api/v1/lib/callguard.php`. Обучение и метрики — `scripts/eval.py` (раздел «Модель звонка» ниже). Итоговый риск звонка =
+  максимум из модели, словарных правил и детектора стадий; решение по переводу принимают правила (`NX.scoreTransfer`), не нейросеть.
+- **Общий стоп-лист**: реквизит, который выманила приманка на одном устройстве, уходит на сервер (`POST /stoplist/reports`), а перед
+  переводом другое устройство спрашивает `GET /stoplist/check`. Публичный ключ браузера может только проверять и сообщать; статус
+  повышается от 2 независимых источников (по IP), подтверждает аналитик. Без сети работает локальный кэш.
+- **Исходники интерфейса** — ES-модули в `src/client`, `src/bank`, `src/stage`; `npm run build` собирает их в обычные скрипты
+  `assets/js/*.js` (страницы и сервер про сборку не знают).
+- **ИИ** объясняет и играет роли (приманка, чат), но операций не выполняет и решений по переводам не принимает. Перед отправкой
+  во внешнюю модель номера, карты, ИИН и имена маскируются (`server/mask-pii.mjs`, копия в браузере `NX.maskPII`).
+
+## Переменные окружения
+
+Ключи — только в переменных окружения или в файлах на сервере, которые не входят в репозиторий; шаблон — [`.env.example`](.env.example).
+Ни одна переменная не обязательна: без ключей работают офлайн-движок, записанные голоса и локальный стоп-лист.
+
+| Переменная | Где используется | Что делает |
+|---|---|---|
+| `NEXUS_HMAC_KEY` | `bank-api` | секрет HMAC для хешей реквизитов в стоп-листе (≥ 16 символов); без него создаётся один раз в папке данных |
+| `NEXUS_STORE` | `bank-api` | `sqlite` (по умолчанию при наличии `pdo_sqlite`) или `json` |
+| `NEXUS_DB_PATH` | `bank-api` | путь к файлу SQLite (по умолчанию `<папка данных>/nexus.sqlite`) |
+| `NEXUS_DATA_DIR` | `bank-api` | папка данных (по умолчанию `bank-api/v1/data`; в Docker — `/var/lib/nexus`) |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | `api/chat.php` | чат и реплики приманки через Google Gemini (или файл `api/gemini-key.php` на сервере) |
+| `ELEVENLABS_API_KEY` | `api/tts.php` | живая озвучка новых реплик (или файл `api/elevenlabs-key.php` на сервере) |
+| `ANTHROPIC_API_KEY` (или `ANTHROPIC_AUTH_TOKEN`), `NEXUS_MODEL` | `server/nexus-chat.mjs` (Vercel/Netlify) | чат и приманка через Claude |
+| `NEXUS_ALLOWED_ORIGINS` | `server/nexus-chat.mjs` | список разрешённых сайтов; без него проверка Origin выключена |
+| `NEXUS_RATE_PER_MIN`, `NEXUS_DECOY_RATE_PER_MIN`, `NEXUS_GLOBAL_PER_MIN`, `NEXUS_CHAT_TIMEOUT_MS`, `NEXUS_DECOY_TIMEOUT_MS` | `server/nexus-chat.mjs` | лимиты и таймауты (см. ниже) |
+
+## Внешние сервисы: что на самом деле вызывается
+
+| Сервис | Когда вызывается | Что уходит | Без ключа |
+|---|---|---|---|
+| **ElevenLabs** (`api/tts.php`) | озвучка реплики, которой нет среди записанных: ответы нейросети, новые фразы приманки. Запрос только со своего сайта, текст до 300 символов, 3 голоса (приманка, звонящий, банк); ответ кэшируется в `api/tts-cache/` | текст реплики | 38 заранее записанных фраз (`assets/audio/voice`, тоже ElevenLabs) и голос браузера |
+| **Google Gemini** (`api/chat.php`) | чат «Спросить NEXUS», реплики приманки | реплики демо после маскирования ПДн | офлайн-движок |
+| **Anthropic Claude** (`server/nexus-chat.mjs`, Vercel/Netlify) | то же, если сайт развёрнут с функцией `api/chat` | реплики демо после маскирования ПДн | офлайн-движок |
+| **Bank API NEXUS** (`bank-api/v1`, свой сервер) | проверка получателя перед переводом, отправка реквизитов из приманки | тип реквизита и значение; хранится только HMAC-хеш и последние 4 символа | локальный стоп-лист в браузере |
 
 ## Три уровня реальности
 
@@ -236,20 +309,26 @@ JS и PHP дают те же вероятности, что Python, с точн�
 
 ```
 nexus-ai/
-├── index.html, stage.html, client.html, bank.html, bench.html, 404.html
+├── index.html, stage.html, client.html, bank.html, bench.html, senior.html, results.html, pilot.html, 404.html
+├── Dockerfile, docker-compose.yml, .env.example
 ├── serve.ps1                 локальный сервер без Node.js
-├── package.json, netlify.toml, vercel.json
-├── api/chat.js               функция Vercel · netlify/functions/chat.mjs — Netlify
-├── server/nexus-chat.mjs     логика LLM, промпты, лимиты · server/mask-pii.mjs — маска ПДн (источник истины)
-├── scripts/mask-parity.mjs
+├── package.json, netlify.toml, vercel.json, requirements.txt, requirements-full.txt
+├── src/client, src/bank, src/stage   ES-модули интерфейса → npm run build → assets/js/client.js, bank.js, stage.js
+├── bank-api/v1               REST API банка (PHP): index.php, lib/ (store.php — стоп-лист, callguard.php — модель звонка), tests/
+├── api/chat.php, tts.php, relay.php   PHP: Gemini, ElevenLabs, связь сцены с телефоном · api/chat.js — функция Vercel
+├── server/nexus-chat.mjs     логика LLM для Vercel/Netlify · server/mask-pii.mjs — маска ПДн (источник истины)
+├── scripts/eval.py, export_model.py   оценка и экспорт модели звонка · build.mjs — сборка · mask-parity.mjs
+├── tools/                    обучение CallGuard v2, прогон правил приложения на корпусе
+├── reports/ml-eval.md        метрики (генерируется scripts/eval.py)
+├── tests/js, tests/py, tests/e2e, tests/fixtures
 ├── docs/QA.md, docs/PRESENTER.md
 └── assets/
     ├── css/  style.css (токены и компоненты), stage.css, stage-more.css, client-extra.css, bank-extra.css, constitution.css, rescue.css,
     │         leak-radar.css, safe-deal.css, mule-exit.css, credit-lock.css
     ├── data/ sms-corpus.js, call-scenarios.js, attack-corpus.js   (синтетика команды)
-    └── js/   core.js, ui-kit.js, manip.js, dna.js, constitution.js, rescue.js, client.js, shield.js, decoy-engine.js,
-              graph.js, bank.js, stage.js, stage-more.js, leak-radar.js, safe-deal.js, mule-exit.js, credit-lock.js,
-              bench.js, selftest.js, voice.js и roi.js (только ?full=1)
+    └── js/   core.js, ui-kit.js, manip.js, dna.js, constitution.js, rescue.js, client.js*, shield.js, decoy-engine.js, callguard.js, stoplist-remote.js,
+              graph.js, bank.js*, stage.js*, stage-more.js, leak-radar.js, safe-deal.js, mule-exit.js, credit-lock.js,
+              bench.js, selftest.js, voice.js и roi.js (только ?full=1)     * собираются из src/, вручную не править
 ```
 
 ## Нейросеть на хостинге с PHP (бесплатно, Google Gemini)
@@ -260,4 +339,21 @@ nexus-ai/
 2. На сервере рядом с `api/chat.php` создайте файл `api/gemini-key.php` с одной строкой: `<?php return 'ВАШ_КЛЮЧ';` — в архив проекта он не входит и браузеру не отдаётся.
 3. Откройте `https://ваш-сайт/api/chat.php` — должно быть `{"ok":true,...}`.
 
-Сайт сам найдёт `api/chat` (Vercel/Netlify, Claude) или `api/chat.php` (PHP, Gemini); если ни один не отвечает — работает офлайн-движок. На бесплатном тарифе Google может использовать запросы для улучшения своих продуктов: туда уходят только реплики демо после маскирования номеров. Ответы нейросети не записаны заранее, поэтому их читает голос браузера, а не записи ElevenLabs.
+Сайт сам найдёт `api/chat` (Vercel/Netlify, Claude) или `api/chat.php` (PHP, Gemini); если ни один не отвечает — работает офлайн-движок. На бесплатном тарифе Google может использовать запросы для улучшения своих продуктов: туда уходят только реплики демо после маскирования номеров.
+
+Ответы нейросети не записаны заранее. Если на сервере задан ключ ElevenLabs (`ELEVENLABS_API_KEY` или файл `api/elevenlabs-key.php` с `<?php return 'КЛЮЧ';`),
+их озвучивает `api/tts.php` тем же голосом, что и записанные фразы (ответы кэшируются в `api/tts-cache/`); без ключа — голос браузера.
+Проверка: `GET /api/tts.php` → `{"ok":true}`, если ключ и `curl` на месте.
+
+## Ограничения
+
+- **Данные синтетические.** Звонки, сообщения, клиенты, счета и операции придуманы и размечены командой; на реальных записях звонков и
+  на данных банка ничего не проверялось. Метрики (раздел «Модель звонка») — оценка на синтетике с широкими доверительными интервалами.
+- **Звонки не перехватываются.** Браузер не слышит обычный телефонный звонок: в демо — микрофон браузера по согласию или демо-звонок.
+  Для настоящих звонков нужен Mobile SDK банка (таблица «Три уровня реальности»).
+- **Связь вкладок — внутри одного браузера** (`BroadcastChannel`); через интернет связаны только общий стоп-лист (Bank API) и `api/relay.php` для телефона судьи.
+- **Bank API — прототип:** в коде (`bank-api/v1/lib/core.php`) только демонстрационные ключи доступа, боевые задаются в `bank-api/v1/keys.local.php` (в Git не попадает); лимит запросов и независимость источников
+  считаются по IP, нет пользователей и ролей банка, нет очередей и резервного копирования. Для пилота нужны интеграция с процессингом и ИБ банка.
+- **Пороги** «Не стань дропом», «Кредитного замка» и правил клиента подобраны вручную, не обучены.
+- **Модель звонка видит только текст звонящего**: распознавание речи, интонация, номер и история звонков не учитываются.
+- **Снимки страниц** (`tests/e2e/snapshot.py`) часть экранов сравнивают только по структуре: банк и сцена живут на таймерах и меняются от прогона к прогону.
