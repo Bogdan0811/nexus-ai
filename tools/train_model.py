@@ -147,127 +147,133 @@ def call_scores(w, b, calls):
     return res
 
 
-fit = [c for c in CALLS if c['split'] == 'fit']
-test = [c for c in CALLS if c['split'] == 'test']
-hold = [c for c in CALLS if c['split'] == 'holdout']
-t0 = time.time()
+def main():
+    """обучение на fit, отчёт и экспорт весов; функции выше импортирует scripts/eval.py"""
+    fit = [c for c in CALLS if c['split'] == 'fit']
+    test = [c for c in CALLS if c['split'] == 'test']
+    hold = [c for c in CALLS if c['split'] == 'holdout']
+    t0 = time.time()
 
-# --- порог: leave-one-scheme-out CV на fit (каждый фолд прячет одну схему атаки и один тип честного звонка,
-#     так CV имитирует «новую схему», а не повтор знакомых фраз) ---
-SK = sorted({c['kind'] for c in fit if c['label'] == 1}); HK = sorted({c['kind'] for c in fit if c['label'] == 0})
-oof = [None] * len(fit)
-for k, sk in enumerate(SK):
-    hk = HK[k % len(HK)]
-    va_i = [i for i, c in enumerate(fit) if c['kind'] in (sk, hk)]
-    tr = [c for c in fit if c['kind'] not in (sk, hk)]
-    X, y, _ = build(tr)
+    # --- порог: leave-one-scheme-out CV на fit (каждый фолд прячет одну схему атаки и один тип честного звонка,
+    #     так CV имитирует «новую схему», а не повтор знакомых фраз) ---
+    SK = sorted({c['kind'] for c in fit if c['label'] == 1}); HK = sorted({c['kind'] for c in fit if c['label'] == 0})
+    oof = [None] * len(fit)
+    for k, sk in enumerate(SK):
+        hk = HK[k % len(HK)]
+        va_i = [i for i, c in enumerate(fit) if c['kind'] in (sk, hk)]
+        tr = [c for c in fit if c['kind'] not in (sk, hk)]
+        X, y, _ = build(tr)
+        pos = y.sum(); w_pos = (len(y) - pos) / max(pos, 1)
+        w, b = train_lr(X, y, w_pos)
+        for i, ps in zip(va_i, call_scores(w, b, [fit[i] for i in va_i])):
+            oof[i] = ps if oof[i] is None else [max(a, b2) for a, b2 in zip(oof[i], ps)]
+    for i, c in enumerate(fit):  # честные типы, не попавшие в валидацию, тоже оцениваем вне обучения
+        if oof[i] is None:
+            X, y, _ = build([x for x in fit if x['kind'] != c['kind']]); w, b = train_lr(X, y, (len(y) - y.sum()) / max(y.sum(), 1))
+            for j, c2 in enumerate(fit):
+                if c2['kind'] == c['kind'] and oof[j] is None:
+                    oof[j] = call_scores(w, b, [c2])[0]
+
+    def first_at(ps, thr):
+        for k, p in enumerate(ps):
+            if p >= thr:
+                return k
+        return None
+
+
+    def pick_thr(calls, scores, max_fpr=0.03):
+        best = 0.99
+        for thr in np.arange(0.99, 0.05, -0.01):
+            fp = sum(1 for c, ps in zip(calls, scores) if c['label'] == 0 and first_at(ps, thr) is not None)
+            neg = sum(1 for c in calls if c['label'] == 0)
+            if fp / neg <= max_fpr:
+                best = float(thr)
+        return round(best, 2)
+
+
+    THR = pick_thr(fit, oof)
+    X, y, _ = build(fit)
     pos = y.sum(); w_pos = (len(y) - pos) / max(pos, 1)
-    w, b = train_lr(X, y, w_pos)
-    for i, ps in zip(va_i, call_scores(w, b, [fit[i] for i in va_i])):
-        oof[i] = ps if oof[i] is None else [max(a, b2) for a, b2 in zip(oof[i], ps)]
-for i, c in enumerate(fit):  # честные типы, не попавшие в валидацию, тоже оцениваем вне обучения
-    if oof[i] is None:
-        X, y, _ = build([x for x in fit if x['kind'] != c['kind']]); w, b = train_lr(X, y, (len(y) - y.sum()) / max(y.sum(), 1))
-        for j, c2 in enumerate(fit):
-            if c2['kind'] == c['kind'] and oof[j] is None:
-                oof[j] = call_scores(w, b, [c2])[0]
-
-def first_at(ps, thr):
-    for k, p in enumerate(ps):
-        if p >= thr:
-            return k
-    return None
+    W, B = train_lr(X, y, w_pos)
+    print('train %.1fs, prefixes %d, threshold %.2f' % (time.time() - t0, len(y), THR))
 
 
-def pick_thr(calls, scores, max_fpr=0.03):
-    best = 0.99
-    for thr in np.arange(0.99, 0.05, -0.01):
-        fp = sum(1 for c, ps in zip(calls, scores) if c['label'] == 0 and first_at(ps, thr) is not None)
-        neg = sum(1 for c in calls if c['label'] == 0)
-        if fp / neg <= max_fpr:
-            best = float(thr)
-    return round(best, 2)
+    def rules_at(c, rthr=55):
+        r = RULES[c['id']]
+        a = next((k for k, s in enumerate(r['core']) if s >= rthr), None)
+        m = r['manipAlert']
+        xs = [x for x in (a, m) if x is not None]
+        return min(xs) if xs else None
 
 
-THR = pick_thr(fit, oof)
-X, y, _ = build(fit)
-pos = y.sum(); w_pos = (len(y) - pos) / max(pos, 1)
-W, B = train_lr(X, y, w_pos)
-print('train %.1fs, prefixes %d, threshold %.2f' % (time.time() - t0, len(y), THR))
+    def evaluate(calls, scores):
+        rows = []
+        for c, ps in zip(calls, scores):
+            ml = first_at(ps, THR)
+            ru = rules_at(c)
+            ens = min([x for x in (ml, ru) if x is not None], default=None)
+            rows.append({'c': c, 'ml': ml, 'rules': ru, 'ens': ens, 'maxp': max(ps)})
+        out = {}
+        for eng in ('rules', 'ml', 'ens'):
+            sc = [r for r in rows if r['c']['label'] == 1]
+            ho = [r for r in rows if r['c']['label'] == 0]
+            tp = sum(1 for r in sc if r[eng] is not None)
+            fp = sum(1 for r in ho if r[eng] is not None)
+            early = [r for r in sc if r[eng] is not None and r['c']['codeLine'] is not None and r[eng] < r['c']['codeLine']]
+            coded = [r for r in sc if r['c']['codeLine'] is not None]
+            at = [r[eng] + 1 for r in sc if r[eng] is not None]
+            out[eng] = {'recall': tp / max(len(sc), 1), 'fpr': fp / max(len(ho), 1), 'tp': tp, 'scam': len(sc), 'fp': fp, 'honest': len(ho),
+                        'before_code': len(early) / max(len(coded), 1), 'mean_line': (sum(at) / len(at)) if at else None}
+        return out, rows
 
 
-def rules_at(c, rthr=55):
-    r = RULES[c['id']]
-    a = next((k for k, s in enumerate(r['core']) if s >= rthr), None)
-    m = r['manipAlert']
-    xs = [x for x in (a, m) if x is not None]
-    return min(xs) if xs else None
+    def breakdown(rows, key):
+        g = {}
+        for r in rows:
+            k = r['c'][key] if key != 'kind' else r['c']['kind']
+            d = g.setdefault(k, {'n': 0, 'scam': 0, 'hit_ens': 0, 'hit_rules': 0, 'hit_ml': 0, 'honest': 0, 'fp_ens': 0})
+            d['n'] += 1
+            if r['c']['label'] == 1:
+                d['scam'] += 1; d['hit_ens'] += r['ens'] is not None; d['hit_rules'] += r['rules'] is not None; d['hit_ml'] += r['ml'] is not None
+            else:
+                d['honest'] += 1; d['fp_ens'] += r['ens'] is not None
+        return g
 
 
-def evaluate(calls, scores):
-    rows = []
-    for c, ps in zip(calls, scores):
-        ml = first_at(ps, THR)
-        ru = rules_at(c)
-        ens = min([x for x in (ml, ru) if x is not None], default=None)
-        rows.append({'c': c, 'ml': ml, 'rules': ru, 'ens': ens, 'maxp': max(ps)})
-    out = {}
-    for eng in ('rules', 'ml', 'ens'):
-        sc = [r for r in rows if r['c']['label'] == 1]
-        ho = [r for r in rows if r['c']['label'] == 0]
-        tp = sum(1 for r in sc if r[eng] is not None)
-        fp = sum(1 for r in ho if r[eng] is not None)
-        early = [r for r in sc if r[eng] is not None and r['c']['codeLine'] is not None and r[eng] < r['c']['codeLine']]
-        coded = [r for r in sc if r['c']['codeLine'] is not None]
-        at = [r[eng] + 1 for r in sc if r[eng] is not None]
-        out[eng] = {'recall': tp / max(len(sc), 1), 'fpr': fp / max(len(ho), 1), 'tp': tp, 'scam': len(sc), 'fp': fp, 'honest': len(ho),
-                    'before_code': len(early) / max(len(coded), 1), 'mean_line': (sum(at) / len(at)) if at else None}
-    return out, rows
+    report = {'threshold': THR, 'dim': DIM, 'corpus': DATA['meta'], 'splits': {}}
+    examples = {}
+    for name, calls in (('test', test), ('holdout', hold)):
+        sc = call_scores(W, B, calls)
+        m, rows = evaluate(calls, sc)
+        report['splits'][name] = {'metrics': m, 'by_lang': breakdown(rows, 'lang'), 'by_kind': breakdown(rows, 'kind'), 'n': len(calls)}
+        # ошибки ансамбля — показываем честно
+        errs = [r for r in rows if (r['c']['label'] == 1) != (r['ens'] is not None)]
+        examples[name] = [{'id': r['c']['id'], 'label': r['c']['label'], 'kind': r['c']['kind'], 'lang': r['c']['lang'], 'lines': r['c']['lines'], 'maxp': round(r['maxp'], 3)} for r in errs[:12]]
+        print(name, json.dumps(m, ensure_ascii=False))
+    report['errors'] = examples
+
+    # --- экспорт весов: int8 с масштабом ---
+    scale = float(np.abs(W).max()) / 127
+    q = np.clip(np.round(W / scale), -127, 127).astype(np.int8)
+    import base64
+    model = {'v': 2, 'dim': DIM, 'concepts': CONCEPTS, 'pairs': PAIRS, 'bias': round(float(B), 5), 'scale': scale, 'thr': THR, 'w': base64.b64encode(q.tobytes()).decode()}
+    # проверяем, что квантованная модель даёт те же решения
+    Wq = q.astype(np.float32) * scale
+    agree = 0; tot = 0
+    for c in test + hold:
+        a = [first_at(ps, THR) for ps in call_scores(W, B, [c])]
+        bq = [first_at(ps, THR) for ps in call_scores(Wq, B, [c])]
+        agree += a == bq; tot += 1
+    print('int8 agreement %d/%d' % (agree, tot))
+    report['int8_agreement'] = agree / tot
+    (ROOT / 'assets/data/callguard-model.js').write_text('/* NEXUS CallGuard — веса модели звонка (tools/train_model.py). int8, FNV-1a хеши n-грамм. */\nwindow.NX_CALLGUARD_MODEL = ' + json.dumps(model) + ';\n', encoding='utf-8')
+    (ROOT / 'bank-api/v1/lib').mkdir(parents=True, exist_ok=True)
+    (ROOT / 'bank-api/v1/lib/callguard-model.json').write_text(json.dumps(model), encoding='utf-8')
+    (ROOT / 'assets/data/callguard-report.js').write_text('window.NX_CALLGUARD_REPORT = ' + json.dumps(report, ensure_ascii=False) + ';\n', encoding='utf-8')
+    # эталонные значения для проверки JS/PHP-портов
+    ref = [{'text': ' . '.join(c['lines'][:3]), 'p': call_scores(Wq, B, [{'lines': [' . '.join(c['lines'][:3])]}])[0][0]} for c in (test + hold)[:20]]
+    json.dump(ref, open(ROOT / 'tools/out/ref.json', 'w', encoding='utf-8'), ensure_ascii=False)
 
 
-def breakdown(rows, key):
-    g = {}
-    for r in rows:
-        k = r['c'][key] if key != 'kind' else r['c']['kind']
-        d = g.setdefault(k, {'n': 0, 'scam': 0, 'hit_ens': 0, 'hit_rules': 0, 'hit_ml': 0, 'honest': 0, 'fp_ens': 0})
-        d['n'] += 1
-        if r['c']['label'] == 1:
-            d['scam'] += 1; d['hit_ens'] += r['ens'] is not None; d['hit_rules'] += r['rules'] is not None; d['hit_ml'] += r['ml'] is not None
-        else:
-            d['honest'] += 1; d['fp_ens'] += r['ens'] is not None
-    return g
-
-
-report = {'threshold': THR, 'dim': DIM, 'corpus': DATA['meta'], 'splits': {}}
-examples = {}
-for name, calls in (('test', test), ('holdout', hold)):
-    sc = call_scores(W, B, calls)
-    m, rows = evaluate(calls, sc)
-    report['splits'][name] = {'metrics': m, 'by_lang': breakdown(rows, 'lang'), 'by_kind': breakdown(rows, 'kind'), 'n': len(calls)}
-    # ошибки ансамбля — показываем честно
-    errs = [r for r in rows if (r['c']['label'] == 1) != (r['ens'] is not None)]
-    examples[name] = [{'id': r['c']['id'], 'label': r['c']['label'], 'kind': r['c']['kind'], 'lang': r['c']['lang'], 'lines': r['c']['lines'], 'maxp': round(r['maxp'], 3)} for r in errs[:12]]
-    print(name, json.dumps(m, ensure_ascii=False))
-report['errors'] = examples
-
-# --- экспорт весов: int8 с масштабом ---
-scale = float(np.abs(W).max()) / 127
-q = np.clip(np.round(W / scale), -127, 127).astype(np.int8)
-import base64
-model = {'v': 2, 'dim': DIM, 'concepts': CONCEPTS, 'pairs': PAIRS, 'bias': round(float(B), 5), 'scale': scale, 'thr': THR, 'w': base64.b64encode(q.tobytes()).decode()}
-# проверяем, что квантованная модель даёт те же решения
-Wq = q.astype(np.float32) * scale
-agree = 0; tot = 0
-for c in test + hold:
-    a = [first_at(ps, THR) for ps in call_scores(W, B, [c])]
-    bq = [first_at(ps, THR) for ps in call_scores(Wq, B, [c])]
-    agree += a == bq; tot += 1
-print('int8 agreement %d/%d' % (agree, tot))
-report['int8_agreement'] = agree / tot
-(ROOT / 'assets/data/callguard-model.js').write_text('/* NEXUS CallGuard — веса модели звонка (tools/train_model.py). int8, FNV-1a хеши n-грамм. */\nwindow.NX_CALLGUARD_MODEL = ' + json.dumps(model) + ';\n', encoding='utf-8')
-(ROOT / 'bank-api/v1/lib').mkdir(parents=True, exist_ok=True)
-(ROOT / 'bank-api/v1/lib/callguard-model.json').write_text(json.dumps(model), encoding='utf-8')
-(ROOT / 'assets/data/callguard-report.js').write_text('window.NX_CALLGUARD_REPORT = ' + json.dumps(report, ensure_ascii=False) + ';\n', encoding='utf-8')
-# эталонные значения для проверки JS/PHP-портов
-ref = [{'text': ' . '.join(c['lines'][:3]), 'p': call_scores(Wq, B, [{'lines': [' . '.join(c['lines'][:3])]}])[0][0]} for c in (test + hold)[:20]]
-json.dump(ref, open(ROOT / 'tools/out/ref.json', 'w', encoding='utf-8'), ensure_ascii=False)
+if __name__ == '__main__':
+    main()
