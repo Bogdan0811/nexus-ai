@@ -4,9 +4,12 @@
   "private": true,
   "description": "NEXUS AI — концепт pre-loss разведки мошенничества · Инновации в банкинге и кибербезопасность (концепт команды, не продукт банка-организатора)",
   "type": "module",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "serve:win": "powershell -NoProfile -ExecutionPolicy Bypass -File serve.ps1"
+    "serve:win": "powershell -NoProfile -ExecutionPolicy Bypass -File serve.ps1",
+    "test": "vitest run"
   },
   "//": [
     "@anthropic-ai/sdk оставлен на \"latest\" намеренно: точную версию здесь не выдумываем.",
@@ -15,5 +18,9 @@
   ],
   "dependencies": {
     "@anthropic-ai/sdk": "latest"
+  },
+  "devDependencies": {
+    "jsdom": "31.1.0",
+    "vitest": "5.1.2"
   }
 }
