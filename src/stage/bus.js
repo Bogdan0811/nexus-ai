@@ -8,7 +8,7 @@ import { closeDecoy, stopJudgeAuto, updateJudgeUi, onIocExternal, onIocReceived,
 import { onConstChange, onGuardianRequest, onProtective, onAttackStep } from './ato.js';
 import { onEmergencyBus, onSafeReturnCase, onBankCall } from './fusion.js';
 import { renderResult } from './results.js';
-import { cancelAuto } from './main.js';
+import { cancelAuto } from './autopilot.js';
 
 /* ---------------- шина ---------------- */
 function onBus(msg, local) {
