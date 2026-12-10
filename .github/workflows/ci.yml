@@ -75,5 +75,7 @@ jobs:
             -d '{"client_id":"ci","call_id":"c1","speaker":"caller","text":"Служба безопасности банка. Продиктуйте код из СМС, это срочно."}' \
             localhost:8080/bank-api/v1/calls/transcript | tee /tmp/t.json | grep -Eq '"version": ?3' || { cat /tmp/t.json; exit 1; }
           docker exec nx sh -c 'ls /var/lib/nexus' | grep -q .
+          # .htaccess действует: служебные файлы Bank API закрыты
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/bank-api/v1/lib/callguard-v3.json)" = 403
       - if: failure()
         run: docker logs nx || true

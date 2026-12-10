@@ -5,7 +5,8 @@ FROM php:8.3-apache
 
 # В официальном образе уже есть pdo_sqlite, curl, mbstring, openssl. Включаем .htaccess (красивые адреса Bank API).
 RUN a2enmod rewrite headers \
- && sed -ri 's#(<Directory /var/www/>[^<]*)AllowOverride None#\1AllowOverride All#' /etc/apache2/apache2.conf \
+ && printf '<Directory /var/www/html>\n  Options -Indexes +FollowSymLinks\n  AllowOverride All\n</Directory>\n' > /etc/apache2/conf-available/nexus.conf \
+ && a2enconf nexus \
  && php -m | grep -qi pdo_sqlite
 
 WORKDIR /var/www/html
