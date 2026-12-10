@@ -1,8 +1,8 @@
 // IOC: чтение стоп-листа реквизитов, статусы и переходы, переключение разделов.
 
 import { $, $$, B, NX, PAL, VIEWS, VIEW_ALIAS, esc, rgbaOf } from './state.js';
-import { renderAccounts, renderAnalyticsView, renderChainPanel, renderIncidents, renderMonitor, renderOverview,
-  syncLegend } from './main.js';
+import { renderAnalyticsView, renderOverview } from './overview.js';
+import { renderAccounts, renderChainPanel, renderIncidents, renderMonitor, syncLegend } from './main.js';
 
 /* ---------------- IOC: чтение и статусы ---------------- */
 const iocKey = (r) => r.kind + ':' + r.value;

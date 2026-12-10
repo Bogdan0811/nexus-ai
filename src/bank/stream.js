@@ -2,7 +2,8 @@
 
 import { $, B, CHANNELS, CITIES, F, FIRST, LAST, NX, S, THREATS, cnt, dead, mask } from './state.js';
 import { current, effSt, iocForAccount, render, stLabel } from './ioc.js';
-import { drawFlow, renderAlerts, renderKpis, renderMonitor } from './main.js';
+import { drawFlow, renderAlerts, renderKpis } from './overview.js';
+import { renderMonitor } from './main.js';
 
 /* ================= ПОТОК ОПЕРАЦИЙ (синтетика) ================= */
 const stream = [];
