@@ -5,8 +5,8 @@ import { active, current, effSt, go, iocList, mmss } from './ioc.js';
 import { advanceBuckets, alerts, buckets, hoverPause, stream } from './stream.js';
 import { consLiveHTML, consPinned, consRowHTML, renderConsPanel } from './constitution.js';
 import { immForce, renderImmunity } from './intel.js';
-import { KIND_ICON, KIND_RU, emHTML, holdCardHTML, isLeakKind, logCycle, manipHTML, openIncident, renderAnalytics,
-  renderCycle, renderTc, scoreBadge, setIncFilter } from './main.js';
+import { openIncident, renderAnalytics, setIncFilter } from './incidents.js';
+import { KIND_ICON, KIND_RU, emHTML, holdCardHTML, isLeakKind, logCycle, manipHTML, renderCycle, renderTc, scoreBadge } from './main.js';
 
 /* ================= OVERVIEW ================= */
 let kpiHtml = '';

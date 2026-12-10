@@ -4,7 +4,8 @@ import { $, $$, B, NX, PAL, VIEWS, VIEW_ALIAS, esc, rgbaOf } from './state.js';
 import { renderAnalyticsView, renderOverview } from './overview.js';
 import { renderMonitor } from './monitor.js';
 import { syncLegend } from './graph.js';
-import { renderAccounts, renderChainPanel, renderIncidents } from './main.js';
+import { renderAccounts, renderIncidents } from './incidents.js';
+import { renderChainPanel } from './main.js';
 
 /* ---------------- IOC: чтение и статусы ---------------- */
 const iocKey = (r) => r.kind + ':' + r.value;
