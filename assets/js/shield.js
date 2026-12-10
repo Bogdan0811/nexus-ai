@@ -908,7 +908,10 @@
     const tb = document.querySelector('.topbar');
     const sb = document.querySelector('.sidebar');
     const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-    const top = tb ? Math.max(0, Math.round(tb.getBoundingClientRect().bottom)) : 0;
+    // плашка «Защитный режим» стоит под шапкой — закреплённый экран начинается под ней, иначе перекрывает её
+    const pb = document.getElementById('protectBanner');
+    const head = pb && !pb.classList.contains('hidden') && pb.offsetHeight ? pb : tb;
+    const top = head ? Math.max(0, Math.round(head.getBoundingClientRect().bottom)) : 0;
     let bottom = 0;
     if (sb && getComputedStyle(sb).position === 'fixed' && !sb.classList.contains('open')) bottom = Math.max(0, Math.round(vh - sb.getBoundingClientRect().top));
     root.style.setProperty('--nx-top', top + 'px');
@@ -918,6 +921,9 @@
   ['resize', 'orientationchange', 'hashchange', 'load', 'pageshow'].forEach((e) => window.addEventListener(e, later));
   if (window.visualViewport) { window.visualViewport.addEventListener('resize', later); window.visualViewport.addEventListener('scroll', later); }
   document.addEventListener('click', () => setTimeout(later, 60), true);
+  const pbEl = document.getElementById('protectBanner');
+  if (pbEl && window.ResizeObserver) new ResizeObserver(later).observe(pbEl);
+  if (pbEl && window.MutationObserver) new MutationObserver(later).observe(pbEl, { attributes: true, attributeFilter: ['class'] });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
   setTimeout(later, 400); setTimeout(later, 1200);
 })();
