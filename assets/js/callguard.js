@@ -5,11 +5,18 @@
    Текст сначала переводится в каноническую латиницу — кириллица, казахские буквы и транслит сходятся.
    Обучение и метрики: tools/train_model.py, веса — assets/data/callguard-model.js (int8).
    Тот же алгоритм в PHP: bank-api/v1/lib/callguard.php — оценки совпадают с Python до 1e-6.
+
+   v3 (assets/data/callguard-v3.js, scripts/eval.py --export): среднее двух моделей —
+   та же архитектура CallGuard, переобученная без утечки шаблонов, и модель ТАКТИК ДАВЛЕНИЯ: по каждой реплике
+   TF-IDF символьных n-грамм → вероятности 8 приёмов (легенда, деньги, код, срочность, изоляция, удалённый доступ,
+   страх, выгода), затем звонок оценивается по накопленным приёмам. Выбрана групповой кросс-валидацией;
+   метрики и сравнение — reports/ml-eval.md. Если v3 не загружена, работает v2.
    ===================================================================== */
 (function () {
   'use strict';
   const NX = (window.NX = window.NX || {});
-  const M = window.NX_CALLGUARD_MODEL;
+  const V3 = window.NX_CALLGUARD_V3 || null;
+  const M = V3 ? Object.assign({ v: 3, thr: V3.thr }, V3.cg) : window.NX_CALLGUARD_MODEL;
   if (!M) return;
   const LAT = { 'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e', 'ж': 'zh', 'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm',
     'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'h', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'sch',
@@ -69,11 +76,88 @@
     const p = 1 / (1 + Math.exp(-z));
     return { p, risk: Math.round(p * 100), alert: p >= M.thr, thr: M.thr, why: Array.from(on).map((k) => LABELS[k] || k) };
   }
+  /* ---------- v3: тактики давления по репликам ---------- */
+  let TAC = null;
+  function tac() {
+    if (TAC || !V3) return TAC;
+    const t = V3.tac;
+    const vocab = new Map();
+    t.vocab.forEach((g, i) => vocab.set(g, i));
+    const heads = t.heads.map((h) => {
+      const bin = atob(h.w);
+      const w = new Float32Array(bin.length);
+      for (let i = 0; i < bin.length; i++) { let b = bin.charCodeAt(i); if (b > 127) b -= 256; w[i] = b * h.scale; }
+      return { w, b: h.b };
+    });
+    TAC = { vocab, idf: t.idf, heads, top: t.top, lo: t.ngram[0], hi: t.ngram[1], names: t.tactics, labels: t.labels };
+    return TAC;
+  }
+  // n-граммы как sklearn TfidfVectorizer(analyzer='char_wb'): внутри слов, слово обрамлено пробелами
+  function ngrams(line, lo, hi) {
+    const out = [];
+    canon(line).split(' ').filter(Boolean).forEach((w0) => {
+      const w = ' ' + w0 + ' ';
+      for (let n = lo; n <= hi; n++) {
+        let off = 0;
+        out.push(w.slice(off, off + n));
+        while (off + n < w.length) { off++; out.push(w.slice(off, off + n)); }
+        if (off === 0) break;
+      }
+    });
+    return out;
+  }
+  const sig = (z) => 1 / (1 + Math.exp(-z));
+  function lineTactics(line) {
+    const T = tac();
+    const tf = new Map();
+    ngrams(line, T.lo, T.hi).forEach((g) => { const i = T.vocab.get(g); if (i !== undefined) tf.set(i, (tf.get(i) || 0) + 1); });
+    const x = [];
+    let norm = 0;
+    tf.forEach((n, i) => { const v = (1 + Math.log(n)) * T.idf[i]; x.push([i, v]); norm += v * v; });
+    norm = Math.sqrt(norm) || 1;
+    return T.heads.map((h) => { let z = h.b; x.forEach(([i, v]) => { z += h.w[i] * v / norm; }); return sig(z); });
+  }
+  // признаки префикса — как tactic_feats() в scripts/eval.py
+  function prefixFeats(run) {
+    const s = run.slice().sort((a, b) => b - a);
+    return run.concat([s[0], s[0] + s[1], s[0] + s[1] + s[2], run.filter((v) => v > 0.5).length, run.filter((v) => v > 0.8).length]);
+  }
+  // v3: по репликам звонящего; возвращает оценку последнего префикса и пореплично
+  function scanV3(lines) {
+    const T = tac();
+    let run = T.names.map(() => 0);
+    const said = [], out = [];
+    (lines || []).forEach((t) => {
+      said.push(String(t));
+      const lt = lineTactics(String(t));
+      run = run.map((v, j) => Math.max(v, lt[j]));
+      const f = prefixFeats(run);
+      let z = T.top.b;
+      f.forEach((v, j) => { z += T.top.w[j] * v; });
+      const cg = score(said.join(' . '));
+      const p = (cg.p + sig(z)) / 2;
+      const why = T.names.map((n, j) => [run[j], T.labels[j]]).filter((x) => x[0] >= 0.5).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+      out.push({ p, risk: Math.round(p * 100), alert: p >= V3.thr, thr: V3.thr, why: why.length ? why : cg.why,
+        tactics: T.names.reduce((o, n, j) => { o[n] = Math.round(run[j] * 100) / 100; return o; }, {}) });
+    });
+    return out;
+  }
   // пореплично: когда модель подняла бы тревогу
   function scanLines(lines) {
+    if (V3) return scanV3(lines);
     const said = [], out = [];
     (lines || []).forEach((t) => { said.push(String(t)); out.push(score(said.join(' . '))); });
     return out;
   }
-  NX.CallGuard = { score, scanLines, canon, thr: M.thr, version: M.v };
+  // оценка звонка по списку реплик (последний префикс)
+  function scoreLines(lines) {
+    const r = scanLines((lines || []).filter((t) => String(t).trim()));
+    return r.length ? r[r.length - 1] : { p: 0, risk: 0, alert: false, thr: M.thr, why: [] };
+  }
+  // совместимость: текст целиком — делим на фразы
+  function scoreText(text) {
+    if (!V3) return score(text);
+    return scoreLines(String(text || '').split(/(?<=[.!?…])\s+/));
+  }
+  NX.CallGuard = { score: scoreText, scoreLines, scanLines, canon, thr: M.thr, version: M.v, lineTactics: V3 ? lineTactics : null };
 })();
