@@ -1,7 +1,7 @@
 /* СОБРАНО из src/stage/ командой `npm run build` — не редактировать вручную. */
 "use strict";
 (() => {
-  // src/stage/main.js
+  // src/stage/helpers.js
   var NX = window.NX;
   var $ = (s, r) => (r || document).querySelector(s);
   var esc = (v) => NX.esc(v);
@@ -79,6 +79,8 @@
       errToast("Сбой в сцене перехвачен");
     });
   }
+
+  // src/stage/state.js
   var STEPS_FULL = [
     { short: "Вступление", title: "Проблема и цикл защиты", layout: "slides", slides: ["title", "problem", "cycle"] },
     {
@@ -332,6 +334,8 @@
     updateJudgeUi();
     renderMetrics();
   }
+
+  // src/stage/main.js
   var FR = {
     client: { el: $("#frClient"), host: $("#hostClient"), cover: $("#coverClient"), dot: $("#dotClient"), file: "client.html", hash: "shield", vw: PHONE_VW, name: "кабинет клиента", loaded: false, ready: false, lastPong: 0, token: "", scale: 1 },
     bank: { el: $("#frBank"), host: $("#hostBank"), cover: $("#coverBank"), dot: $("#dotBank"), file: "bank.html", hash: "overview", vw: BANK_VW, name: "панель банка", loaded: false, ready: false, lastPong: 0, token: "", scale: 1 }
