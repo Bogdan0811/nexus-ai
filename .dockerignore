@@ -1,0 +1,29 @@
+# секреты и данные — никогда в образ
+.env
+.env.*
+!.env.example
+api/gemini-key.php
+api/elevenlabs-key.php
+bcc/config.php
+bcc/install.lock
+**/keys.local.php
+bank-api/v1/data/*
+!bank-api/v1/data/.htaccess
+api/tts-cache
+api/relay-data
+bcc/api/tts-cache
+# не нужно для работы сайта
+.git
+.github
+.claude
+node_modules
+graphify-out
+.pytest_cache
+**/__pycache__
+tools/out
+reports
+tests
+scripts
+src
+Dockerfile
+docker-compose.yml

@@ -50,3 +50,29 @@ jobs:
       - run: php bank-api/tests/stoplist_test.php json
       - run: php bank-api/tests/http_test.php
       - run: php bank-api/tests/callguard_parity_test.php
+
+  docker:
+    name: Docker (образ и смоук-тест)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t nexus-ai .
+      - name: Секреты и данные не попали в образ
+        run: |
+          ! docker run --rm nexus-ai sh -c 'ls api/gemini-key.php api/elevenlabs-key.php bank-api/v1/data/nexus.sqlite 2>/dev/null' | grep .
+      - run: docker run -d --name nx -p 8080:80 -e NEXUS_HMAC_KEY=ci-secret-0123456789 nexus-ai
+      - name: Страницы и Bank API отвечают
+        run: |
+          for i in $(seq 1 30); do curl -fs localhost:8080/bank-api/v1/index.php?route=/health && break; sleep 1; done
+          for p in index.html client.html bank.html stage.html assets/js/client.js assets/js/callguard.js; do
+            curl -fsS -o /dev/null -w "%{http_code} $p\n" localhost:8080/$p
+          done
+          curl -fsS localhost:8080/bank-api/v1/health | grep -q '"ok"'
+          curl -fsS -H 'Authorization: Bearer nx_pub_client_2026' \
+            'localhost:8080/bank-api/v1/stoplist/check?type=iban&value=KZ869KZT002144710098' | grep -q '"found"'
+          curl -fsS -X POST -H 'Authorization: Bearer nx_test_sandbox_2026' -H 'Content-Type: application/json' \
+            -d '{"client_id":"ci","call_id":"c1","speaker":"caller","text":"Служба безопасности банка. Продиктуйте код из СМС, это срочно."}' \
+            localhost:8080/bank-api/v1/calls/transcript | grep -q '"version":3'
+          docker exec nx sh -c 'ls /var/lib/nexus' | grep -q .
+      - if: failure()
+        run: docker logs nx || true

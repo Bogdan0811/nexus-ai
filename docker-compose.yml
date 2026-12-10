@@ -1,0 +1,18 @@
+# Локальный запуск всего проекта: docker compose up --build → http://localhost:8080/stage.html
+# Ключи (необязательно) — в файле .env рядом (скопируйте .env.example); без них работает офлайн-движок и записанные mp3.
+services:
+  web:
+    build: .
+    ports:
+      - "8080:80"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NEXUS_DATA_DIR: /var/lib/nexus
+    volumes:
+      - nexus-data:/var/lib/nexus
+    restart: unless-stopped
+
+volumes:
+  nexus-data:
