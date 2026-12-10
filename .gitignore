@@ -2,6 +2,7 @@
 api/gemini-key.php
 .env
 .env.*
+!.env.example
 *.key
 *.pem
 

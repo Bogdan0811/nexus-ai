@@ -6,6 +6,7 @@
 define('NXB', 1);
 require __DIR__ . '/lib/risk.php';
 require __DIR__ . '/lib/core.php';
+require __DIR__ . '/lib/store.php';
 require __DIR__ . '/lib/engine.php';
 require __DIR__ . '/lib/platform.php';
 require __DIR__ . '/lib/callguard.php';
@@ -57,6 +58,7 @@ $env = (string)$keyCfg['env'];
 if (empty($keyCfg['console'])) {
     register_shutdown_function(function () use ($env, $method, $path, $apiKey, $t0, $in) {
         $qs = preg_replace('/(^|&)route=[^&]*&?/', '$1', (string)($_SERVER['QUERY_STRING'] ?? ''));
+        $qs = preg_replace('/(^|&)value=[^&]*/', '$1value=***', $qs); // реквизит в журнал не пишем
         nxp_log_request($env, ['id' => nxa_request_id(), 'at' => nxa_now(), 'method' => $method,
             'path' => $path . ($qs !== '' ? '?' . $qs : ''),
             'status' => http_response_code(), 'ms' => (int)round((microtime(true) - $t0) * 1000),
@@ -183,7 +185,7 @@ if ($route === '/calls/transcript' && $method === 'POST') {
     $reported = [];
     if ($risk >= 55) {
         foreach ($res['requisites'] ?? [] as $q) {
-            $k = $q['kind'] . ':' . $q['value'];
+            $k = nxa_ioc_key($q['kind'], $q['value']);
             if (in_array($k, $tr['reported'], true)) {
                 continue;
             }
@@ -288,12 +290,7 @@ if ($route === '/stoplist/check' && $method === 'GET') {
 if ($route === '/stoplist' && $method === 'GET') {
     $status = (string)($_GET['status'] ?? '');
     $limit = max(1, min(200, (int)($_GET['limit'] ?? 50)));
-    $list = array_values(array_filter(nxa_read($env, 'stoplist'), function ($r) use ($status) {
-        return $status === '' || $r['status'] === $status;
-    }));
-    usort($list, function ($a, $b) {
-        return strcmp($b['updated'], $a['updated']);
-    });
+    $list = nxa_ioc_all($env, $status);
     $respond(['items' => array_map('nxa_ioc_public', array_slice($list, 0, $limit)), 'total' => count($list)]);
 }
 
@@ -334,7 +331,7 @@ if ($route === '/messages/check' && $method === 'POST') {
         foreach ($reqs as $q) {
             $r = nxa_ioc_get($env, $q['kind'], $q['value']);
             if ($r) {
-                $out[] = ['kind' => $r['kind'], 'value' => $r['value'], 'status' => $r['status'], 'held' => false, 'id' => $r['id']];
+                $out[] = ['kind' => $r['kind'], 'value' => $q['value'], 'status' => $r['status'], 'held' => false, 'id' => $r['id']];
             }
         }
         return $out;
@@ -432,6 +429,7 @@ if ($route === '/sandbox/reset' && $method === 'POST') {
     foreach (['stoplist', 'transfers', 'calls', 'transcripts', 'messages', 'incidents', 'webhooks', 'deliveries', 'idempotency'] as $t) {
         @unlink(nxa_dir($env) . '/' . $t . '.json');
     }
+    nxa_ioc_reset($env);
     nxa_seed($env);
     $respond(['reset' => true]);
 }

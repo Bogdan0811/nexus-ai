@@ -227,7 +227,7 @@ function nxp_stats(string $env): array
         }, array_keys($days), array_values($days)),
         'decisions' => $dec, 'held_amount' => $heldSum, 'active_calls' => $active,
         'requests_total' => count($req), 'transfers_total' => array_sum($dec), 'calls_seen' => count(nxa_read($env, 'calls')),
-        'incidents' => count(nxa_read($env, 'incidents')), 'stoplist' => count(nxa_read($env, 'stoplist')),
+        'incidents' => count(nxa_read($env, 'incidents')), 'stoplist' => nxa_ioc_count($env),
         'webhooks' => count(nxa_read($env, 'webhooks'))];
 }
 

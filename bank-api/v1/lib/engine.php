@@ -16,21 +16,16 @@ const NXA_STATUS_LABEL = [
 const NXA_EVENTS = ['transfer.held', 'transfer.confirm_required', 'incident.created', 'stoplist.status_changed', 'call.high_risk', 'call.ended'];
 
 /* ---------------- стоп-лист ---------------- */
-function nxa_ioc_key(string $kind, string $value): string
-{
-    return $kind . ':' . $value;
-}
-
 /* Демо-записи песочницы: реквизиты из сценариев NEXUS (вымышленные) */
 function nxa_seed(string $env): void
 {
     if ($env !== 'sandbox' && substr($env, -5) !== '-test') {
         return;
     }
-    nxa_tx($env, 'stoplist', function (array &$d) {
-        if (!empty($d)) {
-            return;
-        }
+    if (nxa_ioc_count($env) > 0) {
+        return;
+    }
+    {
         $seed = [
             ['iban', 'KZ33 9KZT 0031 7702 4419', 'confirmed', ['decoy', 'client_report', 'bank']],
             ['phone', '+77472103318', 'corroborated', ['decoy', 'client_report']],
@@ -45,26 +40,29 @@ function nxa_seed(string $env): void
             foreach ($s[3] as $i => $src) {
                 $srcs[] = ['source' => $src, 'reporter' => 'seed-' . $i, 'at' => nxa_now(), 'comment' => 'Демо-запись песочницы'];
             }
-            $d[nxa_ioc_key($s[0], $v)] = [
-                'id' => 'ioc_seed' . count($d), 'kind' => $s[0], 'value' => $v, 'status' => $s[2],
+            $rec = nxa_ioc_from_plain([
+                'id' => 'ioc_seed' . substr(md5($env . $s[0] . $v), 0, 8), 'kind' => $s[0], 'value' => $v, 'status' => $s[2],
                 'sources' => $srcs, 'approvals' => $s[2] === 'confirmed' ? ['analyst-1', 'analyst-2'] : [],
-                'first_seen' => nxa_now(), 'updated' => nxa_now(),
-            ];
+            ]);
+            nxa_ioc_mutate($env, nxa_ioc_key($s[0], $v), function (?array &$cur) use ($rec) {
+                if ($cur === null) {
+                    $cur = $rec;
+                }
+            });
         }
-    });
+    }
 }
 
 function nxa_ioc_get(string $env, string $kind, string $value): ?array
 {
-    $all = nxa_read($env, 'stoplist');
-    $r = $all[nxa_ioc_key($kind, $value)] ?? null;
+    $r = nxa_ioc_load($env, nxa_ioc_key($kind, $value));
     return ($r && $r['status'] !== 'revoked') ? $r : null;
 }
 
 function nxa_ioc_public(array $r, bool $full = false): array
 {
     $out = [
-        'id' => $r['id'], 'type' => $r['kind'], 'value_masked' => nxa_mask($r['kind'], $r['value']),
+        'id' => $r['id'], 'type' => $r['kind'], 'value_masked' => (string)($r['value_masked'] ?? ''),
         'status' => $r['status'], 'status_label' => NXA_STATUS_LABEL[$r['status']] ?? $r['status'],
         'independent_sources' => nxa_independent($r), 'first_seen' => $r['first_seen'], 'updated' => $r['updated'],
     ];
@@ -100,10 +98,9 @@ function nxa_ioc_report(string $env, string $kind, string $value, string $source
 }
 function nxa_ioc_report_tx(string $env, string $kind, string $value, string $source, string $reporter, string $comment): array
 {
-    return nxa_tx($env, 'stoplist', function (array &$d) use ($kind, $value, $source, $reporter, $comment) {
-        $k = nxa_ioc_key($kind, $value);
-        $r = $d[$k] ?? ['id' => nxa_id('ioc'), 'kind' => $kind, 'value' => $value, 'status' => 'suspected', 'sources' => [], 'approvals' => [], 'first_seen' => nxa_now(), 'updated' => nxa_now()];
-        $before = isset($d[$k]) ? $r['status'] : null;
+    return nxa_ioc_mutate($env, nxa_ioc_key($kind, $value), function (?array &$cur) use ($kind, $value, $source, $reporter, $comment) {
+        $r = $cur ?? nxa_ioc_from_plain(['id' => nxa_id('ioc'), 'kind' => $kind, 'value' => $value]);
+        $before = $cur !== null ? $r['status'] : null;
         $r['sources'][] = ['source' => $source, 'reporter' => $reporter, 'at' => nxa_now(), 'comment' => mb_substr($comment, 0, 300)];
         if ($r['status'] === 'revoked') {
             $r['status'] = 'suspected';
@@ -112,7 +109,7 @@ function nxa_ioc_report_tx(string $env, string $kind, string $value, string $sou
             $r['status'] = 'corroborated';
         }
         $r['updated'] = nxa_now();
-        $d[$k] = $r;
+        $cur = $r;
         return [$r, $before !== $r['status']];
     });
 }
@@ -128,10 +125,15 @@ function nxa_ioc_decide(string $env, string $id, string $decision, string $analy
 }
 function nxa_ioc_decide_tx(string $env, string $id, string $decision, string $analyst): array
 {
-    return nxa_tx($env, 'stoplist', function (array &$d) use ($id, $decision, $analyst) {
-        foreach ($d as $k => $r) {
-            if ($r['id'] !== $id) {
-                continue;
+    $found = nxa_ioc_by_id($env, $id);
+    if (!$found) {
+        return [null, false, 0];
+    }
+    return nxa_ioc_mutate($env, (string)$found['k'], function (?array &$cur) use ($decision, $analyst) {
+        {
+            $r = $cur;
+            if ($r === null) {
+                return [null, false, 0];
             }
             $before = $r['status'];
             if ($decision === 'revoke') {
@@ -146,10 +148,9 @@ function nxa_ioc_decide_tx(string $env, string $id, string $decision, string $an
                 }
             }
             $r['updated'] = nxa_now();
-            $d[$k] = $r;
+            $cur = $r;
             return [$r, $before !== $r['status'], count($r['approvals'] ?? [])];
         }
-        return [null, false, 0];
     });
 }
 
@@ -189,7 +190,7 @@ function nxa_net_publish(string $env, array $r): void
     $real = array_filter($r['sources'] ?? [], function ($x) {
         return strpos((string)($x['reporter'] ?? ''), 'seed-') !== 0;
     });
-    $h = nxa_net_hash((string)$r['kind'], (string)$r['value']);
+    $h = (string)$r['net_hash'];
     $me = nxa_net_pseudo($env);
     $status = (string)($r['status'] ?? '');
     $first = $r['first_seen'] ?? null;
@@ -207,19 +208,15 @@ function nxa_net_publish(string $env, array $r): void
 /* одноразовая миграция: собрать индекс из стоп-листов участников, если его ещё нет */
 function nxa_net_ensure(): void
 {
-    $root = __DIR__ . '/../data';
+    $root = nxa_data_root();
     if (is_file($root . '/_network/index.json')) {
         return;
     }
     nxa_tx('_network', 'index', function (array &$d) {
     });
-    $n = 0;
-    foreach (@scandir($root) ?: [] as $dir) {
-        if ($dir[0] === '.' || $dir[0] === '_' || !is_dir($root . '/' . $dir) || ++$n > 400) {
-            continue;
-        }
-        foreach (nxa_read($dir, 'stoplist') as $r) {
-            if (is_array($r) && isset($r['kind'], $r['value'])) {
+    foreach (nxa_ioc_envs() as $dir) {
+        foreach (nxa_ioc_all($dir) as $r) {
+            if (is_array($r) && isset($r['kind'], $r['net_hash'])) {
                 nxa_net_publish($dir, $r);
             }
         }

@@ -67,14 +67,20 @@ function nxa_fail(int $code, string $err, string $message, array $extra = []): v
 }
 
 /* ---------------- хранилище ---------------- */
+function nxa_data_root(): string
+{
+    $d = (string)getenv('NEXUS_DATA_DIR'); // для тестов и Docker; по умолчанию v1/data
+    return $d !== '' ? rtrim($d, '/\\') : __DIR__ . '/../data';
+}
+
 function nxa_dir(string $env): string
 {
     $env = preg_replace('/[^a-z0-9_-]/i', '', $env) ?: 'sandbox';
-    $dir = __DIR__ . '/../data/' . $env;
+    $root = nxa_data_root();
+    $dir = $root . '/' . $env;
     if (!is_dir($dir)) {
         @mkdir($dir, 0750, true);
     }
-    $root = __DIR__ . '/../data';
     if (!is_file($root . '/.htaccess')) {
         @file_put_contents($root . '/.htaccess', "Require all denied\nDeny from all\n");
     }
